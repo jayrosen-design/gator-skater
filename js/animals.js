@@ -312,14 +312,14 @@ function armadillo() {
   return { body, head, pivot: [0, 0.27, 0.28] };
 }
 
-const MODELS = {
+export const MODELS = {
   heron: [heron, 1.12], crane: [crane, 1.12], raccoon: [raccoon, 1.15], squirrel: [squirrel, 1.25], hawk: [hawk, 1.2], bat: [bat, 1], turtle: [turtle, 1.25], armadillo: [armadillo, 1.4], tortoise: [tortoise, 1.3], spoonbill: [spoonbill, 1.05], ...MORE,
 };
 
 // Your own kind: one twice the size, one that has never seen the sun.
 const KIN = {
   elder: [2.05],
-  pale: [1.5, { tone: ([r, g, b]) => (r > g * 1.9 ? [r, g, b] : mix([0.5, 0.42, 0.37], [1, 0.9, 0.8], (r + g + b) * 0.9)) }],
+  pale: [1.5, { glow: [0.075, 0.062, 0.055], tone: ([r, g, b]) => (r > g * 1.9 ? [r, g, b] : mix([0.5, 0.42, 0.37], [1, 0.9, 0.8], (r + g + b) * 0.9)) }],
 };
 
 export class Animal {

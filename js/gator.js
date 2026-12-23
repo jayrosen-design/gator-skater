@@ -1,7 +1,7 @@
 // The alligator and its board. The body is one skinned mesh lofted along the
 // spine; the legs are solved with inverse kinematics so the feet really kick.
 import {
-  Bone, BufferAttribute, BufferGeometry, CanvasTexture, Euler, Group, Mesh, MeshStandardMaterial, Quaternion,
+  Bone, BufferAttribute, BufferGeometry, CanvasTexture, Color, Euler, Group, Mesh, MeshStandardMaterial, Quaternion,
   Matrix4, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3, DoubleSide,
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
@@ -100,7 +100,8 @@ const jawSurface = (z, a) => {
 
 // Collects skinned vertices.
 class Skin {
-  constructor() {
+  constructor(detail = 1) {
+    this.detail = detail;
     this.position = [];
     this.normal = [];
     this.uv = [];
@@ -121,7 +122,9 @@ class Skin {
   }
 
   // Grid over surface(u, v); normals come from finite differences.
-  sheet(rows, cols, surface, attributes, flip = false) {
+  sheet(fineRows, fineCols, surface, attributes, flip = false) {
+    const rows = Math.max(3, Math.round(fineRows * this.detail));
+    const cols = Math.max(4, Math.round(fineCols * this.detail));
     const base = this.position.length / 3;
     const e = 1e-3;
     for (let r = 0; r <= rows; r += 1) {
@@ -210,7 +213,36 @@ const LEGS = [
   },
 ];
 
-// `look` makes a relative: `tone` recolours the hide, `paint` and `word` the deck.
+// A board for the crowd: one mesh, no graphic.
+export function plainBoard(paint = '#b14a5f') {
+  const b = new Batch();
+  const tone = new Color(paint);
+  const at = (i, k, y) => {
+    const z = -0.5 + i / 10;
+    const w = 0.14 * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (Math.abs(z) - 0.33) / 0.17) ** 2.4));
+    return [k * w, DECK - 0.102 + Math.max(0, (Math.abs(z) - 0.34) / 0.16) ** 1.5 * 0.055 + y, z];
+  };
+  for (let i = 0; i < 10; i += 1) {
+    b.poly([at(i, -1, 0.013), at(i + 1, -1, 0.013), at(i + 1, 1, 0.013), at(i, 1, 0.013)], [0.045, 0.045, 0.05]);
+    b.poly([at(i, 1, 0), at(i + 1, 1, 0), at(i + 1, -1, 0), at(i, -1, 0)], [tone.r, tone.g, tone.b]);
+    [1, -1].forEach((k) => {
+      const q = [at(i, k, 0), at(i + 1, k, 0), at(i + 1, k, 0.013), at(i, k, 0.013)];
+      b.poly(k > 0 ? q.reverse() : q, [0.6, 0.4, 0.22]);
+    });
+  }
+  [0.31, -0.31].forEach((z) => {
+    b.box(-0.075, -0.04, z - 0.03, 0.075, 0.034, z + 0.03, [0.2, 0.21, 0.23], { bottom: true });
+    [1, -1].forEach((k) => b.tube([[k * 0.09, -0.052, z, 0.038], [k * 0.137, -0.052, z, 0.038]], 9, [0.62, 0.55, 0.42]));
+  });
+  const mesh = b.mesh(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// `look` makes a relative: `tone` recolours the hide, `glow` lifts it out of the
+// dark, `paint` and `word` do the deck, and `lite` is a model with a third of
+// the triangles in two draw calls, for when there are a dozen of them.
+const HIDES = {}; // the geometry is slow to build and the same for everyone
 export class Gator {
   constructor(tex, look = {}) {
     this.look = look;
@@ -338,7 +370,45 @@ export class Gator {
   }
 
   buildSkin(tex) {
-    const skin = new Skin();
+    const { lite, tone, glow } = this.look;
+    const key = lite ? 'lite' : 'full';
+    if (!HIDES[key]) HIDES[key] = this.buildHide(lite ? 0.5 : 1);
+    this.rig = new Group();
+    this.rig.add(this.body);
+    this.strike();
+    const material = new MeshStandardMaterial({
+      vertexColors: true, map: tex.scales.map, normalMap: tex.scales.normalMap, roughness: 0.46, side: DoubleSide,
+    });
+    if (glow) material.emissive.setRGB(...glow);
+    material.normalScale.set(0.85, 0.85);
+    let geometry = HIDES[key];
+    if (tone) {
+      geometry = geometry.clone();
+      const { array } = geometry.attributes.color;
+      for (let i = 0; i < array.length; i += 3) array.set(tone(array.subarray(i, i + 3)), i);
+    }
+    const mesh = new SkinnedMesh(geometry, material);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.add(this.body);
+    mesh.bind(new Skeleton(this.bones));
+    this.rig = mesh;
+    this.tilt.add(mesh);
+    if (!lite) this.buildEyes();
+  }
+
+  // The pose the skin is modelled in.
+  strike() {
+    this.rig.updateMatrixWorld(true);
+    this.legs.forEach((leg) => {
+      this.solveLeg(leg, leg.home, new Vector3(leg.side * 0.55, 0, 0.83), new Vector3(0, 1, 0));
+    });
+    this.rig.updateMatrixWorld(true);
+  }
+
+  buildHide(detail) {
+    const skin = new Skin(detail);
     const uvOf = (p, a) => [a * 0.9, p.z * 2.6];
 
     // Trunk and tail.
@@ -435,34 +505,23 @@ export class Gator {
     }
     for (let r = 0; r < 10; r += 1) plate(-1.31 - r * 0.05, Math.PI / 2, 0.052, 0.016, 0.05 - r * 0.0028);
 
-    // Bind pose for the legs, then their geometry from the bone frames.
+    // Legs are modelled in place, from the bone frames.
     this.rig = new Group();
     this.rig.add(this.body);
-    this.rig.updateMatrixWorld(true);
-    this.legs.forEach((leg) => {
-      this.solveLeg(leg, leg.home, new Vector3(leg.side * 0.55, 0, 0.83), new Vector3(0, 1, 0));
-    });
-    this.rig.updateMatrixWorld(true);
+    this.strike();
     this.legs.forEach((leg) => this.buildLeg(skin, leg));
-
-    const material = new MeshStandardMaterial({
-      vertexColors: true, map: tex.scales.map, normalMap: tex.scales.normalMap, roughness: 0.46, side: DoubleSide,
-    });
-    material.normalScale.set(0.85, 0.85);
-    const geometry = skin.geometry();
-    if (this.look.tone) {
-      const { array } = geometry.attributes.color;
-      for (let i = 0; i < array.length; i += 3) array.set(this.look.tone(array.subarray(i, i + 3)), i);
+    if (detail < 1) {
+      [1, -1].forEach((k) => {
+        const orb = (x, y, z, r, color) => skin.sheet(12, 14, (u, v) => {
+          const a = u * Math.PI;
+          const b = v * TAU;
+          return new Vector3(x + Math.sin(a) * Math.cos(b) * r, y + Math.cos(a) * r, z + Math.sin(a) * Math.sin(b) * r);
+        }, () => ({ uv: [0.02, 0.02], color, bones: head }), true);
+        orb(k * 0.081, 0.24, 0.742, 0.0225, [0.75, 0.45, 0.05]);
+        orb(k * 0.094, 0.241, 0.746, 0.0135, [0.005, 0.005, 0.005]);
+      });
     }
-    const mesh = new SkinnedMesh(geometry, material);
-    mesh.frustumCulled = false;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.add(this.body);
-    mesh.bind(new Skeleton(this.bones));
-    this.rig = mesh;
-    this.tilt.add(mesh);
-    this.buildEyes();
+    return skin.geometry();
   }
 
   buildLeg(skin, leg) {
@@ -559,6 +618,10 @@ export class Gator {
     this.boardPivot = new Group();
     this.boardPivot.position.y = 0.09;
     this.tilt.add(this.boardPivot);
+    if (this.look.lite) {
+      this.boardPivot.add(plainBoard(this.look.paint));
+      return;
+    }
     const half = 0.5;
     const width = (z) => 0.14 * Math.sqrt(Math.max(0, 1 - Math.max(0, (Math.abs(z) - 0.33) / (half - 0.33)) ** 2.4));
     const height = (x, z) => DECK - 0.09 - 0.012 + Math.max(0, (Math.abs(z) - 0.34) / 0.16) ** 1.5 * 0.055 + 0.35 * x * x;

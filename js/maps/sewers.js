@@ -411,17 +411,61 @@ function dress(kit, world) {
   });
 }
 
+// The locals. Lines are laid out as [x, z, what to do there].
+const RIDERS = [
+  {
+    kind: 'gator', name: 'Drainpipe', look: 'mud', size: 1.25, pace: 11, line: [[-31, -39], [-29, -47.4, 'lip'], [-24, -30.6, 'lip'], [-18, -47.4, 'lip'], [-14, -30.6, 'lip'], [-20, -47.4, 'lip'], [-27, -30.6, 'lip']],
+  },
+  {
+    kind: 'gator', name: 'Lil Chomp', look: 'moss', size: 0.62, pace: 10, line: [[-14, -39], [-14, -47.4, 'lip'], [-20, -30.6, 'lip'], [-26, -47.4, 'lip'], [-31, -30.6, 'lip'], [-25, -47.4, 'lip'], [-19, -30.6, 'lip']],
+  },
+  {
+    kind: 'gator', name: 'Duchess', look: 'croc', size: 1.1, pace: 12, line: [[30, -39], [29, -47.4, 'lip'], [24, -30.6, 'lip'], [18, -47.4, 'lip'], [14, -30.6, 'lip'], [20, -47.4, 'lip'], [27, -30.6, 'lip']],
+  },
+  {
+    kind: 'turtle', name: 'Half Shell', pace: 10, line: [[14, -39], [14, -30.6, 'lip'], [20, -47.4, 'lip'], [26, -30.6, 'lip'], [31, -47.4, 'lip'], [24, -30.6, 'lip'], [18, -47.4, 'lip']],
+  },
+  {
+    kind: 'gator', name: 'Sludge', look: 'dark', size: 1.15, pace: 9, line: [[-19, 2], [-16, 19, 'lip'], [-3, 12], [8, 15], [16, 19, 'lip'], [19.5, 2], [19.5, -8], [16, -19, 'lip'], [3, -12], [-8, -15], [-16, -19, 'lip'], [-19.5, -6]],
+  },
+  {
+    kind: 'gator', name: 'Moss', look: 'moss', size: 0.95, pace: 12, line: [[7, 15.5], [8, 12], [8, 5, 'hop'], [8, -11], [14.4, -12.6], [19.6, -6], [19.6, 6], [14.4, 12.8]],
+  },
+  {
+    kind: 'snake', name: 'Noodle', pace: 8.5, line: [[-18, 11], [-12.6, 7.8], [-9.4, 5.8, 'grind'], [9.4, -5.8], [14, -9.4], [20.6, -4], [20, 8], [8, 13.4], [-8, 14.4]],
+  },
+  {
+    kind: 'gator', name: 'Outfall Annie', look: 'mud', size: 1.05, pace: 12.5, line: [[-45, 0], [-45, 24], [-40, 34], [-30.6, 34], [-10, 33], [0, 32], [10, 33], [32, 33.4], [42, 32], [44, 14], [44, 0], [41, -14], [42, -34], [33, -39], [0, -38], [-33, -39], [-42, -34], [-40.6, -14]],
+  },
+  {
+    kind: 'iguana', name: 'Iggy', pace: 9, line: [[-39, -11], [-43.6, -18.5, 'hop'], [-46, -25], [-53.4, -21, 'lip'], [-44, -13], [-53.4, -15, 'lip'], [-42, -26]],
+  },
+  {
+    kind: 'gator', name: 'Culvert', look: 'dark', size: 1, pace: 10, line: [[43, -33], [43, -28], [43, -22.6, 'hop'], [43, -8], [41, 0], [38.4, -9], [38.4, -27]],
+  },
+  {
+    kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[12, 42.6], [20, 47.4, 'lip'], [27, 42.6], [33, 45], [38, 42], [30, 42.4]],
+  },
+  {
+    kind: 'gator', name: 'Tadpole', look: 'croc', size: 0.55, pace: 9.5, line: [[-12, 42.6], [-20, 47.4, 'lip'], [-26, 42.6], [-31, 47.4, 'lip'], [-24, 42.4]],
+  },
+  {
+    kind: 'iguana', name: 'Verde', size: 1.15, pace: 10, line: [[-39.4, 8], [-40, 22], [-45, 28], [-53.4, 21, 'lip'], [-44, 14], [-53.4, 13, 'lip'], [-42, 6]],
+  },
+];
+
 export const sewers = {
   id: 'sewers',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
   people: {
-    count: 20,
+    count: 9,
     spots: [
       [-4, -24, 'phone'], [4, -26, 'photo', 0, 0], [-30, 3, 'talk'], [30, -3, 'phone'], [-19, 9, 'photo', 0, 0], [20, 1, 'talk'],
       [-40, 0, 'photo', -46, -14], [44, 0, 'phone'], [4, 27, 'read'], [-42, 34, 'talk'], [42, -34, 'photo', 22, -39], [-41, -36, 'phone'], [10, 33, 'talk'], [-10, 32, 'phone'],
       [46, 42, 'photo', 53, 34],
     ],
   },
+  riders: RIDERS,
   build,
   mask,
   paint,

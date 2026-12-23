@@ -155,6 +155,65 @@ function owl() {
   return { body, head, pivot: [0, 0.63, 0] };
 }
 
+// A corn snake laid out along the deck, front end up.
+function snake() {
+  const body = new Sculpt();
+  const head = new Sculpt();
+  const tail = new Sculpt();
+  const BASE = [0.62, 0.3, 0.12];
+  const BLOTCH = [0.36, 0.05, 0.025];
+  const BELLY = [0.8, 0.72, 0.56];
+  const paint = (n) => (b, s, u) => {
+    if (b < -0.45) return Math.sin(u * n * 14 + Math.sign(s)) > 0 ? BELLY : [0.05, 0.045, 0.04];
+    return Math.sin(u * n * 6.283) > 0.1 && b > 0.25 ? BLOTCH : BASE;
+  };
+  const coil = [];
+  for (let i = 0; i <= 44; i += 1) {
+    const t = i / 44;
+    const r = 0.03 + 0.017 * Math.sin(Math.min(1, t * 1.15) * Math.PI);
+    coil.push([Math.sin(t * 15.7) * 0.1 * Math.min(1, (1 - t) * 6), r, -0.36 + t * 0.62, r]);
+  }
+  body.loft(coil, paint(13), { sides: 12, flat: true });
+  head.loft([[0, 0.032, 0.24, 0.031], [0, 0.06, 0.31, 0.031], [0, 0.14, 0.345, 0.029], [0, 0.23, 0.33, 0.027], [0, 0.3, 0.33, 0.025], [0, 0.335, 0.355, 0.024], [0, 0.35, 0.385, 0.036, 0.028], [0, 0.35, 0.425, 0.039, 0.026], [0, 0.345, 0.465, 0.025, 0.018], [0, 0.342, 0.485, 0.008]], paint(5), { sides: 14 });
+  [-1, 1].forEach((k) => eye(head, k, 0.031, 0.36, 0.43, 0.0095, [0.6, 0.2, 0.04]));
+  [-1, 1].forEach((k) => head.loft([[0, 0.34, 0.48, 0.003], [0, 0.338, 0.52, 0.003], [k * 0.014, 0.336, 0.55, 0.001]], [0.5, 0.03, 0.05], { sides: 4 }));
+  tail.loft([[0, 0.03, -0.35, 0.03], [0.03, 0.028, -0.45, 0.022], [-0.02, 0.018, -0.56, 0.015], [0.03, 0.01, -0.68, 0.003]], paint(3), { sides: 10, flat: true });
+  return {
+    body, head, tail, pivot: [0, 0.03, 0.25], tailPivot: [0, 0.03, -0.35],
+  };
+}
+
+// A green iguana, flat out: spines, dewlap and a very long tail.
+function iguana() {
+  const body = new Sculpt();
+  const head = new Sculpt();
+  const tail = new Sculpt();
+  const GREEN = [0.13, 0.27, 0.07];
+  const PALE = [0.42, 0.5, 0.25];
+  const RUST = [0.5, 0.22, 0.06];
+  const skin = (b, s, u) => mix(mix(PALE, GREEN, b * 1.2 + 0.7), RUST, Math.sin(u * 40) > 0.55 && b < 0.75 ? 0.45 : 0);
+  body.loft([[0, 0.075, -0.4, 0.035], [0, 0.08, -0.32, 0.072, 0.062], [0, 0.1, -0.12, 0.105, 0.088], [0, 0.105, 0.08, 0.1, 0.085], [0, 0.11, 0.22, 0.068, 0.066], [0, 0.125, 0.3, 0.05]], skin, { sides: 16 });
+  const spine = (s, x, y, z, h) => s.loft([[x, y, z, 0.006, 0.012], [x, y + h, z - h * 0.5, 0.001]], RUST, { sides: 4 });
+  for (let i = 0; i < 15; i += 1) spine(body, 0, 0.175 - Math.abs(i - 9) * 0.004, 0.27 - i * 0.043, 0.055 - i * 0.0018);
+  [-1, 1].forEach((k) => [[0.17, 0.13], [-0.27, -0.12]].forEach(([z, way]) => {
+    body.loft([[k * 0.07, 0.09, z, 0.034], [k * 0.18, 0.09, z + way * 0.25, 0.026], [k * 0.245, 0.02, z + way * 0.9, 0.018], [k * 0.27, -0.02, z + way * 1.1, 0.014]], skin, { sides: 8 });
+    [-0.6, -0.2, 0.2, 0.6].forEach((a) => body.loft([[k * 0.27, -0.02, z + way * 1.1, 0.009], [k * (0.3 + Math.cos(a) * 0.045), -0.035, z + way * 1.1 + Math.sin(a) * 0.075, 0.003]], [0.2, 0.18, 0.1], { sides: 5 }));
+  }));
+  head.loft([[0, 0.12, 0.27, 0.05], [0, 0.16, 0.34, 0.052, 0.056], [0, 0.18, 0.41, 0.054, 0.052], [0, 0.175, 0.48, 0.04, 0.038], [0, 0.168, 0.53, 0.022, 0.022], [0, 0.166, 0.545, 0.008]], (b, s, u) => mix(PALE, GREEN, b + 0.6 - u * 0.2), { sides: 14 });
+  [-1, 1].forEach((k) => {
+    eye(head, k, 0.041, 0.196, 0.435, 0.012, [0.62, 0.34, 0.06]);
+    head.ball(k * 0.05, 0.148, 0.375, 0.017, [0.55, 0.62, 0.42], 1, 9); // the round cheek plate
+    head.ball(k * 0.047, 0.176, 0.37, 0.01, [0.2, 0.17, 0.1], 1, 7);
+  });
+  head.sheet([[0, 0.14, 0.47], [0, 0.03, 0.42], [0, 0.035, 0.35], [0, 0.1, 0.3]], [0.62, 0.38, 0.12]);
+  for (let i = 0; i < 5; i += 1) spine(head, 0, 0.205 - Math.abs(i - 1) * 0.008, 0.39 - i * 0.03, 0.045);
+  tail.loft([[0, 0.075, -0.38, 0.042], [0.02, 0.06, -0.55, 0.03], [-0.03, 0.04, -0.75, 0.021], [0.03, 0.02, -0.96, 0.013], [-0.01, 0.01, -1.16, 0.003]], (b, s, u) => (Math.sin(u * 34) > 0 ? GREEN : [0.05, 0.08, 0.03]), { sides: 10, flat: true });
+  return {
+    body, head, tail, pivot: [0, 0.12, 0.28], tailPivot: [0, 0.075, -0.38],
+  };
+}
+
 export const MORE = {
+  snake: [snake, 1], iguana: [iguana, 1],
   rat: [rat, 1.25], otter: [otter, 1.2], possum: [possum, 1.35], owl: [owl, 1.35],
 };

@@ -22,6 +22,8 @@ import { Nav } from './nav.js';
 import { Crowd } from './crowd.js';
 import { Officer, Struggle } from './officer.js';
 import { People } from './people.js';
+import { Riders } from './riders.js';
+import { Rides } from './rides.js';
 import { arrival, plantWays, wayNear } from './ways.js';
 import { tagSheet, wearMap } from './wear.js';
 
@@ -138,7 +140,11 @@ class Game {
     this.people = new People([...this.crowd.people, this.officer], high ? 8 : 4);
     this.cast = new Cast(world, this.tex);
     this.actors = new Group();
-    this.actors.add(this.people.group, this.cast.group);
+    // Other skaters, fewer of them on small machines.
+    const locals = this.map.riders || [];
+    this.riders = new Riders(world, high ? locals : locals.filter((r, i) => i % 3 < 2));
+    this.rides = new Rides(this.riders.list, this.tex);
+    this.actors.add(this.people.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
     this.indoors = 0;
   }
@@ -147,7 +153,7 @@ class Game {
   // who moves stays out of it, or their shadow would stay behind for good.
   reveal() {
     this.advance(0.016);
-    const movers = [this.people.group, this.cast.marks, this.gator.root, this.items.group];
+    const movers = [this.people.group, this.rides.group, this.cast.marks, this.gator.root, this.items.group];
     movers.forEach((o) => {
       o.visible = false;
     });
@@ -401,13 +407,20 @@ class Game {
     if (this.mode === 'talk') this.clock += dt;
     chase.camera.updateMatrixWorld();
     this.people.update(this.clock, dt, sk.pos, chase.camera);
+    this.rides.update(dt, chase.camera);
     this.cast.update(this.clock, dt, sk.pos, (job) => (this.mode === 'run' || this.mode === 'talk') && !session.job && !session.helped.has(job.id));
   }
 
   bystanders(dt) {
-    const { sk, crowd, officer } = this;
+    const {
+      sk, crowd, officer, riders,
+    } = this;
     const live = this.mode === 'run';
     crowd.update(dt, sk, live);
+    riders.update(dt, sk, crowd.people);
+    riders.said.splice(0).forEach((line) => {
+      if (live) this.hud.say(line);
+    });
     crowd.said.splice(0).forEach((line) => {
       if (line.yelp) this.sound.play({ type: 'yelp', pitch: (line.who.id * 0.37) % 1 });
       else this.hud.say(line);
@@ -461,7 +474,10 @@ class Game {
     const { sk, effects, chase } = this;
     this.sound.play(e);
     this.hud.react(e);
-    if (e.type === 'bank') this.crowd.applaud(e.points);
+    if (e.type === 'bank') {
+      this.crowd.applaud(e.points);
+      this.riders.applaud(e.points, sk.pos);
+    }
     if (e.type === 'land') {
       chase.shake = Math.min(1, e.impact * 0.06);
       effects.emit(6, sk.pos, {
