@@ -4,8 +4,9 @@ import { flat, gable, place } from './buildings.js';
 import { Gator } from './gator.js';
 import { Skater } from './skater.js';
 
-// A low brick wall and hedge just outside the playable area.
-export function perimeter(m, world, { gaps = [], height = 1.1 } = {}) {
+// A low brick wall and hedge just outside the playable area, or where the
+// woods begin a split-rail fence.
+export function perimeter(m, world, { gaps = [], height = 1.1, rustic = false } = {}) {
   const b = world.bounds;
   const y = world.grade;
   const side = (x, z, yaw, half) => {
@@ -13,7 +14,11 @@ export function perimeter(m, world, { gaps = [], height = 1.1 } = {}) {
     const open = gaps.filter((g) => g.yaw === yaw).map((g) => [g.at - g.width / 2, g.at + g.width / 2]);
     let start = -half;
     [...open, [half, half]].forEach(([a, c]) => {
-      if (a - start > 0.1) {
+      if (a - start > 0.1 && rustic) {
+        const n = Math.ceil((a - start) / 3);
+        for (let i = 0; i <= n; i += 1) m.wood.box(start + ((a - start) * i) / n - 0.08, -0.1, -0.68, start + ((a - start) * i) / n + 0.08, height + 0.12, -0.52, 0.6 + (i % 3) * 0.08);
+        [0.42, 0.95].forEach((h) => m.wood.bar([start, height * h, -0.6], [a, height * h, -0.6], 0.06, 0.15, 0.72));
+      } else if (a - start > 0.1) {
         m.brick.box(start, 0, -1.2, a, height - 0.12, -0.5, 1, { top: false, foot: 0.7 });
         m.stone.box(start - 0.05, height - 0.12, -1.26, a + 0.05, height, -0.44, 1, { bottom: true });
         m.hedge.box(start, 0, -2.9, a, height + 0.35, -1.25, 1, { foot: 0.45 });
@@ -41,6 +46,17 @@ export function row(kind, [x0, z0], [x1, z1], step, y = 0, size = 1) {
       kind, x: x0 + (x1 - x0) * t + off * step * 0.3, y, z: z0 + (z1 - z0) * t + off * step * 0.2, s: size * (0.8 + ((i * 3) % 5) * 0.1), yaw: i * 2.4,
     };
   });
+}
+
+// Palmetto and saplings crowding a rustic edge, for a map's `plants`.
+export function thicket(world, high) {
+  const b = world.bounds;
+  const step = high ? 1.7 : 3;
+  const y = world.grade;
+  return [1.6, 3.4].flatMap((d, i) => [
+    [[b.x0, b.z0 - d], [b.x1, b.z0 - d]], [[b.x0, b.z1 + d], [b.x1, b.z1 + d]],
+    [[b.x0 - d, b.z0], [b.x0 - d, b.z1]], [[b.x1 + d, b.z0], [b.x1 + d, b.z1]],
+  ].flatMap(([p, q]) => row('palmetto', p, q, step * (1 + i * 0.4), y, 1.1 + i * 0.5)));
 }
 
 // The tall blue post with a lamp on top and a button to call for help.

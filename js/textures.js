@@ -484,11 +484,12 @@ const woods = (size) => canvasTexture(size * 4, size, (g, w, h) => {
     g.stroke();
     for (let k = 0; k < 7; k += 1) clump(x + (rand() - 0.5) * h * 0.13, top + k * h * 0.034, h * (0.05 + k * 0.005), 0.8);
   }
+  // Too dense to see through below the crowns.
+  g.fillStyle = 'rgb(44,50,28)';
+  g.fillRect(0, h * 0.5, w, h * 0.5);
   [[0.42, 0.72, 34], [0.6, 0.88, 40], [0.78, 1.02, 46]].forEach(([y, dark, n]) => {
     for (let i = 0; i < n; i += 1) clump(((i + rand() * 0.7) / n) * w, h * (y + (rand() - 0.5) * 0.14), h * (0.1 + rand() * 0.06), dark);
   });
-  g.fillStyle = 'rgb(52,58,32)';
-  g.fillRect(0, h * 0.84, w, h * 0.16);
   for (let i = 0; i < 70; i += 1) clump(rand() * w, h * (0.86 + rand() * 0.1), h * 0.07, 0.62 + rand() * 0.3);
 });
 

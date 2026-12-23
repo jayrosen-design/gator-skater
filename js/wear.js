@@ -81,9 +81,9 @@ const YEARS = {
   plaster: `c *= 0.76 + 0.42 * far.b;
     c *= 1.0 - 0.26 * near.g * upright;
     c *= 1.0 - 0.13 * smoothstep(0.52, 0.75, drip) * upright;`,
-  steel: `bare = smoothstep(0.5, 0.62, near.r * 0.5 + far.r * 0.5);
+  steel: `bare = smoothstep(0.54, 0.74, near.r * 0.45 + far.r * 0.3 + drip * 0.3) * 0.8;
     c *= 1.0 - 0.4 * near.g;
-    c = mix(c, vec3(0.2, 0.085, 0.04) * (0.6 + near.b), bare * 0.85);`,
+    c = mix(c, vec3(0.2, 0.095, 0.05) * (0.6 + near.b), bare);`,
 };
 
 // Wears a material down. `tile` is how many metres one repeat of its map covers.

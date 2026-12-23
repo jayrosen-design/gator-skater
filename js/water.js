@@ -17,10 +17,11 @@ export const within = (shore) => (x, z) => {
   return inside;
 };
 
-// A sheet of moving water: `down` is its colour seen from above, `across` along
-// the surface. Left to the environment map alone it would mirror the haze.
+// A sheet of moving water: `down` is its colour seen from above, `across` that
+// of the sky in it. Left to the environment map alone it would mirror the haze.
+// Close to the horizon it mirrors `bank`, a dark and uneven line of trees.
 export function surface(kit, {
-  x, z, w, d, y, down, across,
+  x, z, w, d, y, down, across, bank = [0.045, 0.055, 0.035],
 }) {
   const ripples = kit.own(rippleTexture());
   ripples.repeat.set(w / 7, d / 4.75);
@@ -28,10 +29,14 @@ export function surface(kit, {
     color: 0x1f4d4a, roughness: 0.09, envMapIntensity: 1.15, normalMap: ripples, normalScale: new Vector2(0.3, 0.3),
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { down: { value: new Vector3(...down) }, across: { value: new Vector3(...across) } });
-    shader.fragmentShader = `uniform vec3 down;\nuniform vec3 across;\n${shader.fragmentShader.replace('#include <opaque_fragment>', `
+    Object.assign(shader.uniforms, { down: { value: new Vector3(...down) }, across: { value: new Vector3(...across) }, bank: { value: new Vector3(...bank) } });
+    shader.fragmentShader = `uniform vec3 down, across, bank;\n${shader.fragmentShader.replace('#include <opaque_fragment>', `
       float slant = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.6);
-      outgoingLight = mix(down, across, slant)
+      vec3 mirror = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz;
+      float round = atan(mirror.z, mirror.x);
+      float trees = 0.3 + 0.07 * sin(round * 11.0) + 0.05 * sin(round * 27.0 + 1.0) + 0.03 * sin(round * 71.0);
+      vec3 mirrored = mix(across * (1.25 - 0.5 * mirror.y), bank, smoothstep(trees + 0.07, trees - 0.07, mirror.y));
+      outgoingLight = mix(down, mirrored, slant)
         + reflectedLight.directSpecular * 0.8 + reflectedLight.indirectSpecular * 0.3 + reflectedLight.directDiffuse * 0.25;
       #include <opaque_fragment>`)}`;
   };
@@ -62,7 +67,7 @@ export function banks(kit, shore, [cx, cz]) {
   })), { shadow: false });
 }
 
-// Reeds in the shallows, lily pads further out.
+// Reeds and hyacinth in the shallows, lily pads further out.
 export function shallows(kit, shore, [cx, cz], y, { reeds: thick = 26, pads = 240 } = {}) {
   const { m } = kit;
   const rand = mulberry(31);
@@ -108,6 +113,35 @@ export function shallows(kit, shore, [cx, cz], y, { reeds: thick = 26, pads = 24
         rim.push([x + Math.cos(a) * r, y + 0.015, z - Math.sin(a) * r]);
       }
       reeds.poly([[x, y + 0.015, z], ...rim], [0.2, 0.34, 0.12]);
+    }
+  }
+  // Water hyacinth: rafts of cupped leaves with a violet spike here and there.
+  const rafts = kit.high ? 26 : 13;
+  for (let i = 0; i < rafts; i += 1) {
+    const [p, q] = [shore[i % shore.length], shore[(i + 1) % shore.length]];
+    const t = rand();
+    const [sx, sz] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const len = Math.hypot(cx - sx, cz - sz);
+    const d = 2.6 + rand() * 2.4;
+    for (let k = 0; k < 16; k += 1) {
+      const a = rand() * 6.28;
+      const r = Math.sqrt(rand()) * 1.7;
+      const x = sx + ((cx - sx) / len) * d + Math.cos(a) * r;
+      const z = sz + ((cz - sz) / len) * d + Math.sin(a) * r;
+      if (wet(x, z) && !onDeck(x, z)) {
+        for (let j = 0; j < 5; j += 1) {
+          const b = j * 1.26 + a;
+          const [c, s] = [Math.cos(b), Math.sin(b)];
+          const g = 0.3 + rand() * 0.12;
+          reeds.poly([[x + c * 0.05, y, z + s * 0.05], [x + c * 0.2 - s * 0.1, y + 0.16, z + s * 0.2 + c * 0.1], [x + c * 0.3, y + 0.23, z + s * 0.3], [x + c * 0.2 + s * 0.1, y + 0.16, z + s * 0.2 - c * 0.1]], [g * 0.62, g, g * 0.34]);
+        }
+        if (k % 3 === 0) {
+          [0, 1.57].forEach((b) => {
+            const [c, s] = [Math.cos(b) * 0.06, Math.sin(b) * 0.06];
+            reeds.poly([[x - c, y + 0.2, z - s], [x + c, y + 0.2, z + s], [x + c * 0.5, y + 0.44, z + s * 0.5], [x - c * 0.5, y + 0.44, z - s * 0.5]], [0.42, 0.33, 0.62]);
+          });
+        }
+      }
     }
   }
   kit.add(reeds.mesh(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: DoubleSide })), { shadow: false });

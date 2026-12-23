@@ -377,8 +377,8 @@ function buildGround(map, world, tex, scene, high) {
         decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
         ground = ground * (1.0 - decal.a) + decal.rgb * (0.8 + texture2D(tStone, w / 1.7).g * 0.36);` : ''}
         // Leaves lie thickest under the trees and along the foot of a wall.
-        vec4 fallen = texture2D(tLitter, w / 2.6);
-        fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7);
+        vec4 fallen = texture2D(tLitter, w / 1.9);
+        fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
         ground = ground * (1.0 - fallen.a) + fallen.rgb;
         diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`)
       .replace('#include <normal_fragment_maps>', `
@@ -987,7 +987,7 @@ function plantGrass(world, scene, high) {
     }
   }
   const open = high ? 15000 : 0;
-  const fringe = edges.length ? (high && 6000) || 2600 : 0;
+  const fringe = edges.length ? (high && 6000) || 1500 : 0;
   const mesh = new InstancedMesh(g, twoSided(new MeshLambertMaterial({ vertexColors: true }), 0.03), open + fringe);
   const spot = new Object3D();
   let n = 0;
