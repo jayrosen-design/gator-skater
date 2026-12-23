@@ -5,13 +5,14 @@ import {
 } from './hud.js';
 import { JOBS } from './jobs.js';
 import {
-  JOB_POINTS, JOB_TIME, RUNS, freeSkate,
+  JOB_POINTS, JOB_TIME, RUNS, freeSkate, nextRun,
 } from './runs.js';
 import { DEATH_ROLL, FLIPS, GRABS } from './skater.js';
+import { PLACES, WAYS } from './ways.js';
 
-const TABS = [['spots', 'Spots'], ['crew', 'Crew'], ['skills', 'How to skate']];
+const TABS = [['map', 'Map'], ['spots', 'Spots'], ['crew', 'Crew'], ['skills', 'How to']];
 const TINTS = {
-  library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim',
+  library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', possum: 'pink',
 };
 const DEVICES = [['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']];
 const PROMPTS = {
@@ -25,6 +26,10 @@ const RULES = [
   ['Keep it alive', 'Hold grind as you land for a manual. Roll to the next ramp or rail with the combo still running.'],
   ['Land it', 'Hit the ground mid-trick and you lose the lot. Let go of a grab before you touch down.'],
 ];
+
+const DOORS = {
+  manhole: 'Manhole', shaft: 'Shaft up', fence: 'Hole in the fence', pipe: 'Outfall pipe',
+};
 
 const button = (className, fn, ...children) => {
   const b = make('button', className);
@@ -40,6 +45,29 @@ const picture = (name, className = '', alt = '') => {
   img.decoding = 'async';
   return img;
 };
+
+// The lines on the map: roads, water, holes in fences, and the pipes that run
+// under all of it. Drawn from the same list of doors the levels use.
+function chart() {
+  const seen = new Set();
+  const lines = Object.entries(WAYS).flatMap(([from, doors]) => doors.map(({ to }) => {
+    const ends = [from, to].sort();
+    const key = ends.join(' ');
+    if (seen.has(key)) return '';
+    seen.add(key);
+    const [[ax, ay], [bx, by]] = ends.map((id) => PLACES[id].at);
+    const bend = ((ax * 7 + by * 3) % 5) * 9 - 18; // no two quite straight
+    const [mx, my] = [(ax + bx) / 2 + (by - ay) * 0.12 + bend, (ay + by) / 2 - (bx - ax) * 0.06 + bend];
+    const d = `M${ax} ${ay}Q${mx.toFixed(0)} ${my.toFixed(0)} ${bx} ${by}`;
+    const pipe = ends.includes('sewers');
+    return `<g class="${pipe ? 'drain' : 'path'}" data-ends="${key}"><path d="${d}"/><path d="${d}"/></g>`;
+  }));
+  return `<svg viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+    <path class="wet" d="M286 402q30-52 96-46t112 30q22 44-38 66t-112 8-58-58zM790 494q52-22 104-6t34 52-88 34-74-38 24-42z"/>
+    <path class="road" d="M-20 268Q240 236 520 300T1020 300M500 -20Q540 180 512 300T500 640M-20 560Q300 520 506 560T1020 596M716 -20Q742 140 734 306T716 640"/>
+    ${lines.join('')}
+  </svg><p class="key"><b>Holes in fences</b><i>Sewer pipes</i></p>`;
+}
 
 export class Front {
   constructor(game) {
@@ -147,13 +175,73 @@ export class Front {
     const list = make('div', 'list');
     list.append(
       item('Drop in', next.name, () => this.game.startRun(next)),
-      item('Pick a spot', `${done} of ${goals} goals done`, () => this.go('spots')),
+      item('World map', `${done} of ${goals} goals done`, () => this.go('map')),
       item('The crew', `${helped} of ${animals.length} animals helped`, () => this.go('crew')),
       item('How to skate', 'Keys, pad and thumbs', () => this.go('skills')),
     );
     const title = make('h1');
     title.append(document.querySelector('#loading .logo').cloneNode(true));
     return [picture('hero', 'hero', 'The gator in mid-air, board under its belly, mouth wide open'), title, make('p', 'line', 'Two minutes. One board. No thumbs.'), list];
+  }
+
+  // ---------------------------------------------------------------- world map
+  map() {
+    const { save, run: last } = this.game;
+    const here = last && last.map;
+    this.scene.style.backgroundImage = '';
+    const atlas = make('div', 'atlas');
+    atlas.innerHTML = chart();
+    const card = make('article', 'paper');
+    const row = make('div', 'gorow');
+    const pins = [];
+    const show = (id) => {
+      this.spot = id;
+      this.el.dataset.tint = TINTS[RUNS.find((r) => r.map === id).id];
+      pins.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+      atlas.querySelectorAll('[data-ends]').forEach((p) => p.classList.toggle('on', p.dataset.ends.split(' ').includes(id)));
+      const ways = make('ul', 'ways');
+      ways.append(...WAYS[id].map((way) => {
+        const li = make('li', way.kind);
+        li.append(make('b', '', PLACES[way.to].name), make('span', '', DOORS[way.kind]));
+        return li;
+      }));
+      const runs = RUNS.filter((r) => r.map === id);
+      const next = nextRun(id, save);
+      card.replaceChildren(
+        make('h2', '', PLACES[id].name),
+        make('p', 'where', next.place),
+        make('p', '', next.blurb),
+        make('h3', '', 'Ways out'),
+        ways,
+      );
+      card.scrollTop = 0;
+      row.replaceChildren(...[next, ...runs.filter((r) => r !== next)]
+        .map((r, i) => button(i ? 'alt' : 'big', () => this.game.startRun(r), i ? r.name : 'Skate it')));
+    };
+    Object.entries(PLACES).forEach(([id, { name, at: [x, y] }]) => {
+      const runs = RUNS.filter((r) => r.map === id);
+      const [goals, done] = [runs.flatMap((r) => r.goals).length, runs.flatMap((r) => save.done(r)).length];
+      const b = button('pin', () => (this.spot === id && this.armed ? this.game.startRun(nextRun(id, save)) : show(id)), picture(`${runs[0].id}-small`), make('span', '', name), make('small', '', `${done}/${goals}`));
+      if (id === here) b.append(make('em', '', 'You are here'));
+      b.dataset.id = id;
+      b.dataset.tint = TINTS[runs[0].id];
+      b.style.setProperty('--x', x / 10);
+      b.style.setProperty('--y', y / 6.2);
+      b.pick = () => show(id);
+      pins.push(b);
+    });
+    atlas.append(...pins);
+    // As on the spots page: the first press picks, the second drops in.
+    atlas.addEventListener('pointerdown', (e) => {
+      const pin = e.target.closest('.pin');
+      this.armed = !!pin && pin.getAttribute('aria-pressed') === 'true';
+    });
+    atlas.addEventListener('click', () => {
+      this.armed = true;
+    });
+    this.armed = true;
+    show(this.spot || here || 'campus');
+    return [atlas, card, row];
   }
 
   // -------------------------------------------------------------- spot select

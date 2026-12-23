@@ -40,7 +40,7 @@ export const WAYS = {
     { to: 'depot', kind: 'fence', at: [59.8, 0, 40, -HALF] },
   ],
   lake: [
-    { to: 'sewers', kind: 'manhole', at: [13, 0, -27.4, Math.PI] },
+    { to: 'sewers', kind: 'manhole', at: [13, 0, -27.4, -HALF] },
     { to: 'campus', kind: 'fence', at: [61.8, 0, -50, -HALF] },
     { to: 'museum', kind: 'fence', at: [-61.8, 0, -50, HALF] },
   ],

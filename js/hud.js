@@ -257,7 +257,7 @@ export class Hud {
     this.openMenu('Paused', run.place, [this.goalList(run, session)], [
       ['Keep skating', () => this.game.togglePause(), true],
       ['Start over', () => this.game.startRun(run)],
-      ['Quit to menu', () => this.game.showTitle('spots')],
+      ['Quit to the map', () => this.game.showTitle('map')],
     ], { full: true, leave: () => this.game.togglePause() });
   }
 
