@@ -2,8 +2,7 @@
 // lower stands, the concourse under the upper deck, and the grounds outside.
 import { MeshLambertMaterial } from '../../vendor/three.module.min.js';
 import { Batch } from '../batch.js';
-import { place } from '../buildings.js';
-import { storeys } from '../interiors.js';
+import { flat, place } from '../buildings.js';
 import {
   backdrop, bronzeGator, perimeter, tent,
 } from '../scenery.js';
@@ -270,7 +269,8 @@ function paint({
   disc(8, -64.6, 5.4, 'rgba(10,36,150,0.5)');
 }
 
-// Bench rows over a sloping stand, in bands of orange and blue.
+// Rows of aluminium benches over a sloping stand, with a band each of orange
+// and blue.
 function bleachers(m, s) {
   const rows = 20;
   const run = s.d / rows;
@@ -280,10 +280,12 @@ function bleachers(m, s) {
   for (let i = 0; i < rows; i += 1) {
     const y = s.base + rise * (i + 0.35);
     const z = -s.d / 2 + run * i;
-    const bench = Math.floor(i / 5) % 2 ? BLUE : ORANGE;
+    const band = [5, 6].includes(i) ? ORANGE : BLUE;
+    const [bench, tint] = [5, 6, 13, 14].includes(i) ? ['paint', band] : ['steel', 0.95];
     m.concrete.poly([[hw, y - rise, z], [-hw, y - rise, z], [-hw, y, z], [hw, y, z]], 0.55);
     m.concrete.poly([[-hw, y, z + run], [hw, y, z + run], [hw, y, z + run * 0.45], [-hw, y, z + run * 0.45]], 0.8);
-    m.paint.poly([[-hw, y + 0.015, z + run * 0.45], [hw, y + 0.015, z + run * 0.45], [hw, y + 0.015, z], [-hw, y + 0.015, z]], bench);
+    m[bench].poly([[-hw, y + 0.03, z + run * 0.45], [hw, y + 0.03, z + run * 0.45], [hw, y + 0.03, z], [-hw, y + 0.03, z]], tint);
+    m[bench].poly([[-hw, y - 0.06, z + run * 0.45], [hw, y - 0.06, z + run * 0.45], [hw, y + 0.03, z + run * 0.45], [-hw, y + 0.03, z + run * 0.45]], tint);
   }
 }
 
@@ -318,6 +320,55 @@ function upperDeck(m, crowd, yaw, half, front, back, piers, wall) {
   for (let x = -half + 8; x < half; x += 14) {
     m.concrete.bar([x, y0 + 0.02, z0], [x, y1 + 0.02, z1], 1.1, 0.08, 0.72);
   }
+}
+
+// Two decks of ramps and landings behind a frame of pale concrete, some bays
+// filled with brick and the rest open. `place` the foot of the wall first.
+function frame(m, width) {
+  const PALE = [1.08, 1.02, 0.9];
+  const half = width / 2;
+  const n = Math.round(width / 8.5);
+  const bay = width / n;
+  const y0 = G + 5.4;
+  const tall = 4.3;
+  for (let r = 0; r < 2; r += 1) {
+    const lo = y0 + r * tall;
+    m.concrete.box(-half - 0.4, lo - 0.1, 0, half + 0.4, lo + 0.55, 0.95, PALE, { bottom: true });
+    for (let i = 0; i < n; i += 1) {
+      const a = -half + i * bay;
+      if ((i * 5 + r * 3 + n) % 4 === 0) {
+        flat(m.brick, a, lo, a + bay, lo + tall, 0.35);
+      } else {
+        // Shade inside, a strip light, and somebody's ramp going up.
+        flat(m.dark, a, lo, a + bay, lo + tall, 0.02, 1.5);
+        m.concrete.poly([[a, lo + 0.5, 0.06], [a + bay, lo + 2.15, 0.06], [a + bay, lo + 2.6, 0.06], [a, lo + 0.95, 0.06]], 0.34);
+        m.glow.box(a + bay * 0.3, lo + tall - 0.3, 0.05, a + bay * 0.55, lo + tall - 0.22, 0.12, [1.1, 1.05, 0.9], { bottom: true });
+        m.concrete.box(a, lo + 0.5, 0.6, a + bay, lo + 1.25, 0.78, PALE.map((c) => c * 0.94));
+        m.steel.bar([a, lo + 1.55, 0.7], [a + bay, lo + 1.55, 0.7], 0.06, 0.06);
+      }
+    }
+  }
+  const top = y0 + 2 * tall;
+  m.concrete.box(-half - 0.4, top - 0.1, 0, half + 0.4, top + 0.9, 1.05, PALE, { bottom: true });
+  for (let i = 0; i <= n; i += 1) m.concrete.box(-half + i * bay - 0.4, y0, 0, -half + i * bay + 0.4, top, 0.9, PALE);
+}
+
+// The press box: a long pale building standing on the back of the west deck.
+function pressBox(m) {
+  const PALE = [1.12, 1.06, 0.93];
+  place(m, -44, 0, 0, E);
+  const [y0, y1] = [G + 15.4, G + 28];
+  m.concrete.box(-29, y0, -3.6, 29, y1, 2.4, PALE, { bottom: true });
+  m.concrete.box(-30, y1, -4.4, 30, y1 + 0.6, 4.2, PALE, { bottom: true });
+  [[y0 + 1, 2.6], [y0 + 4.9, 2.4], [y0 + 8.6, 2.8]].forEach(([y, h], r) => {
+    flat(m.glass, -28, y, 28, y + h, 2.44, 0.85);
+    m.concrete.box(-29, y - 0.35, 2.4, 29, y, 3.3 - r * 0.2, PALE, { bottom: true });
+    for (let x = -28; x <= 28; x += 3.5) m.concrete.box(x - 0.16, y, 2.4, x + 0.16, y + h, 2.62, PALE);
+  });
+  // The street side: brick stair towers and a few high windows.
+  place(m, -47.6, 0, 0, W);
+  [-29, -8, 13].forEach((x) => m.brick.box(x, y0 - 2, 0, x + 6, y1 + 1.4, 1.2, 1, { bottom: true }));
+  [-20, 1, 22].forEach((x) => [2, 6, 10].forEach((y) => flat(m.glass, x - 0.8, y0 + y - 1, x + 4.6, y0 + y + 1, 0.04, 0.9)));
 }
 
 function goalpost(m, k) {
@@ -430,24 +481,26 @@ function dress(kit, world) {
   });
 
   // Outer walls above the gates.
-  storeys(m, {
-    x0: -42.6, z0: -57.6, x1: 42.6, z1: 57.6,
-  }, G + 5.4, G + 12.6, {
-    rows: 1, bay: 8.5, w: 5.6, h: 3.6, sill: 1.6,
+  [[0, 57.6, 0, 85.2], [0, -57.6, Math.PI, 85.2], [42.6, 0, E, 115.2], [-42.6, 0, W, 115.2]].forEach(([x, z, yaw, width]) => {
+    place(m, x, 0, z, yaw);
+    frame(m, width);
   });
+  pressBox(m);
   [[0, 57.6, 0, 'THE SWAMP'], [42.6, 0, Math.PI / 2, 'GATE 7'], [-42.6, 0, -Math.PI / 2, 'GATE 2']].forEach(([x, z, yaw, words]) => {
     place(m, x, 0, z, yaw);
-    m.paint.box(-6, G + 4.6, 0, 6, G + 6.6, 0.35, BLUE, { bottom: true });
-    sign(words, 0, G + 5.6, 0.38, 10, 1.2, '#fff4dc');
+    m.paint.box(-6, G + 4.6, 0, 6, G + 6.6, 1.1, BLUE, { bottom: true });
+    sign(words, 0, G + 5.6, 1.13, 10, 1.2, '#fff4dc');
   });
   place(m, 8, 0, -57.6, Math.PI);
-  m.paint.box(-13, G + 4.7, 0, 13, G + 7, 1, BLUE, { bottom: true });
-  sign('BEN HILL GRIFFIN STADIUM', 0, G + 5.85, 1.03, 24, 1.2, '#fff4dc', { font: BLOCK });
+  m.paint.box(-13, G + 4.7, 0, 13, G + 7, 1.2, BLUE, { bottom: true });
+  sign('BEN HILL GRIFFIN STADIUM', 0, G + 5.85, 1.23, 24, 1.2, '#fff4dc', { font: BLOCK });
 
   // Video board over the north deck, and light towers in the corners.
   place(m, 0, 0, -61, 0);
   m.dark.box(-15, G + 17, -1, 15, G + 27, 0, 1, { bottom: true });
   [-11, 11].forEach((x) => m.steel.box(x - 0.4, G + 11, -0.2, x + 0.4, G + 17, 0.6, 0.7));
+  m.plaster.box(-15.3, G + 16.6, -1.3, 15.3, G + 27.4, -1, [0.9, 0.88, 0.82], { bottom: true });
+  for (let x = -14; x <= 14; x += 4) m.steel.bar([x, G + 15, -1.6], [x, G + 27, -1.4], 0.16, 0.16, 0.7);
   m.glow.box(-14.4, G + 17.6, 0, 14.4, G + 26.4, 0.02, [0.035, 0.05, 0.07]);
   m.glow.box(-14.4, G + 17.6, 0.02, 14.4, G + 18.6, 0.04, [1.1, 0.3, 0.05]);
   sign('THIS IS', 0, G + 24.6, 0.06, 16, 1.7, '#fff4dc', { lit: false, font: BLOCK });
@@ -492,4 +545,5 @@ export const stadium = {
   loading: 'Chalking the yard lines',
   title: [-12, G, -66, 0],
   treeline: [94, 100],
+  litter: 0.35,
 };

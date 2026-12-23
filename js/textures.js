@@ -170,7 +170,7 @@ const grass = (size) => canvasTexture(size, size, (g) => {
     const t = rand();
     const dry = rand() < 0.12;
     g.strokeStyle = dry
-      ? `rgb(${140 + t * 40},${128 + t * 36},${70 + t * 20})`
+      ? `rgb(${112 + t * 40},${110 + t * 34},${56 + t * 20})`
       : `rgb(${62 + t * 64},${78 + t * 62},${32 + t * 34})`;
     g.lineWidth = 0.8 + rand() * 1.1;
     for (let ox = -size; ox <= size; ox += size) {

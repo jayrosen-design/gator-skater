@@ -127,8 +127,9 @@ export function bluePhone({ m, sign }, x, y, z, yaw) {
 }
 
 // Brick halls out beyond the edge, so the horizon is not empty.
-// Each is [x, z, width, depth, height, side that faces the map].
-export function backdrop(m, y, list) {
+// Each is [x, z, width, depth, height, side that faces the map]. Downtown they
+// are `flat` on top.
+export function backdrop(m, y, list, { flat: level = false } = {}) {
   const turn = {
     N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2,
   };
@@ -147,9 +148,14 @@ export function backdrop(m, y, list) {
       }
     }
     m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
-    gable(m, {
-      x, z, w, d,
-    }, y + h, 5, w > d ? 'x' : 'z');
+    if (level) {
+      place(m, x, y, z, 0);
+      m.brick.box(-w / 2, 0, -d / 2, w / 2, h + 0.5, d / 2 - 0.05);
+    } else {
+      gable(m, {
+        x, z, w, d,
+      }, y + h, 5, w > d ? 'x' : 'z');
+    }
   });
 }
 

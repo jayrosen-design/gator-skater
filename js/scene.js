@@ -359,8 +359,8 @@ function buildGround(map, world, tex, scene, high) {
         // Skated grey, stained, cracked, and worn through to the dirt.
         paving *= (0.66 + 0.62 * far.b) * (1.0 - 0.56 * near.g);
         paving = mix(paving, paving * vec3(0.5, 0.47, 0.43), smoothstep(0.57, 0.7, near.r * 0.7 + far.r * 0.3) * 0.75);
-        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.5, 0.62, far.b);
-        paving *= 1.0 - 0.5 * crack * (1.0 - bricks);
+        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.55, 0.66, far.b);
+        paving *= 1.0 - 0.4 * crack * (1.0 - bricks);
         float bald = smoothstep(0.5, 0.62, far.r * 0.7 + near.b * 0.3);
         vec3 sand = vec3(0.33, 0.275, 0.195) * (0.5 + near.b * 0.55 + texture2D(tStone, w / 1.9).g * 0.5);
         turf = mix(turf, sand, max(bald * 0.85, fray * 0.6 * near.r));
@@ -369,9 +369,11 @@ function buildGround(map, world, tex, scene, high) {
         // Thin painted lines flake off; whole painted floors only get grubby.
         float laid = smoothstep(0.55, 0.95, texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5, 5.0).a);
         // Dark grey floors are asphalt: stones in tar, and the cracks they patch.
-        float tar = laid * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
+        float tar = smoothstep(0.4, 0.8, laid) * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
         float stones = texture2D(tStone, w / 0.83).g;
         decal.rgb *= mix(1.0, 0.5 + stones * 1.1 + 0.5 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
+        decal.a = mix(decal.a, 1.0, tar);
+        laid = max(laid, tar);
         decal *= 1.0 - (1.0 - laid) * (1.0 - (1.0 - 0.85 * smoothstep(0.52, 0.6, near.r)) * (1.0 - 0.5 * near.g));
         decal.rgb *= mix(1.0, (0.66 + 0.6 * far.b) * (1.0 - 0.45 * near.g), laid);
         decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
@@ -482,12 +484,13 @@ function drawRock(m, s, base) {
     r += Math.sin(ph * 7 + th * 9) * 0.012 + Math.sin(ph * 13 - th * 17) * 0.008;
     return [v.x * r * s.w * 0.56, Math.max(-0.1, v.y * r * s.top * 0.92 + 0.25), v.z * r * s.d * 0.58];
   };
+  const uv = (i, j) => [(j / cols) * 2, i / rows];
   for (let i = 0; i < rows; i += 1) {
     for (let j = 0; j < cols; j += 1) {
-      const k = 0.62 - (i / rows) * 0.2 + ((i * 5 + j * 3) % 7) * 0.012;
+      const k = 0.64 - (i / rows) * 0.22;
       const tint = [k, k * 0.86, k * 0.66];
-      if (i > 0) m.stone.poly([at(i, j), at(i, j + 1), at(i + 1, j + 1)], tint);
-      m.stone.poly([at(i, j), at(i + 1, j + 1), at(i + 1, j)], tint);
+      if (i > 0) m.stone.poly([at(i, j), at(i, j + 1), at(i + 1, j + 1)], tint, [uv(i, j), uv(i, j + 1), uv(i + 1, j + 1)]);
+      m.stone.poly([at(i, j), at(i + 1, j + 1), at(i + 1, j)], tint, [uv(i, j), uv(i + 1, j + 1), uv(i + 1, j)]);
     }
   }
 }
@@ -573,7 +576,7 @@ function drawLamps(m, world) {
   world.props.filter((p) => p.kind === 'lamp').forEach((p) => {
     place(m, p.x, p.y || 0, p.z, 0);
     m.dark.tube([[0, 0, 0, 0.17], [0, 0.12, 0, 0.17], [0, 0.18, 0, 0.12], [0, 0.62, 0, 0.1], [0, 0.7, 0, 0.13], [0, 0.78, 0, 0.065], [0, 4.1, 0, 0.05], [0, 4.2, 0, 0.1], [0, 4.3, 0, 0.07], [0, 4.42, 0, 0.17]], 8, 1, { cap: false });
-    m[p.lit ? 'glow' : 'paint'].tube([[0, 4.42, 0, 0.14], [0, 4.56, 0, 0.2], [0, 4.78, 0, 0.21], [0, 4.98, 0, 0.13], [0, 5.06, 0, 0.04]], 9, p.lit ? [2.4, 1.75, 0.95] : [1.35, 1.24, 1.02], { cap: false });
+    m[p.lit ? 'glow' : 'plaster'].tube([[0, 4.42, 0, 0.14], [0, 4.56, 0, 0.2], [0, 4.78, 0, 0.21], [0, 4.98, 0, 0.13], [0, 5.06, 0, 0.04]], 9, p.lit ? [2.4, 1.75, 0.95] : [1.15, 1.1, 0.98], { cap: false });
     m.dark.tube([[0, 5.02, 0, 0.1], [0, 5.08, 0, 0.05], [0, 5.2, 0, 0.012]], 7, 1, { cap: false });
     if (p.lit) return;
     m.dark.bar([0, 3.95, 0], [0.8, 3.95, 0], 0.03, 0.03);

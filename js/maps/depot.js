@@ -5,10 +5,10 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial,
 } from '../../vendor/three.module.min.js';
 import {
-  flat, flatRoof, gable, place, windowWall,
+  flat, flatRoof, place, windowWall,
 } from '../buildings.js';
 import {
-  backdrop, boardwalk, noticeBoard, perimeter, timber,
+  backdrop, bikeRack, boardwalk, noticeBoard, perimeter, thicket, timber,
 } from '../scenery.js';
 import { mulberry } from '../textures.js';
 import {
@@ -200,47 +200,107 @@ function paint({
   text('RAIL TRAIL', -8, 43.4, 1.1, 0, 'rgba(230,218,192,0.75)', "'Permanent Marker', Impact, sans-serif");
 }
 
-const CREAM = [0.62, 0.55, 0.4];
-const TRIM = [0.16, 0.22, 0.17];
+const ORANGE = [0.74, 0.32, 0.13]; // the colour it was in 1910, and is again
+const UMBER = [0.36, 0.14, 0.06];
+const TRIM = [0.17, 0.065, 0.04];
 const RUST = [0.36, 0.13, 0.07];
 
-// Long, low and wide in the eaves, as old depots are.
+// Tin in long strips from eave to ridge. `pts` runs along the eave, then back
+// along the ridge.
+function tin(m, pts, n) {
+  const [a, b, c, d] = pts;
+  const mix = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+  m.plaster.poly(pts, [0.72, 0.75, 0.75]);
+  m.wood.poly([...pts].reverse().map(([x, y, z]) => [x, y - 0.06, z]), 0.5);
+  for (let i = 0; i <= n; i += 1) m.plaster.bar(mix(a, b, i / n), mix(d, c, i / n), 0.05, 0.07, [0.62, 0.64, 0.64]);
+}
+
+// Long, low and wide in the eaves, as old depots are: a hipped house for the
+// passengers at one end, and the freight shed running on from it.
 function depotHouse({ m, sign }, s) {
   const hw = s.w / 2;
   const hd = s.d / 2;
+  const split = -hw + 11.5;
   place(m, s.x, 0, s.z, 0);
-  m.brick.box(-hw, 0, -hd, hw, 1.1, hd, 0.8, { top: false });
+  m.plaster.box(-hw, 0, -hd, hw, 1.9, hd, UMBER, { top: false });
   // Weatherboards.
-  for (let i = 0; i < 16; i += 1) m.plaster.box(-hw + 0.02, 1.1 + i * 0.22, -hd + 0.02, hw - 0.02, 1.1 + i * 0.22 + 0.21, hd - 0.02 - (i % 2) * 0.012, CREAM.map((v) => v * (0.88 + ((i * 7) % 5) * 0.05)), { top: false });
+  for (let i = 0; i < 13; i += 1) m.plaster.box(-hw + 0.02, 1.9 + i * 0.22, -hd + 0.02, hw - 0.02, 1.9 + i * 0.22 + 0.21, hd - 0.02 - (i % 2) * 0.012, ORANGE.map((v) => v * (0.9 + ((i * 7) % 5) * 0.04)), { top: false });
+  m.paint.box(-hw - 0.03, 1.84, -hd - 0.03, hw + 0.03, 1.94, hd + 0.03, TRIM);
   [[0, hd], [Math.PI, hd]].forEach(([yaw, out]) => {
     place(m, s.x, 0, s.z, yaw);
-    for (let i = 0; i < 6; i += 1) {
-      const x = -hw + (s.w * (i + 0.5)) / 6;
-      if (i % 2) {
-        // Freight doors, one of them rolled open.
-        m.paint.box(x - 1.5, 1, out, x + 1.5, 4.1, out + 0.06, TRIM);
-        flat(m.dark, x - 1.35, 1, x + 1.35, 3.95, out + 0.07, 0.7);
-        if (i !== 3) for (let k = 0; k < 6; k += 1) m.wood.box(x - 1.35 + k * 0.45, 1.02, out + 0.07, x - 0.92 + k * 0.45, 3.95, out + 0.11, [0.42, 0.2, 0.12]);
-      } else {
-        [-0.75, 0.75].forEach((k) => {
-          m.paint.box(x + k - 0.62, 1.7, out, x + k + 0.62, 3.8, out + 0.07, TRIM);
-          flat(m.glass, x + k - 0.5, 1.82, x + k + 0.5, 3.68, out + 0.08);
-          m.paint.box(x + k - 0.03, 1.8, out + 0.08, x + k + 0.03, 3.7, out + 0.1, TRIM);
-          m.paint.box(x + k - 0.5, 2.7, out + 0.08, x + k + 0.5, 2.76, out + 0.1, TRIM);
-        });
-      }
-    }
-    // Brackets holding up the eaves.
-    for (let i = 0; i <= 6; i += 1) {
-      const x = -hw + 0.2 + ((s.w - 0.4) * i) / 6;
-      m.wood.bar([x, 3.3, out], [x, 4.5, out + 2.1], 0.14, 0.18, TRIM);
-      m.wood.bar([x, 4.55, out], [x, 4.55, out + 2.5], 0.14, 0.16, TRIM);
+    const flip = yaw ? -1 : 1;
+    // Tall sashes for the passengers.
+    [1.6, 4, 7.5, 9.9].forEach((u) => {
+      const x = flip * (-hw + u);
+      m.paint.box(x - 0.68, 1.5, out, x + 0.68, 4, out + 0.08, TRIM, { bottom: true });
+      flat(m.glass, x - 0.52, 1.64, x + 0.52, 3.86, out + 0.09);
+      m.paint.box(x - 0.04, 1.64, out + 0.09, x + 0.04, 3.86, out + 0.11, TRIM);
+      [2.4, 3.15].forEach((y) => m.paint.box(x - 0.52, y, out + 0.09, x + 0.52, y + 0.06, out + 0.11, TRIM));
+    });
+    // A panelled door between them, and wide ones down the freight shed, one
+    // of them rolled open.
+    const door = flip * (-hw + 5.75);
+    m.paint.box(door - 0.75, 1, out, door + 0.75, 3.7, out + 0.09, TRIM);
+    flat(m.glass, door - 0.5, 2.5, door + 0.5, 3.5, out + 0.1, 0.8);
+    [14.2, 19, 23.8, 28].forEach((u, i) => {
+      const x = flip * (-hw + u);
+      m.paint.box(x - 1.45, 1, out, x + 1.45, 4, out + 0.06, UMBER);
+      flat(m.dark, x - 1.3, 1, x + 1.3, 3.85, out + 0.07, 0.7);
+      if (i !== 1) for (let k = 0; k < 6; k += 1) m.paint.box(x - 1.3 + k * 0.435, 1.02, out + 0.07, x - 0.88 + k * 0.435, 3.85, out + 0.11, TRIM.map((v) => v * (1.1 + (k % 3) * 0.16)));
+      if (i !== 1) m.paint.bar([x - 1.2, 1.2, out + 0.13], [x + 1.2, 3.7, out + 0.13], 0.12, 0.05, TRIM);
+    });
+    // Curved brackets holding up the eaves.
+    for (let i = 0; i <= 10; i += 1) {
+      const x = -hw + 0.2 + ((s.w - 0.4) * i) / 10;
+      m.wood.bar([x, 3.1, out], [x, 3.9, out + 0.8], 0.13, 0.16, UMBER);
+      m.wood.bar([x, 3.9, out + 0.8], [x, 4.5, out + 2.1], 0.13, 0.16, UMBER);
+      m.wood.bar([x, 4.55, out], [x, 4.55, out + 2.5], 0.13, 0.14, UMBER);
     }
   });
-  gable(m, s, 4.62, 3.2, 'x', 2.6);
-  place(m, s.x, 0, s.z + hd + 2.6, 0);
-  m.wood.box(-4.6, 4.8, 0, 4.6, 5.7, 0.1, [0.2, 0.26, 0.2], { bottom: true });
-  sign('GAINESVILLE', 0, 5.25, 0.12, 8, 0.72, '#e6dac0', { font: '800 92px Rockwell, Georgia, serif' });
+  place(m, s.x, 0, s.z, 0);
+  const over = 2.6;
+  const [e, f] = [4.62, 4.5];
+  // The shed: one long gable of tin.
+  const ridge = f + 2.7;
+  tin(m, [[split, f, hd + over], [hw + 1.4, f, hd + over], [hw + 1.4, ridge, 0], [split, ridge, 0]], 24);
+  tin(m, [[hw + 1.4, f, -hd - over], [split, f, -hd - over], [split, ridge, 0], [hw + 1.4, ridge, 0]], 24);
+  m.plaster.poly([[hw - 0.02, f - 0.2, hd], [hw - 0.02, f - 0.2, -hd], [hw - 0.02, f + 1.8, -hd * 0.33], [hw - 0.02, f + 1.8, hd * 0.33]], ORANGE);
+  // The house: four slopes up to a short ridge.
+  const [x0, x1] = [-hw - over, split + over * 0.6];
+  const [c0, c1] = [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
+  const peak = e + 5.4;
+  const z = hd + over;
+  tin(m, [[x0, e, z], [x1, e, z], [c1, peak, 0], [c0, peak, 0]], 14);
+  tin(m, [[x1, e, -z], [x0, e, -z], [c0, peak, 0], [c1, peak, 0]], 14);
+  tin(m, [[x1, e, z], [x1, e, -z], [c1, peak, -0.05], [c1, peak, 0.05]], 14);
+  tin(m, [[x0, e, -z], [x0, e, z], [c0, peak, 0.05], [c0, peak, -0.05]], 14);
+  // Fascia boards, a finial, chimneys and vents.
+  m.paint.box(x0, e - 0.2, z - 0.05, x1, e + 0.02, z + 0.04, UMBER, { bottom: true });
+  m.paint.box(split, f - 0.2, z - 0.05, hw + 1.4, f + 0.02, z + 0.04, UMBER, { bottom: true });
+  m.paint.box(x0 - 0.04, e - 0.2, -z, x0 + 0.05, e + 0.02, z, UMBER, { bottom: true });
+  m.brick.box(c1 + 0.8, peak - 2, -1.6, c1 + 1.5, peak + 0.6, -0.9);
+  m.steel.tube([[c0, peak - 0.2, 0, 0.28], [c0, peak + 0.5, 0, 0.2], [c0, peak + 0.6, 0, 0.34], [c0, peak + 0.85, 0, 0.03]], 8, 0.7);
+  [3, 9.5].forEach((x) => m.steel.tube([[x, ridge - 0.2, 0, 0.24], [x, ridge + 0.5, 0, 0.24], [x, ridge + 0.55, 0, 0.36], [x, ridge + 0.8, 0, 0.05]], 8, 0.7));
+  place(m, s.x + 4, 0, s.z + hd + over, 0);
+  m.wood.box(-4.6, 4.52, 0.02, 4.6, 5.3, 0.12, [0.16, 0.08, 0.05], { bottom: true });
+  sign('GAINESVILLE', 0, 4.91, 0.14, 8, 0.62, '#e6dac0', { font: '800 92px Rockwell, Georgia, serif' });
+}
+
+// A red and white lattice mast on the skyline, stayed by nothing visible.
+function mast(m, x, z, h) {
+  place(m, x, 0, z, 0.4);
+  const at = (y, k) => {
+    const r = 1.5 * (1 - (y / h) * 0.75);
+    return [Math.cos(k * 2.094) * r, y, Math.sin(k * 2.094) * r];
+  };
+  const step = h / 14;
+  for (let i = 0; i < 14; i += 1) {
+    const tint = Math.floor(i / 2) % 2 ? [0.7, 0.68, 0.62] : [0.5, 0.1, 0.05];
+    for (let k = 0; k < 3; k += 1) {
+      m.paint.bar(at(i * step, k), at((i + 1) * step, k), 0.13, 0.13, tint);
+      m.paint.bar(at(i * step, k), at((i + 1) * step, k + 1), 0.07, 0.07, tint);
+    }
+  }
 }
 
 // A boxcar and a caboose, weathered the same red.
@@ -308,10 +368,10 @@ function playground(kit, world) {
   // The little train.
   const engine = at('engine');
   place(m, engine.x, 0, engine.z, 0);
-  const GREEN = [0.13, 0.22, 0.16];
+  const SKY = [0.07, 0.2, 0.36];
   m.paint.box(-1, 0.45, -3.1, 1, 0.75, 3.1, RUST, { bottom: true });
-  m.paint.tube([[0, 1.05, -2.9, 0.62], [0, 1.05, 0.7, 0.62]], 16, GREEN);
-  m.paint.box(-0.95, 0.75, 0.7, 0.95, 2.6, 2.9, GREEN, { bottom: true });
+  m.paint.tube([[0, 1.05, -2.9, 0.62], [0, 1.05, 0.7, 0.62]], 16, SKY);
+  m.paint.box(-0.95, 0.75, 0.7, 0.95, 2.6, 2.9, SKY, { bottom: true });
   m.paint.box(-1.15, 2.6, 0.5, 1.15, 2.75, 3.1, RUST, { bottom: true });
   [-0.97, 0.97].forEach((x) => m.dark.box(x - 0.01, 1.6, 1.1, x + 0.01, 2.35, 2.5, 0.8));
   m.dark.tube([[0, 1.6, -2.3, 0.18], [0, 2.3, -2.3, 0.2], [0, 2.45, -2.3, 0.32]], 12, 1.5);
@@ -446,8 +506,12 @@ function dress(kit, world) {
     for (let k = 0; k <= 16; k += 1) hoop.push([Math.cos((k / 16) * Math.PI) * (4.6 - i * 0.5), Math.sin((k / 16) * Math.PI) * (3.6 - i * 0.35), z, 0.09]);
     m.paint.tube(hoop, 9, [[0.16, 0.34, 0.42], [0.24, 0.46, 0.5], [0.4, 0.56, 0.55]][i], { cap: false });
   });
-  perimeter(m, world);
-  backdrop(m, 0, [[-60, -92, 40, 20, 9, 'S'], [6, -96, 46, 18, 11, 'S'], [70, -90, 34, 18, 8, 'S'], [104, 0, 20, 50, 9, 'W'], [-104, 6, 20, 54, 10, 'E']]);
+  // Fields and saplings on three sides, and the back of downtown on the fourth.
+  perimeter(m, world, { rustic: true });
+  backdrop(m, 0, [[-60, -92, 40, 20, 7, 'S'], [6, -96, 46, 18, 13, 'S'], [70, -90, 34, 18, 8, 'S']], { flat: true });
+  mast(m, -84, -104, 46);
+  mast(m, 96, -70, 38);
+  bikeRack(kit, -40, 0, 60.4, Math.PI, 6);
   flatRoof(m, world.solids.find((s) => s.look === 'cade'), 10);
 }
 
@@ -466,6 +530,7 @@ export const depot = {
   build,
   mask,
   paint,
+  plants: (world, high) => thicket(world, high).filter((p, i) => p.z > -50 && i % 2),
   dress,
   landmarks: ['boards', 'depot', 'car', 'carRamp', 'flatcar', 'cade', 'stack', 'castle', 'slide', 'engine', 'tender'],
   loading: 'Feeding the otter',
@@ -478,10 +543,10 @@ export const depot = {
     above: 0xbfd6dc,
     below: 0x5f6b4c,
     ambient: 1.25,
-    haze: 0xc6d0be,
+    haze: 0xcccdbe,
     fog: [46, 260],
-    low: [0.74, 0.79, 0.7],
-    high: [0.3, 0.46, 0.52],
+    low: [0.77, 0.78, 0.69],
+    high: [0.2, 0.39, 0.53],
     glow: [1, 0.9, 0.66],
     clouds: [[0.62, 0.68, 0.68], [1.16, 1.14, 1.02]],
     exposure: 1.02,
