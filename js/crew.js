@@ -291,7 +291,7 @@ export const CREW = [
     tint: 'denim',
     story: 'They came for a degree. Nobody mentioned the alligator. Some of them run. Some of them stand there with their mouths open. The ones with boards under their arms know exactly what they are looking at, and their phones are already out.',
     how: [
-      'They always jump clear. You cannot hit anybody, however hard you aim.',
+      'Anyone on foot always jumps clear. You cannot hit them, however hard you aim.',
       'Land a big combo near a crowd and they will cheer for you.',
       'Skaters with a board follow you with a phone. Give them something to post.',
     ],
