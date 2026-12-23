@@ -81,7 +81,7 @@ Holding a direction with flip, grab or grind changes the trick.
 - `js/skater.js`: physics, tricks and scoring.
 - `js/runs.js`: runs, item positions, goals, saving. `js/jobs.js`: the animals and their jobs.
 - `js/nav.js`, `js/crowd.js`, `js/officer.js`: where people can walk, what they do about the gator, and the gator catcher.
-- `js/human.js`, `js/people.js`: the body everybody shares, and drawing and posing the whole crowd in two draw calls.
+- `js/human.js`, `js/people.js`: the body and the wardrobe, and drawing, posing and painting the faces of the whole crowd in two draw calls.
 - `js/animals.js`, `js/cast.js`, `js/sculpt.js`: the animals, their markers, and the modelling tool behind them and the people.
 - `js/scene.js`, `js/buildings.js`, `js/interiors.js`, `js/scenery.js`, `js/textures.js`, `js/batch.js`: everything else you see, all generated in code.
 - `js/front.js`, `js/crew.js`: the title, spots, crew and how-to-skate screens, and everybody's story.
