@@ -115,20 +115,20 @@ export function busShelter({ m }, x, y, z, yaw, w = 5) {
 }
 
 // The tall blue post with a lamp on top and a button to call for help.
-export function bluePhone({ m, sign }, x, y, z, yaw) {
+export function bluePhone({ m, sign, high }, x, y, z, yaw) {
   place(m, x, y, z, yaw);
   const BLUE = [0.05, 0.13, 0.34];
   m.paint.box(-0.2, 0, -0.15, 0.2, 2.95, 0.15, BLUE);
   m.steel.box(-0.13, 1.05, 0.15, 0.13, 1.5, 0.17, 0.8);
   m.dark.box(-0.05, 1.12, 0.17, 0.05, 1.2, 0.185);
   m.glow.tube([[0, 2.95, 0, 0.09], [0, 3.12, 0, 0.1], [0, 3.2, 0, 0.03]], 8, [0.5, 0.9, 2.2]);
-  const word = sign('EMERGENCY', 0, 2.3, 0.16, 1, 0.24, '#e8ecef');
-  word.rotation.z = Math.PI / 2;
+  if (high) sign('EMERGENCY', 0, 2.3, 0.16, 1, 0.24, '#e8ecef').rotation.z = Math.PI / 2;
 }
 
 // Brick halls out beyond the edge, so the horizon is not empty.
-// Each is [x, z, width, depth, height, side that faces the map].
-export function backdrop(m, y, list) {
+// Each is [x, z, width, depth, height, side that faces the map]. Downtown they
+// are `flat` on top.
+export function backdrop(m, y, list, { flat: level = false } = {}) {
   const turn = {
     N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2,
   };
@@ -143,13 +143,23 @@ export function backdrop(m, y, list) {
     for (let r = 0; r < Math.floor(h / 4); r += 1) {
       for (let c = 0; c < cols; c += 1) {
         const cx = -width / 2 + (width / cols) * (c + 0.5);
-        flat(m.glass, cx - 0.7, r * 4 + 1.2, cx + 0.7, r * 4 + 3.2, 0.05, 0.8);
+        const sill = r * 4 + 1.2;
+        flat(m.stone, cx - 0.85, sill - 0.2, cx + 0.85, sill + 2.25, 0.03, 0.95);
+        flat(m.glass, cx - 0.68, sill, cx + 0.68, sill + 2, 0.06, 0.8);
+        flat(m.stone, cx - 0.04, sill, cx + 0.04, sill + 2, 0.08);
+        flat(m.stone, cx - 0.68, sill + 0.97, cx + 0.68, sill + 1.05, 0.08);
       }
     }
+    m.stone.box(-width / 2, 0, 0, width / 2, 0.7, 0.12);
     m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
-    gable(m, {
-      x, z, w, d,
-    }, y + h, 5, w > d ? 'x' : 'z');
+    if (level) {
+      place(m, x, y, z, 0);
+      m.brick.box(-w / 2, 0, -d / 2, w / 2, h + 0.5, d / 2 - 0.05);
+    } else {
+      gable(m, {
+        x, z, w, d,
+      }, y + h, 5, w > d ? 'x' : 'z');
+    }
   });
 }
 

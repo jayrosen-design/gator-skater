@@ -2,10 +2,10 @@
 // street course in the next, a vert half pipe in the last, floodlights, a
 // scoreboard that means it, and bleachers full of people and possums.
 import { CanvasTexture, SRGBColorSpace } from '../../vendor/three.module.min.js';
-import { flat, place } from '../buildings.js';
+import { place } from '../buildings.js';
 import { fans } from '../fans.js';
 import {
-  backdrop, noticeBoard, perimeter, tent, timber,
+  noticeBoard, perimeter, tent, thicket, timber,
 } from '../scenery.js';
 import { beam } from '../ways.js';
 import {
@@ -87,7 +87,7 @@ function build() {
     });
     world.box(x, z, 0.9, 0.9, 5, { look: 'none', yaw });
   };
-  [[-46, -2, 0.9], [-30, 34, 1.05], [-26, 12, 0.8], [30, 34, 1.05], [43, 38, 0.95], [31, 14, 0.8], [-34, 42, 0.9]].forEach(([x, z, s], i) => tree('oak', x, z, s, i * 1.7));
+  [[-46, -2, 0.9], [-30, 34, 1.05], [-26, 12, 0.8], [30, 34, 1.05], [43, 38, 0.95], [31, 14, 0.8], [-34, 42, 0.9]].forEach(([x, z, s], i) => tree(i % 3 ? 'pine' : 'oak', x, z, s, i * 1.7));
   LAMPS.forEach(([x, z]) => world.box(x, z, 0.6, 0.6, 10, { look: 'none' }));
   return world;
 }
@@ -245,6 +245,25 @@ function floodlight(kit, x, z) {
   cone.position.set(x + Math.sin(yaw) * 2.6 * -1 + Math.sin(yaw) * 5.1, 6.4, z + Math.cos(yaw) * 2.5);
 }
 
+// A picnic shelter: a tin hip roof on timber posts, tables in the light.
+function shelter(m, x, z, yaw) {
+  place(m, x, 0, z, yaw);
+  m.concrete.box(-5.4, 0, -3.6, 5.4, 0.12, 3.6, 0.7);
+  [-4.6, 0, 4.6].forEach((i) => [-2.8, 2.8].forEach((j) => m.wood.box(i - 0.14, 0.1, j - 0.14, i + 0.14, 3, j + 0.14, 0.7)));
+  const [w, d, y, top] = [6, 4.2, 3, 4.9];
+  const tint = [0.2, 0.3, 0.24];
+  m.plaster.poly([[-w, y, d], [w, y, d], [w - d, top, 0], [d - w, top, 0]], tint);
+  m.plaster.poly([[w, y, -d], [-w, y, -d], [d - w, top, 0], [w - d, top, 0]], tint);
+  [1, -1].forEach((k) => m.plaster.poly([[k * w, y, k * d], [k * w, y, -k * d], [k * (w - d), top, 0]], tint));
+  m.wood.poly([[-w, y, -d], [w, y, -d], [w, y, d], [-w, y, d]], [0.9, 0.62, 0.36]);
+  m.glow.box(-0.9, y - 0.16, -0.1, 0.9, y - 0.06, 0.1, [2.6, 2, 1.2], { bottom: true });
+  [-2.4, 2.4].forEach((i) => {
+    m.wood.box(i - 0.9, 0.78, -0.4, i + 0.9, 0.84, 0.4, 0.8, { bottom: true });
+    [-0.75, 0.75].forEach((j) => m.wood.box(i - 0.9, 0.48, j - 0.14, i + 0.9, 0.53, j + 0.14, 0.7, { bottom: true }));
+    m.wood.box(i - 0.07, 0.1, -0.7, i + 0.07, 0.78, 0.7, 0.55);
+  });
+}
+
 function dress(kit, world) {
   const { m, sign } = kit;
   const seats = [];
@@ -303,12 +322,9 @@ function dress(kit, world) {
   string(LAMPS[2], LAMPS[3], 8.4);
   string(LAMPS[3], LAMPS[4], 8.4);
   noticeBoard(kit, 33, 29.4, -2.3, [['POSSUM CREEK', 1.46, 0.34], ['Skate at your own hiss', 1.04, 0.18]], 2.8);
-  perimeter(m, world);
-  backdrop(m, 0, [[-90, -20, 20, 44, 8, 'E'], [20, 96, 60, 18, 8, 'N'], [96, 40, 20, 40, 9, 'W']]);
-  [[-79.5, -34, E], [-79.5, -14, E], [2, 86.6, N], [30, 86.6, N], [85.6, 46, W]].forEach(([x, z, yaw], i) => {
-    place(m, x, 0, z, yaw);
-    flat(m.glow, -1, 1.4 + (i % 2) * 3.6, 1, 3 + (i % 2) * 3.6, 0.5, [0.9, 0.62, 0.3]);
-  });
+  perimeter(m, world, { rustic: true });
+  // The park beyond: picnic shelters with a light left on under each.
+  [[-66, 14, 0.3], [34, 62, 2.8], [-30, 63, 3.4]].forEach(([x, z, yaw]) => shelter(m, x, z, yaw));
 }
 
 // The other names on the scoreboard. `style` is what the judges make of them.
@@ -348,6 +364,7 @@ export const possum = {
   build,
   mask,
   paint,
+  plants: thicket,
   dress,
   landmarks: [],
   loading: 'Playing dead',
@@ -362,10 +379,10 @@ export const possum = {
     ambient: 0.62,
     haze: 0x0c1120,
     fog: [40, 190],
-    low: [0.085, 0.07, 0.14],
-    high: [0.008, 0.014, 0.045],
-    glow: [0.1, 0.11, 0.17],
-    clouds: [[0.012, 0.016, 0.036], [0.075, 0.066, 0.11]],
+    low: [0.085, 0.085, 0.115],
+    high: [0.008, 0.016, 0.036],
+    glow: [0.11, 0.115, 0.15],
+    clouds: [[0.012, 0.017, 0.03], [0.085, 0.08, 0.095]],
     exposure: 1.02,
   },
 };

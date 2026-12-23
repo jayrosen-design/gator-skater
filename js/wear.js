@@ -61,27 +61,29 @@ export function wearMap(size) {
 // two scales; `bare` ends up as how much of the finish has gone.
 const YEARS = {
   brick: `c *= 0.78 + 0.62 * far.b;
-    c *= 1.0 - 0.42 * smoothstep(0.52, 0.76, drip) * upright;
+    c *= 1.0 - 0.32 * smoothstep(0.5, 0.7, drip) * upright;
     c = mix(c, vec3(0.42, 0.37, 0.31), smoothstep(0.56, 0.8, near.b * 0.55 + far.r * 0.45) * 0.3);
     c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.08, 0.98, 0.88), 0.1);`,
   stone: `c *= 0.6 + 0.7 * far.b;
-    c *= 1.0 - 0.5 * smoothstep(0.48, 0.7, drip) * upright;
-    c *= 1.0 - 0.6 * near.g;`,
+    c *= 1.0 - 0.28 * smoothstep(0.48, 0.68, drip) * upright;
+    c *= 1.0 - 0.5 * near.g;`,
   concrete: `c *= 0.6 + 0.7 * far.b;
     c *= 1.0 - 0.62 * near.g;
     c = mix(c, c * vec3(0.55, 0.5, 0.45), smoothstep(0.52, 0.76, near.r * 0.7 + far.r * 0.3) * 0.7);
-    c = mix(c, c * vec3(0.78, 0.86, 0.7), smoothstep(0.5, 0.72, drip) * upright * 0.6);`,
+    c = mix(c, c * vec3(0.7, 0.72, 0.62), smoothstep(0.48, 0.66, drip) * upright * 0.5);`,
   wood: `c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.06, 0.97, 0.85), 0.32);
     c *= 0.5 + 0.86 * far.b;
     c *= 1.0 - 0.72 * near.g;
     c = mix(c, vec3(0.2, 0.15, 0.1) * (0.6 + near.b), smoothstep(0.58, 0.72, near.r) * 0.65);`,
-  paint: `bare = smoothstep(0.575, 0.62, near.r * 0.72 + far.r * 0.28);
+  paint: `float chips = texture2D(tWear, at * 3.7 + 0.13).r;
+    bare = smoothstep(0.585, 0.615, near.r * 0.42 + far.r * 0.26 + chips * 0.32);
     c *= (0.66 + 0.6 * far.b) * (1.0 - 0.5 * near.g);
     c = mix(c, vec3(0.17, 0.125, 0.1) * (0.5 + near.b), bare);`,
   plaster: `c *= 0.76 + 0.42 * far.b;
     c *= 1.0 - 0.26 * near.g * upright;
-    c *= 1.0 - 0.13 * smoothstep(0.52, 0.75, drip) * upright;`,
-  steel: `bare = smoothstep(0.54, 0.74, near.r * 0.45 + far.r * 0.3 + drip * 0.3) * 0.8;
+    c *= 1.0 - 0.13 * smoothstep(0.5, 0.68, drip) * upright;`,
+  steel: `float chips = texture2D(tWear, at * 3.7 + 0.13).r;
+    bare = smoothstep(0.55, 0.68, near.r * 0.3 + far.r * 0.25 + chips * 0.25 + drip * 0.2) * 0.75;
     c *= 1.0 - 0.4 * near.g;
     c = mix(c, vec3(0.2, 0.095, 0.05) * (0.6 + near.b), bare);`,
 };
@@ -104,7 +106,10 @@ export function weather(material, kind, wear, tile = 0) {
           float upright = step(0.5, vUpright);
           vec3 near = texture2D(tWear, at).rgb;
           vec3 far = texture2D(tWear, at * 0.21 + 0.37).rgb;
-          float drip = texture2D(tWear, at * vec2(1.6, 0.1)).b;
+          // Rain runs in thin lines that come and go, and nobody scuffs a wall
+          // higher than they can reach.
+          float drip = texture2D(tWear, at * vec2(4.6, 0.13)).b * 0.5 + texture2D(tWear, at * vec2(1.3, 0.27) + 0.5).r * 0.5;
+          near.g *= 1.0 - 0.85 * upright * smoothstep(2.5, 5.0, vSpot.y);
           vec3 c = diffuseColor.rgb;
           dull = 0.8 + 0.4 * near.b - 0.2 * near.g;
           ${YEARS[kind]}

@@ -45,8 +45,8 @@ function build() {
   world.isWater = (x, z) => POOLS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
   MASS.forEach(([a, b, c, d]) => world.box((a + c) / 2, (b + d) / 2, c - a, d - b, 14, { look: 'none' }));
   VAULTS.forEach(([a, b, c, d, , , crown]) => world.room('tunnel', a, b, c, d, crown, { bare: true }));
-  CHAMBERS.forEach(([a, b, c, d]) => world.room('chamber', a, b, c, d, TALL, { mat: 'concrete', tint: 0.34 }));
-  world.room('cistern', -24, -20, 24, 20, HALL, { mat: 'concrete', tint: 0.3 });
+  CHAMBERS.forEach(([a, b, c, d]) => world.room('chamber', a, b, c, d, TALL, { bare: true }));
+  world.room('cistern', -24, -20, 24, 20, HALL, { bare: true });
 
   // --- The Main Line: a half pipe either side of the campus shaft --------------
   world.quarter(-22.5, -45.12, 24, 2.6, N, { mat: 'concrete', name: 'Main Line Coping' });
@@ -115,9 +115,23 @@ function mask({
   POOLS.forEach(([a, b, c, d]) => rect(a, b, c, d, WATER));
 }
 
+// Every stretch of wall in the place: [x0, z0, x1, z1], seen from its left.
+const WALLS = [
+  [-54, -48, 54, -48], [54, 48, -54, 48], [-54, 48, -54, -48], [54, -48, 54, 48],
+  ...MASS.flatMap(([a, b, c, d]) => [[a, d, c, d], [c, b, a, b], [a, b, a, d], [c, d, c, b]]),
+];
+
+// A lamp every ten metres of wall, as [x, z, facing], but none where the
+// daylight gets in.
+const lampsAlong = () => WALLS.flatMap(([x0, z0, x1, z1]) => {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 10));
+  const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+  return Array.from({ length: n }, (_, i) => [x0 + ((x1 - x0) * (i + 0.5)) / n, z0 + ((z1 - z0) * (i + 0.5)) / n, yaw]);
+}).filter(([x, z]) => Math.abs(x) <= 53 || z <= 28);
+
 // Slime, stains and arrows on the floor.
 function paint({
-  g, X, L, line, text, rect,
+  g, X, L, line, text,
 }) {
   const rand = mulberry(41);
   const pool = (x, z, r, color) => {
@@ -128,7 +142,25 @@ function paint({
     g.fillRect(X(x - r), X(z - r), L(r * 2), L(r * 2));
   };
   // Darker at the foot of the walls, greener near the water.
-  rect(-60, -60, 60, 60, 'rgba(24,26,18,0.42)');
+  const night = document.createElement('canvas');
+  night.width = 512;
+  night.height = 512;
+  const n = night.getContext('2d');
+  const k = 512 / 150;
+  n.fillStyle = 'rgba(15,18,12,0.84)';
+  n.fillRect(0, 0, 512, 512);
+  n.globalCompositeOperation = 'destination-out';
+  lampsAlong().forEach(([x, z, yaw], i) => {
+    const [cx, cz] = [(x + Math.sin(yaw) * 1.6 + 75) * k, (z + Math.cos(yaw) * 1.6 + 75) * k];
+    const r = (5.5 + (i % 3)) * k;
+    const lit = n.createRadialGradient(cx, cz, 0, cx, cz, r);
+    lit.addColorStop(0, 'rgba(0,0,0,0.95)');
+    lit.addColorStop(0.5, 'rgba(0,0,0,0.5)');
+    lit.addColorStop(1, 'rgba(0,0,0,0)');
+    n.fillStyle = lit;
+    n.fillRect(cx - r, cz - r, r * 2, r * 2);
+  });
+  g.drawImage(night, 0, 0, L(150), L(150));
   POOLS.forEach(([a, b, c, d]) => {
     for (let i = 0; i < 46; i += 1) {
       const t = rand();
@@ -211,24 +243,22 @@ const glowTexture = () => {
   return new CanvasTexture(c);
 };
 
-// Every stretch of wall in the place: [x0, z0, x1, z1], seen from its left.
-const WALLS = [
-  [-54, -48, 54, -48], [54, 48, -54, 48], [-54, 48, -54, -48], [54, -48, 54, 48],
-  ...MASS.flatMap(([a, b, c, d]) => [[a, d, c, d], [c, b, a, b], [a, b, a, d], [c, d, c, b]]),
-];
-
 function dress(kit, world) {
   const { m, tex } = kit;
   const rand = mulberry(9);
   WALLS.forEach(([x0, z0, x1, z1]) => face(m, x0, z0, x1, z1, 0, HALL));
   const roof = new Batch(2.1);
   VAULTS.forEach((v) => vault(roof, v));
+  // Lids on the chambers and the cistern. No roof down here casts a shadow, or
+  // the light would fall in hard squares.
+  roof.at(0, 0, 0, 0);
+  [...CHAMBERS.map((c) => [...c, TALL]), [-24, -20, 24, 20, HALL]].forEach(([a, b, c, d, y]) => roof.poly([[a, y, b], [c, y, b], [c, y, d], [a, y, d]], 0.3));
+  CHAMBERS.forEach(([a, b, c, d]) => {
+    for (let x = a + 3; x < c; x += 4) roof.box(x - 0.16, TALL - 0.5, b, x + 0.16, TALL, d, 0.14, { bottom: true, top: false });
+  });
   kit.add(roof.mesh(new MeshLambertMaterial({ map: tex.brick.map, vertexColors: true })), { shadow: false });
   place(m, 0, 0, 0, 0);
-  // Beams across the chambers, columns and arches in the cistern.
-  CHAMBERS.forEach(([a, b, c, d]) => {
-    for (let x = a + 3; x < c; x += 4) m.dark.box(x - 0.16, TALL - 0.5, b, x + 0.16, TALL, d, 1.6, { bottom: true, top: false });
-  });
+  // Columns and arches in the cistern.
   COLUMNS.forEach(([x, z]) => {
     place(m, x, 0, z, 0);
     m.brick.box(-0.65, 0, -0.65, 0.65, HALL, 0.65, DAMP, { foot: 0.5 });
@@ -274,24 +304,13 @@ function dress(kit, world) {
       const r = 0.05 + rand() * 0.16;
       const rim = [];
       for (let k = 0; k < 6; k += 1) rim.push([x + Math.cos(k * 1.047) * r, LEVEL + 0.012, z - Math.sin(k * 1.047) * r]);
-      m.plaster.poly(rim, [0.16 + rand() * 0.1, 0.3, 0.05]);
+      m.plaster.poly(rim, [0.08 + rand() * 0.06, 0.15, 0.03]);
     }
   });
 
   // Caged lamps along the walls, each with its own pool of light.
   const pools = new Batch();
-  const lamps = [];
-  WALLS.forEach(([x0, z0, x1, z1]) => {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.max(1, Math.round(len / 10));
-    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
-    for (let i = 0; i < n; i += 1) {
-      const t = (i + 0.5) / n;
-      lamps.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, yaw]);
-    }
-  });
-  lamps.forEach(([x, z, yaw], i) => {
-    if (Math.abs(x) > 53 && z > 28) return; // where the daylight gets in
+  lampsAlong().forEach(([x, z, yaw], i) => {
     place(m, x, 3.3, z, yaw);
     pools.at(x, 3.3, z, yaw);
     m.dark.box(-0.16, -0.22, 0, 0.16, 0.24, 0.1, 1.5, { bottom: true });
@@ -470,20 +489,21 @@ export const sewers = {
   paint,
   dress,
   landmarks: ['pumps'],
+  damp: 0.9,
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],
   treeline: null,
   mood: {
     sun: [0.22, 1, 0.3],
     light: 0xffd694,
-    strength: 2.1,
+    strength: 1.7,
     above: 0xa2ceb2,
     below: 0x7c4a70,
-    ambient: 1.9,
+    ambient: 1.5,
     haze: 0x1c3a30,
     fog: [14, 110],
     air: 'firefly',
-    low: [0.16, 0.2, 0.11],
+    low: [0.13, 0.13, 0.07],
     high: [0.05, 0.07, 0.04],
     glow: [0.3, 0.32, 0.16],
     clouds: [[0.08, 0.1, 0.06], [0.2, 0.24, 0.13]],
