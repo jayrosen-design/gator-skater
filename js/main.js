@@ -210,7 +210,7 @@ class Game {
       await this.load(run.map);
     }
     this.sound.duck(false);
-    this.sound.cue(run.map);
+    this.sound.cue(run.map, run.id);
     this.run = run;
     this.session = new Session(run, this.save);
     this.sk.spawn(...spawn);
@@ -223,6 +223,8 @@ class Game {
     this.officer.start(this.sk);
     this.chase.snap(this.sk);
     this.mode = 'run';
+    this.offer = null;
+    this.passed = this.door(); // straight out of one door is no reason to go back in
     this.input.release();
     this.input.playing = true;
     this.lastTick = 11;
@@ -279,11 +281,36 @@ class Game {
     if (score && !run.free) this.hud.react({ type: 'left', run, score });
   }
 
-  talk() {
-    const way = this.door();
-    if (way) this.leave(way);
+  // What is in reach. It stays on offer for a moment after the gator rolls past:
+  // at full speed a manhole is under it for half a second.
+  scan(dt) {
     const job = this.listener();
-    if (!job) return;
+    const way = !job && this.door();
+    if (job || way) this.offer = { job, way, left: 1.2 };
+    else if (this.offer) {
+      this.offer.left -= dt;
+      if (this.offer.left <= 0 || this.session.job || this.struggle) this.offer = null;
+    }
+    if (!this.offer) this.passed = null;
+  }
+
+  // The trick buttons that take up the offer: Flip, which does nothing else on
+  // the ground, and Ollie too once the gator has all but stopped.
+  get answers() {
+    const { offer, sk } = this;
+    if (!offer || this.input.device === 'keys' || sk.mode !== 'ground' || this.passed === (offer.job || offer.way)) return [];
+    return sk.speed < 5 ? ['flip', 'jump'] : ['flip'];
+  }
+
+  talk() {
+    const { offer } = this;
+    if (!offer || this.mode !== 'run') return;
+    this.offer = null;
+    if (offer.way) {
+      this.leave(offer.way);
+      return;
+    }
+    const { job } = offer;
     this.mode = 'talk';
     this.input.playing = false;
     this.input.release();
@@ -299,7 +326,10 @@ class Game {
       this.cast.point(job.spot || null);
       this.lastTick = 11;
       back();
-    }, back);
+    }, () => {
+      this.passed = job;
+      back();
+    });
   }
 
   // One pull on the snare.
@@ -370,6 +400,13 @@ class Game {
   advance(dt) {
     const { sk, session } = this;
     this.clock += dt;
+    if (this.mode === 'run') {
+      this.scan(dt);
+      if (this.answers.some((b) => this.input.edges[`${b}Down`])) {
+        this.talk();
+        return;
+      }
+    }
     if (this.mode === 'run' && this.struggle) this.wrestle(dt);
     else if (this.mode === 'run') {
       sk.update(dt, this.input);

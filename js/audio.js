@@ -150,6 +150,19 @@ async function renderMusic(sampleRate) {
   return ctx.startRendering();
 }
 
+// What plays where: the main song first, then what comes on at the next try.
+export const SONGS = {
+  theme: ['theme'],
+  campus: ['campus-1', 'theme'],
+  stadium: ['stadium-2', 'theme'],
+  norman: ['norman-1', 'norman-2'],
+  lake: ['lake-1', 'lake-2'],
+  museum: ['museum-1', 'museum-2'],
+  sewers: ['sewers-1', 'theme'],
+  depot: ['depot-1', 'depot-2'],
+  possum: ['possum-1', 'possum-2'],
+};
+
 export class Sound {
   constructor(settings) {
     this.settings = settings;
@@ -190,19 +203,25 @@ export class Sound {
     this.tape.preload = 'none';
     ctx.createMediaElementSource(this.tape).connect(this.music);
     this.tape.addEventListener('playing', () => { this.spare.gain.value = 0; });
-    this.tape.addEventListener('ended', () => this.cue(this.place));
+    this.tape.addEventListener('ended', () => this.spin(this.track + 1));
     this.tape.addEventListener('error', () => this.standIn());
     this.cue(this.place);
     this.applySettings();
   }
 
-  // Put on the next song for a place: a map id, or 'theme'.
-  cue(place) {
+  // Music for a place: a map id, or 'theme'. Every try at a run moves on a song.
+  cue(place, run = place) {
     this.place = place;
     if (!this.ctx) return;
-    const turn = this.turns[place] || 0;
-    this.turns[place] = turn + 1;
-    this.tape.src = `music/${place === 'theme' ? place : `${place}-${1 + (turn % 2)}`}.mp3`;
+    const turn = this.turns[run] || 0;
+    this.turns[run] = turn + 1;
+    this.spin(turn);
+  }
+
+  spin(track) {
+    const songs = SONGS[this.place];
+    this.track = track;
+    this.tape.src = `music/${songs[track % songs.length]}.mp3`;
     this.duck(this.quiet);
   }
 

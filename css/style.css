@@ -117,11 +117,15 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 #combo.banked b { color: #f0c877; }
 #combo.lost p { text-decoration: line-through; opacity: .75; }
 #combo.lost b { color: #f0a3a0; }
-#hint { position: absolute; left: 50%; top: 33%; transform: translateX(-50%) rotate(-.6deg); width: max-content; max-width: 84%; padding: 11px 20px 8px; background: var(--paper); color: var(--ink); clip-path: var(--torn); font-size: 18px; text-align: center; text-shadow: none; opacity: 0; transition: opacity .3s; }
+/* One line along the bottom, like a caption */
+#hint { position: absolute; left: 50%; bottom: calc(var(--b) + 10px); transform: translateX(-50%); width: max-content; max-width: 94%; padding: 8px 15px 5px; background: rgb(33 29 28 / .82); color: var(--bone); font-size: 17px; line-height: 1.2; text-align: center; text-wrap: balance; text-shadow: none; opacity: 0; transition: opacity .3s; }
 #hint.on { opacity: 1; }
+#hint.on ~ #combo { translate: 0 -34px; }
 #says p { position: absolute; left: 0; top: 0; width: max-content; max-width: 220px; padding: 6px 13px 5px; background: var(--bone); color: var(--ink); font: 400 clamp(14px, 2.5cqmin, 18px)/1.12 var(--hand); text-shadow: none; visibility: hidden; clip-path: polygon(0 6%, 46% 0, 100% 9%, 98% 88%, 32% 90%, 22% 100%, 18% 91%, 2% 94%); padding-bottom: 12px; }
 #says .officer { background: var(--mustard); }
 #talk { position: absolute; left: 50%; top: 65%; transform: translateX(-50%) rotate(-1.5deg); min-height: 52px; padding: 11px 26px 9px; background: var(--pink); color: var(--bone); font: 400 21px/1.2 var(--hand); text-shadow: none; white-space: nowrap; pointer-events: auto; touch-action: manipulation; clip-path: var(--tape-cut); }
+.touching #talk { top: auto; bottom: calc(var(--b) + 3px); min-height: 44px; padding: 11px 22px 7px; font-size: 19px; }
+.touching #talk:not([hidden]) ~ #hint { opacity: 0; }
 #mash { position: absolute; left: 50%; bottom: calc(var(--b) + 7%); transform: translateX(-50%); width: min(90%, 450px); padding: 22px 26px 24px; background: var(--grit), var(--red); color: var(--bone); text-align: center; text-shadow: none; pointer-events: auto; touch-action: none; z-index: 3; clip-path: var(--torn-deep); }
 #mash b { display: block; font: 400 clamp(32px, 8cqmin, 54px)/1 var(--big); animation: throb .32s infinite alternate; }
 #mash span { display: block; margin: 5px 0 11px; font: 400 18px/1.2 var(--hand); }
@@ -155,6 +159,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 #pad [data-act=jump] { --wheel: var(--pink); left: 62px; bottom: 0; width: 88px; height: 88px; font-size: 21px; }
 #pad [data-act=special] { --wheel: var(--mustard); color: var(--ink); display: none; left: -26px; top: -22px; width: 82px; height: 82px; }
 .hot #pad [data-act=special] { display: block; }
+#pad .ask { --wheel: var(--mustard); color: var(--ink); opacity: 1; }
 #pad .down { --wheel: var(--bone); color: var(--ink); transform: scale(.93); opacity: 1; }
 
 /* Shared pieces */
@@ -336,7 +341,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 .tricks td, .tricks th { padding: 5px 10px 3px 0; border-bottom: 2px dashed rgb(239 229 207 / .45); }
 
 #loading { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: var(--grit), var(--ink); transition: opacity .5s, visibility .5s; }
-#loading.done { opacity: 0; visibility: hidden; }
+#loading.done { opacity: 0; visibility: hidden; pointer-events: none; }
 #loading .skull { width: clamp(84px, 20cqmin, 150px); aspect-ratio: 5 / 6; }
 #loading .logo { font-size: clamp(50px, 14cqmin, 96px); transform: rotate(-3deg); }
 #loading p { margin-top: 10px; font: 400 21px/1.3 var(--hand); max-width: 28em; }
@@ -347,9 +352,13 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 
 /* Tall screens */
 @container game (aspect-ratio < 9/10) {
-  .touching #combo { bottom: calc(var(--b) + min(250px, 34cqh)); }
-  #balance { bottom: 38.5%; }
-  #balance.tall { left: calc(50% + 92px); bottom: 46%; }
+  #pad { bottom: calc(var(--b) + 52px); } /* above the captions */
+  #stick { transform: translate(calc(var(--l) + 96px), calc(100cqh - var(--b) - 146px)); }
+  .touching #combo { right: 40%; bottom: calc(var(--b) + 212px); padding: 0 8px; } /* under the gator, beside Grind */
+  .touching #hint.on ~ #combo { translate: none; }
+  #hint { font-size: 15px; }
+  #balance { bottom: calc(var(--b) + 286px); }
+  #balance.tall { left: calc(50% + 92px); bottom: calc(var(--b) + 354px); }
   #toasts { top: 26%; }
   #patrol { margin-top: 38px; }
   #front { padding-inline: calc(var(--l) + 14px) calc(var(--r) + 14px); }
@@ -393,11 +402,13 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   #front small { font-size: 11px; }
 }
 @container game (width < 400px) {
-  #stick { transform: translate(calc(var(--l) + 76px), calc(100cqh - var(--b) - 104px)); }
+  #stick { transform: translate(calc(var(--l) + 76px), calc(100cqh - var(--b) - 138px)); }
   #stick::before { left: -52px; top: -52px; width: 104px; height: 104px; }
   #pad { width: 192px; height: 198px; right: calc(var(--r) + 8px); }
   #pad button { width: 67px; height: 67px; font-size: 16px; }
   #pad [data-act=grind] { left: 60px; }
+  .touching #combo { bottom: calc(var(--b) + 194px); }
+  #balance { bottom: calc(var(--b) + 264px); }
   #pad [data-act=flip] { top: 62px; }
   #pad [data-act=jump] { left: 54px; width: 80px; height: 80px; font-size: 19px; }
   .item small { display: none; }
@@ -428,7 +439,8 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .touching #combo { left: 24%; right: 30%; bottom: calc(var(--b) + 14px); padding: 0; }
   #balance { bottom: 30%; }
   #toasts { top: 28%; }
-  #hint { top: 40%; }
+  #hint { font-size: 15px; }
+  .touching #hint { max-width: calc(100cqw - 340px); }
   #front { padding-block: calc(var(--t) + 6px) calc(var(--b) + 6px); }
   .tab, .exit { min-height: 44px; padding-block: 11px 7px; font-size: 17px; }
   #front:not([data-at=home]) footer { display: none; }
@@ -458,7 +470,9 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   #menu.card.left { background: linear-gradient(90deg, rgb(33 29 28 / .7), rgb(33 29 28 / 0) 70%); }
   #menu.card.left .sheet { margin: 0 auto calc(var(--b) + 10px) calc(var(--l) + 10px); }
   #menu.card h1 { font-size: 24px; }
-  #menu.card #menu-lead { margin: 6px 0; }
+  #menu.card #menu-lead { margin: 6px 0; line-height: 1.3; }
+  #menu.card #menu-actions { margin-top: 10px; }
+  #menu.card .act { padding: 12px 14px 8px; font-size: 21px; white-space: nowrap; }
   #menu.full .sheet { padding-block: calc(var(--t) + 14px) calc(var(--b) + 10px); column-gap: 34px; }
   #menu.full h1 { font-size: 46px; }
   #menu.full #menu-lead { margin: 8px 0; font-size: 16px; }

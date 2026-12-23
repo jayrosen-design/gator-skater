@@ -20,7 +20,7 @@ export const CONTROLS = {
     ['Flip, grab, grind', 'J K L or Z X C, with a direction'],
     ['Manual', 'Hold grind as you land'],
     ['Death Roll', 'V in the air, once the meter fills'],
-    ['Talk', 'T, next to an animal with a marker'],
+    ['Talk, or use a way out', 'T, next to an animal or a manhole'],
   ],
   pad: [
     ['Steer', 'Left stick or D-pad. Down brakes'],
@@ -28,7 +28,7 @@ export const CONTROLS = {
     ['Flip, grab, grind', 'Left, right and top buttons, with a direction'],
     ['Manual', 'Hold grind as you land'],
     ['Death Roll', 'Flip and grab together, once the meter fills'],
-    ['Talk', 'Click a stick, next to an animal with a marker'],
+    ['Talk, or use a way out', 'Left button, next to an animal or a manhole'],
   ],
   touch: [
     ['Steer', 'Left thumb, anywhere. Down brakes'],
@@ -36,13 +36,13 @@ export const CONTROLS = {
     ['Flip, grab, grind', 'In the air, with a direction'],
     ['Manual', 'Hold Grind as you land'],
     ['Death Roll', 'The extra button that shows up once the meter fills'],
-    ['Talk', 'Tap the button by an animal with a marker'],
+    ['Talk, or use a way out', 'Flip turns into Talk by an animal, and Go by a manhole'],
   ],
 };
 const HINTS = {
-  keys: ['Hold Space, let go to ollie', 'Press J in the air for a kickflip', 'Hold L near a rail or ledge to grind', 'Ride straight up a ramp for big air', 'Hold K to grab, let go before you land'],
-  pad: ['Hold the bottom button, let go to ollie', 'Press the left button in the air to flip', 'Hold the top button near a rail to grind', 'Ride straight up a ramp for big air', 'Hold the right button to grab, let go before you land'],
-  touch: ['Hold Ollie, then let go to jump', 'Tap Flip in the air', 'Hold Grind near a rail or ledge', 'Ride straight up a ramp for big air', 'Hold Grab in the air, let go before you land'],
+  keys: ['Hold Space, let go to ollie', 'Press J in the air for a kickflip', 'Hold L near a rail or ledge to grind', 'Ride straight up a ramp for big air', 'Hold K to grab, let go before you land', 'Press T by an animal or a manhole'],
+  pad: ['Hold the bottom button, let go to ollie', 'Press the left button in the air to flip', 'Hold the top button near a rail to grind', 'Ride straight up a ramp for big air', 'Hold the right button to grab, let go before you land', 'Press the left button by an animal or a manhole'],
+  touch: ['Hold Ollie, then let go to jump', 'Tap Flip in the air', 'Hold Grind near a rail or ledge', 'Ride straight up a ramp for big air', 'Hold Grab in the air, let go before you land', 'By an animal or a manhole, tap Talk or Go'],
 };
 // One, several, and what to say once they are all in.
 const PRIZES = {
@@ -66,7 +66,7 @@ const PRIZES = {
   moth: ['Moth'],
   beetle: ['Beetle'],
 };
-const TALK = { keys: ' (T)', pad: ' (click a stick)', touch: '' };
+const TALK = { keys: ' (T)', pad: ' (left button)', touch: '' };
 const MASH = { keys: 'Tap Space!', pad: 'Tap the bottom button!', touch: 'Tap, tap, tap!' };
 const head = new Vector3();
 // A box drawn by hand, and the cross that goes through it.
@@ -120,9 +120,21 @@ export class Hud {
     this.distance = this.el.pointer.querySelector('span');
     this.tricks = this.el.combo.querySelector('p');
     this.sum = this.el.combo.querySelector('b');
+    this.wheels = ['flip', 'jump'].map((act) => {
+      const el = document.querySelector(`#pad [data-act=${act}]`);
+      return { act, el, name: el.textContent };
+    });
     this.shown = {};
     this.shownScore = 0;
     this.lines = [];
+    // Phones only send a click for a lone finger, and in play the other thumb is
+    // on the stick.
+    this.el.game.addEventListener('touchstart', (e) => {
+      const button = e.touches.length > 1 && e.target.closest('#talk, #pause, .card button');
+      if (!button) return;
+      e.preventDefault();
+      button.click();
+    }, { passive: false });
     $('pause').addEventListener('click', () => game.togglePause());
     this.el.talk.addEventListener('click', () => game.talk());
     this.el.mash.addEventListener('pointerdown', (e) => {
@@ -365,7 +377,7 @@ export class Hud {
     else if (e.type === 'whistle' && !this.warned) {
       this.warned = true;
       this.hintAt = 4.5;
-      el.hint.textContent = 'The gator catcher has seen you. Keep moving, and jump when the pole comes out';
+      el.hint.textContent = 'Gator catcher! Keep moving, jump the pole';
       el.hint.classList.add('on');
     }
     if (e.type === 'collect') {
@@ -485,10 +497,16 @@ export class Hud {
   // Somebody to talk to, somebody to run from, or a rope to break.
   company(sk, camera) {
     const { el } = this;
-    const { officer, struggle } = this.game;
-    const job = this.game.listener();
-    const way = !job && this.game.door();
-    el.talk.hidden = !job && !way;
+    const {
+      officer, struggle, offer, answers,
+    } = this.game;
+    const { job, way } = offer || {};
+    el.talk.hidden = !offer;
+    this.wheels.forEach(({ act, el: wheel, name }) => {
+      const on = answers.includes(act);
+      this.text(act, wheel, on ? (job && 'Talk') || 'Go' : name);
+      wheel.classList.toggle('ask', on);
+    });
     if (way) this.text('talk', el.talk, `${wayLabel(way)}${TALK[this.device]}`);
     else if (job) this.text('talk', el.talk, `Talk to ${job.name.startsWith('The') ? job.name.toLowerCase() : `the ${job.name.toLowerCase()}`}${TALK[this.device]}`);
     const after = !officer.away && ['spot', 'chase', 'lunge'].includes(officer.state) && officer.distance < 30;
