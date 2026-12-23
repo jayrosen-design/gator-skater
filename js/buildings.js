@@ -52,6 +52,9 @@ export function windowWall(m, {
       m.stone.poly([[b, lo, d], [b, lo, 0], [b, hi, 0], [b, hi, d]], 0.7);
       const shade = 0.7 + ((r * 7 + c * 13) % 5) * 0.13;
       flat(m.glass, a, lo, b, hi, d, shade);
+      // Blinds, left at whatever height the last person left them.
+      const drawn = ((r * 5 + c * 11) % 9) / 9;
+      if (drawn > 0.4) flat(m.plaster, a, hi - h * (drawn - 0.3), b, hi, d + 0.012, [0.4, 0.37, 0.31]);
       for (let p = 1; p < panes; p += 1) {
         const px = a + (w * p) / panes;
         flat(m.stone, px - 0.035, lo, px + 0.035, hi, d + 0.03, 0.92);
@@ -102,6 +105,56 @@ export function gothicWindow(m, cx, y, w, h, {
   m.stone.box(cx - w / 2 - surround, y - 0.22, 0, cx + w / 2 + surround, y, 0.26);
 }
 
+// Wide window with a shallow round head, in a flat stone surround.
+export function archWindow(m, cx, y, w, h, {
+  bars = 5, rows = 6, rise = 0.3, surround = 0.45, z = 0.14,
+} = {}) {
+  const spring = h - w * rise;
+  const ring = (hw, extra) => {
+    const pts = [[hw, 0]];
+    for (let i = 0; i <= 12; i += 1) {
+      const a = (i / 12) * Math.PI;
+      pts.push([Math.cos(a) * hw, spring + Math.sin(a) * (w * rise + extra)]);
+    }
+    return [...pts, [-hw, 0]];
+  };
+  const inner = ring(w / 2, 0);
+  const outer = ring(w / 2 + surround, surround);
+  m.glass.poly(inner.map(([x, py]) => [cx + x, y + py, 0.03]), 1);
+  for (let i = 0; i < inner.length - 1; i += 1) {
+    const p = ([px, py], pz) => [cx + px, y + py, pz];
+    const [q, r, t, u] = [inner[i], inner[i + 1], outer[i + 1], outer[i]];
+    m.stone.poly([p(q, z), p(u, z), p(t, z), p(r, z)]);
+    m.stone.poly([p(q, 0.03), p(q, z), p(r, z), p(r, 0.03)], 0.6);
+    m.stone.poly([p(u, z), p(u, 0), p(t, 0), p(t, z)], 0.8);
+  }
+  for (let i = 1; i < bars; i += 1) {
+    const x = -w / 2 + (w * i) / bars;
+    const top = spring + Math.sqrt(1 - (x / (w / 2)) ** 2) * w * rise;
+    m.plaster.box(cx + x - 0.045, y, 0.03, cx + x + 0.045, y + top, 0.1, [0.62, 0.6, 0.54]);
+  }
+  for (let i = 1; i < rows; i += 1) {
+    const at = (spring * i) / (rows - 1);
+    m.plaster.box(cx - w / 2, y + at - 0.04, 0.03, cx + w / 2, y + at + 0.04, 0.09, [0.62, 0.6, 0.54], { bottom: true });
+  }
+  m.stone.box(cx - w / 2 - surround, y - 0.3, 0, cx + w / 2 + surround, y, z + 0.1);
+}
+
+// Gabled end wall with a stone coping, on the plane z = 0, and the short tiled
+// roof that runs back from it into the main one.
+export function gableEnd(m, cx, half, eave, rise, back) {
+  m.brick.poly([[cx - half, eave, 0], [cx + half, eave, 0], [cx, eave + rise, 0]]);
+  [-1, 1].forEach((k) => {
+    m.stone.bar([cx + k * (half + 0.12), eave - 0.1, -0.1], [cx, eave + rise + 0.2, -0.1], 0.5, 0.34);
+    m.stone.box(cx + k * half - 0.42, eave - 0.75, -0.3, cx + k * half + 0.42, eave + 0.15, 0.18, 1, { bottom: true });
+    const slope = Math.hypot(half, rise) / 2;
+    const roof = [[cx + k * half, eave, -0.2], [cx + k * half, eave, -back], [cx, eave + rise, -back], [cx, eave + rise, -0.2]];
+    const uv = [[0, 0], [back / 2, 0], [back / 2, slope], [0, slope]];
+    m.roof.poly(k > 0 ? roof : [...roof].reverse(), 1, k > 0 ? uv : [...uv].reverse());
+  });
+  m.stone.box(cx - 0.22, eave + rise, -0.35, cx + 0.22, eave + rise + 0.75, 0.12);
+}
+
 // Pitched roof over a building, ridge along x or z.
 export function gable(m, s, base, rise, ridge, over = 0.5) {
   place(m, s.x, base, s.z, 0);
@@ -132,41 +185,60 @@ export const flatRoof = (m, s, top) => {
   m.stone.box(-s.w / 2 - 0.25, top - 0.7, -s.d / 2 - 0.25, s.w / 2 + 0.25, top, s.d / 2 + 0.25, CAP, { bottom: true });
 };
 
+// Brick wings and two tall gables with a wall of glass between them.
 function libraryWest(m, s, sign) {
-  const width = face(m, s, 'S');
-  const h = s.top;
-  const hw = width / 2;
+  const hw = face(m, s, 'S') / 2;
+  const eave = 14.6;
+  const WING = {
+    y0: 1.5, y1: eave - 0.7, rows: 3, w: 1.5, h: 2.5, sill: 0.8,
+  };
   windowWall(m, {
-    x0: -hw, x1: -9, y0: 1.5, y1: 7.6, cols: 8, rows: 2, w: 1.7, h: 1.9, sill: 0.6,
+    x0: -hw, x1: -19.4, cols: 4, ...WING,
   });
   windowWall(m, {
-    x0: 9, x1: hw, y0: 1.5, y1: 7.6, cols: 8, rows: 2, w: 1.7, h: 1.9, sill: 0.6,
+    x0: 19.4, x1: hw, cols: 4, ...WING,
   });
-  windowWall(m, {
-    x0: -hw, x1: hw, y0: 8.4, y1: h - 0.7, cols: 24, rows: 3, w: 1.05, h: 2.7, sill: 0.45, lintel: false,
-  });
-  for (let c = 0; c <= 24; c += 1) {
-    const x = -hw + (width / 24) * c;
-    m.stone.box(x - 0.2, 8.4, 0, x + 0.2, h - 0.7, 0.42);
+  // Stone panels tie each column of windows together.
+  for (let i = 0; i < 8; i += 1) {
+    const x = (i < 4 ? -hw : 19.4) + 2.65 * ((i % 4) + 0.5);
+    [0, 1].forEach((r) => m.stone.box(x - 0.75, 4.95 + r * 4.13, 0, x + 0.75, 6.3 + r * 4.13, 0.06, 0.94));
+    [-0.96, 0.96].forEach((k) => m.stone.box(x + k - 0.16, 2, 0, x + k + 0.16, eave - 1.1, 0.1, 0.96));
   }
-  m.stone.box(-hw, 7.6, 0, hw, 8.4, 0.5, 1, { bottom: true });
-  // Two-storey glass entrance wall.
-  flat(m.glass, -9, 1.5, 9, 7.6, 0.02, 1.15);
-  for (let i = 0; i <= 8; i += 1) {
-    const x = -9 + i * 2.25;
-    m.steel.box(x - 0.06, 1.5, 0, x + 0.06, 7.6, 0.2, 0.9);
+  // The glass between the gables, in its stone frame.
+  flat(m.glass, -10.4, 1.5, 10.4, 12.7, 0.02, 1.25);
+  for (let i = 0; i <= 14; i += 1) {
+    const x = -10.4 + i * (20.8 / 14);
+    const pier = i % 3 === 1 && i !== 7;
+    m.steel.box(x - (pier ? 0.17 : 0.045), 1.5, 0, x + (pier ? 0.17 : 0.045), 12.7, pier ? 0.42 : 0.16, 0.95);
   }
-  [3.9, 5.2].forEach((y) => m.steel.box(-9, y - 0.05, 0, 9, y + 0.05, 0.16, 0.9));
-  [-9.3, 9.3].forEach((x) => m.stone.box(x - 0.5, 1.5, 0, x + 0.5, 7.6, 0.6));
+  [3.9, 5.1, 6.3, 8.6, 9.8, 11].forEach((y) => m.steel.box(-10.4, y - 0.045, 0, 10.4, y + 0.045, 0.14, 0.95, { bottom: true }));
+  m.stone.box(-10.6, 5.1, 0, 10.6, 5.6, 0.2, 0.9, { bottom: true });
+  m.stone.box(-10.4, 12.7, 0, 10.4, 14.4, 0.4, 1, { bottom: true });
+  m.stone.box(-10.4, 14.4, 0, 10.4, 14.75, 0.85, 1, { bottom: true });
+  for (let i = 0; i < 8; i += 1) m.stone.box(-9.6 + i * 2.75 - 0.18, 13.8, 0, -9.6 + i * 2.75 + 0.18, 14.4, 0.75, 0.9, { bottom: true });
   m.stone.box(-5, 4.25, 0, 5, 4.6, 2.4, 1, { bottom: true });
-  sign('LIBRARY WEST', 0, 8, 0.52, 7, 0.62, '#3a332b');
+  sign('LIBRARY WEST', 0, 13.6, 0.42, 9, 0.8, '#3a332b');
+  // The gables themselves.
+  [-14.9, 14.9].forEach((x) => {
+    place(m, s.x + x, 0, s.z + s.d / 2 + 0.45, 0);
+    m.brick.box(-4.5, 1.5, -0.5, 4.5, eave, 0, 1, { top: false });
+    m.stone.box(-4.6, 1.5, -0.5, 4.6, 2.3, 0.08);
+    archWindow(m, 0, 4.4, 4.4, 9.8, { bars: 6, rows: 8 });
+    m.stone.box(-2.65, 2.3, 0, 2.65, 4.2, 0.08, 0.94);
+    gableEnd(m, 0, 4.5, eave, 5, 9);
+    m.stone.box(-0.55, 16.1, 0, 0.55, 17.4, 0.07);
+  });
   ['E', 'W'].forEach((side) => {
     const w = face(m, s, side);
     windowWall(m, {
-      x0: -w / 2, x1: w / 2, y0: 0, y1: h - 0.7, cols: 6, rows: 5, w: 1.1, h: 2.2,
+      x0: -w / 2, x1: w / 2, y0: 0, y1: eave - 0.7, cols: 6, rows: 4, w: 1.3, h: 2,
     });
   });
-  flatRoof(m, s, h);
+  ['S', 'E', 'W', 'N'].forEach((side) => {
+    const w = face(m, s, side) / 2;
+    m.stone.box(-w - 0.3, eave - 0.7, 0, w + 0.3, eave, 0.34, 1, { bottom: true });
+  });
+  gable(m, s, eave, 5, 'x', 0.5);
 }
 
 function smathers(m, s, sign) {
@@ -238,10 +310,18 @@ function auditorium(m, s, sign) {
   gable(m, nave, 11, 10, 'z', 0.4);
   // Copper flèche on the ridge.
   place(m, nave.x, 20.6, s.z + front + 9, 0);
-  m.stone.box(-0.8, 0, -0.8, 0.8, 1.8, 0.8);
-  const tip = [0, 8, 0];
-  const c = [[-1, 1.8, 1], [1, 1.8, 1], [1, 1.8, -1], [-1, 1.8, -1]];
-  c.forEach((p, i) => m.paint.poly([p, c[(i + 1) % 4], tip], [0.36, 0.52, 0.44]));
+  // An open lantern of slim piers under a long thin spire.
+  const COPPER = [0.42, 0.4, 0.34];
+  m.stone.box(-1.1, -0.6, -1.1, 1.1, 1, 1.1, 0.9);
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const [cx, cz] = [Math.cos(a) * 0.92, Math.sin(a) * 0.92];
+    m.stone.box(cx - 0.13, 1, cz - 0.13, cx + 0.13, 3.4, cz + 0.13, 0.9);
+    m.paint.tube([[cx, 3.4, cz, 0.16], [cx, 4.9, cz, 0.01]], 4, COPPER, { cap: false });
+  }
+  m.dark.tube([[0, 1, 0, 0.5], [0, 3.4, 0, 0.5]], 8, 0.5, { cap: false });
+  m.stone.tube([[0, 3.2, 0, 1.12], [0, 3.6, 0, 1.12]], 8, 0.9);
+  m.paint.tube([[0, 3.6, 0, 0.95], [0, 5.4, 0, 0.55], [0, 12, 0, 0.03]], 8, COPPER, { cap: false });
   [[13, 6], [47, 14]].forEach(([x, w]) => {
     const wing = {
       x, z: s.z, w, d: s.d,
@@ -257,50 +337,67 @@ function auditorium(m, s, sign) {
   });
 }
 
+// Plain brick for three quarters of its height, then a crown of pale stone.
 function tower(m, s, sign) {
   const h = s.top;
   const hw = s.w / 2;
+  const belt = h - 12.4;
+  const bells = belt + 3;
+  const crown = h - 3.4;
   ['N', 'S', 'E', 'W'].forEach((side) => {
     face(m, s, side);
-    flat(m.brick, -hw, 0, hw, h - 11);
-    // Corner piers run the full height and frame a recessed centre.
-    [-hw + 0.65, hw - 0.65].forEach((x) => m.brick.box(x - 0.75, 0, -0.4, x + 0.75, h - 1.2, 0.35));
-    m.stone.box(-hw - 0.2, 0, 0, hw + 0.2, 1.8, 0.45);
-    [9, 20, h - 11.4].forEach((y) => m.stone.box(-hw - 0.15, y, 0, hw + 0.15, y + 0.5, 0.42));
-    [-1.15, 1.15].forEach((x) => {
-      [[10.4, 8.4], [21.4, 13.6]].forEach(([y, wh]) => {
-        flat(m.glass, x - 0.42, y, x + 0.42, y + wh, 0.03, 0.6);
-        m.stone.box(x - 0.58, y - 0.1, 0, x - 0.42, y + wh, 0.16);
-        m.stone.box(x + 0.42, y - 0.1, 0, x + 0.58, y + wh, 0.16);
-        for (let k = 1; k < wh / 2.2; k += 1) {
-          m.stone.box(x - 0.42, y + k * 2.2, 0.03, x + 0.42, y + k * 2.2 + 0.4, 0.12, 0.9);
-        }
-        m.stone.box(x - 0.58, y + wh, 0, x + 0.58, y + wh + 0.3, 0.2);
+    flat(m.brick, -hw, 0, hw, belt);
+    // Corner piers in two steps run all the way up.
+    [-1, 1].forEach((k) => {
+      const box = (a, b, y0, y1, z, skin = 'brick', tint = 1) => m[skin].box(Math.min(k * a, k * b), y0, -0.4, Math.max(k * a, k * b), y1, z, tint);
+      box(hw + 0.1, hw - 1.35, 0, crown, 0.34);
+      box(hw - 1.35, hw - 1.8, 0, belt, 0.17);
+      box(hw + 0.18, hw - 1.43, belt - 0.2, belt + 0.5, 0.44, 'stone');
+      box(hw - 0.35, hw - 1.1, bells + 0.6, crown, 0.42, 'stone', 0.95);
+    });
+    m.stone.box(-hw - 0.2, 0, 0, hw + 0.2, 1.5, 0.45);
+    m.stone.box(-hw + 1.3, belt, 0, hw - 1.3, belt + 0.4, 0.3, 1, { bottom: true });
+    // A pierced parapet under two tall openings, open to the bells.
+    flat(m.stone, -hw + 1.2, belt, hw - 1.2, crown, 0.02);
+    for (let i = 0; i < 5; i += 1) {
+      const x = (i - 2) * 0.96;
+      gothicWindow(m, x, belt + 0.75, 0.56, 1.7, {
+        bars: 1, glass: 'dark', surround: 0.1, spring: 0.5,
       });
-    });
-    // Belfry: louvred Gothic openings in stone.
-    const b = h - 10.9;
-    flat(m.stone, -hw, b, hw, h - 1.2);
-    [-1.3, 1.3].forEach((x) => {
-      gothicWindow(m, x, b + 0.7, 1.7, 7.6, { bars: 2, glass: 'dark', surround: 0.2 });
-      for (let k = 0; k < 7; k += 1) {
-        m.stone.box(x - 0.85, b + 1.2 + k * 0.75, 0.03, x + 0.85, b + 1.34 + k * 0.75, 0.13, 0.6);
-      }
-    });
-    m.stone.box(-hw - 0.35, h - 1.4, 0, hw + 0.35, h - 0.6, 0.6, 1, { bottom: true });
-    for (let k = -2; k <= 2; k += 1) m.stone.box(k * 1.5 - 0.42, h - 0.6, 0.1, k * 1.5 + 0.42, h + 0.3, 0.5);
+    }
+    [-1.28, 1.28].forEach((x) => gothicWindow(m, x, bells, 1.7, 5.7, {
+      bars: 2, glass: 'dark', surround: 0.22, spring: 0.7,
+    }));
+    m.stone.box(-0.24, bells - 0.3, 0, 0.24, crown, 0.42, 0.95);
+    // The crown: gablets and a fringe of finials.
+    m.stone.box(-hw - 0.2, crown, -0.5, hw + 0.2, crown + 0.5, 0.5, 1, { bottom: true });
+    for (let i = 0; i < 7; i += 1) {
+      const x = (i - 3) * 1.02;
+      m.stone.box(x - 0.3, crown + 0.5, -0.3, x + 0.3, crown + 1.7, 0.16, 0.96);
+      flat(m.dark, x - 0.13, crown + 0.7, x + 0.13, crown + 1.4, 0.17, 1.6);
+      m.stone.poly([[x - 0.3, crown + 1.7, 0.16], [x + 0.3, crown + 1.7, 0.16], [x, crown + 2.35, -0.05]]);
+      m.stone.poly([[x + 0.3, crown + 1.7, -0.3], [x - 0.3, crown + 1.7, -0.3], [x, crown + 2.35, -0.05]]);
+    }
+    m.stone.box(-0.34, crown + 0.5, -0.3, 0.34, crown + 2.6, 0.5, 0.97);
+    m.stone.tube([[0, crown + 2.6, 0.1, 0.34], [0, crown + 4.4, 0.1, 0.02]], 4, 0.95, { cap: false });
   });
   face(m, s, 'N');
-  gothicWindow(m, 0, 0.6, 1.9, 4.6, { bars: 2, glass: 'dark' });
-  sign('CENTURY TOWER', 0, 6.9, 0.05, 3.4, 0.44, '#e9e1cc');
-  place(m, s.x, h - 0.6, s.z, 0);
+  // The door, under a pointed arch in a block of stone.
+  m.stone.box(-1.75, 0, 0, 1.75, 5.9, 0.42);
+  place(m, s.x, 0, s.z - s.d / 2 - 0.4, Math.PI);
+  gothicWindow(m, 0, 0.6, 1.9, 4.4, { bars: 2, glass: 'dark' });
+  face(m, s, 'N');
+  sign('CENTURY TOWER', 0, 6.7, 0.05, 3.4, 0.44, '#e9e1cc');
+  place(m, s.x, crown, s.z, 0);
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => {
-    const x = i * (hw - 0.1);
-    const z = j * (hw - 0.1);
-    m.stone.box(x - 0.45, 0, z - 0.45, x + 0.45, 1.6, z + 0.45);
-    const c = [[x - 0.45, 1.6, z + 0.45], [x + 0.45, 1.6, z + 0.45], [x + 0.45, 1.6, z - 0.45], [x - 0.45, 1.6, z - 0.45]];
-    c.forEach((p, k) => m.stone.poly([p, c[(k + 1) % 4], [x, 3.6, z]], 0.95));
+    const x = i * (hw - 0.3);
+    const z = j * (hw - 0.3);
+    m.stone.box(x - 0.6, 0, z - 0.6, x + 0.6, 3.2, z + 0.6);
+    m.stone.box(x - 0.72, 2.7, z - 0.72, x + 0.72, 3, z + 0.72, 1, { bottom: true });
+    m.stone.tube([[x, 3.2, z, 0.62], [x, 4.2, z, 0.34], [x, 6.4, z, 0.03]], 4, 0.95, { cap: false });
   });
+  place(m, s.x, crown + 0.2, s.z, 0);
+  m.stone.poly([[-hw, 0, hw], [hw, 0, hw], [hw, 0, -hw], [-hw, 0, -hw]], 0.7);
 }
 
 function marston(m, s, sign) {

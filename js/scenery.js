@@ -31,6 +31,30 @@ export function perimeter(m, world, { gaps = [], height = 1.1 } = {}) {
   side(b.x1 + 0.2, cz, -Math.PI / 2, d);
 }
 
+// Plants of one kind in a line, a step apart, for a map's `plants`.
+export function row(kind, [x0, z0], [x1, z1], step, y = 0, size = 1) {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step));
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n;
+    const off = ((i * 5) % 7) / 7 - 0.43;
+    return {
+      kind, x: x0 + (x1 - x0) * t + off * step * 0.3, y, z: z0 + (z1 - z0) * t + off * step * 0.2, s: size * (0.8 + ((i * 3) % 5) * 0.1), yaw: i * 2.4,
+    };
+  });
+}
+
+// The tall blue post with a lamp on top and a button to call for help.
+export function bluePhone({ m, sign }, x, y, z, yaw) {
+  place(m, x, y, z, yaw);
+  const BLUE = [0.05, 0.13, 0.34];
+  m.paint.box(-0.2, 0, -0.15, 0.2, 2.95, 0.15, BLUE);
+  m.steel.box(-0.13, 1.05, 0.15, 0.13, 1.5, 0.17, 0.8);
+  m.dark.box(-0.05, 1.12, 0.17, 0.05, 1.2, 0.185);
+  m.glow.tube([[0, 2.95, 0, 0.09], [0, 3.12, 0, 0.1], [0, 3.2, 0, 0.03]], 8, [0.5, 0.9, 2.2]);
+  const word = sign('EMERGENCY', 0, 2.3, 0.16, 1, 0.24, '#e8ecef');
+  word.rotation.z = Math.PI / 2;
+}
+
 // Brick halls out beyond the edge, so the horizon is not empty.
 // Each is [x, z, width, depth, height, side that faces the map].
 export function backdrop(m, y, list) {

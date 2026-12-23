@@ -101,12 +101,13 @@ const normalMap = (size, height, strength) => {
   return finish(tex, false);
 };
 
-// Running-bond bricks. `cols` bricks across and `rows` courses up one tile.
-function brick(size, cols, rows, joint, palette, mortar, seed, bump) {
+// Bricks, `cols` across and `rows` courses up one tile. Running bond, or with
+// `headers` English bond: every other course shows only the ends of bricks.
+function brick(size, cols, rows, joint, palette, mortar, seed, bump, headers = false) {
   const rand = mulberry(seed);
-  const tones = Array.from({ length: cols * rows }, () => {
+  const tones = Array.from({ length: cols * 2 * rows }, () => {
     const c = palette[Math.floor(rand() * palette.length)];
-    const k = 0.84 + rand() * 0.3;
+    const k = 0.86 + rand() * 0.26;
     return [c[0] * k, c[1] * k, c[2] * k];
   });
   const fine = noiseField(size, 64, 2, seed + 1);
@@ -115,15 +116,17 @@ function brick(size, cols, rows, joint, palette, mortar, seed, bump) {
   const map = colorMap(size, (x, y, i) => {
     const v = (y / size) * rows;
     const row = Math.floor(v);
-    const u = (x / size) * cols + (row % 2) * 0.5;
-    const col = Math.floor(u) % cols;
-    const du = Math.min(u - Math.floor(u), 1 - (u - Math.floor(u))) * (size / cols);
+    const across = headers && row % 2 ? cols * 2 : cols;
+    const u = (x / size) * across + (row % 2) * 0.5;
+    const col = Math.floor(u) % across;
+    const du = Math.min(u - Math.floor(u), 1 - (u - Math.floor(u))) * (size / across);
     const dv = Math.min(v - row, 1 - (v - row)) * (size / rows);
     const edge = Math.min(du, dv) + (fine[i] - 0.5) * 1.6;
     const k = clamp01((edge - joint * 0.5) / 1.4);
-    const tone = tones[row * cols + col];
+    const tone = tones[row * cols * 2 + col];
     const grain = 0.8 + fine[i] * 0.3 + (wide[i] - 0.5) * 0.35;
-    height[i] = k * (0.8 + fine[i] * 0.3);
+    // Bricks sit a little proud of each other as well as of the mortar.
+    height[i] = k * (0.7 + fine[i] * 0.3 + (tone[0] % 1) * 0.2);
     return [0, 1, 2].map((c) => mix(mortar[c] * (0.8 + fine[i] * 0.3), tone[c] * grain, k));
   });
   return { map, normalMap: bump ? normalMap(size, height, bump) : null };
@@ -198,18 +201,33 @@ const wood = (size) => {
   });
 };
 
+// Flat clay shingles, no two fired quite the same.
 const roofTile = (size) => {
+  const rand = mulberry(71);
   const n = noiseField(size, 32, 2, 71);
+  const wide = noiseField(size, 3, 3, 73);
+  const clays = [[172, 92, 62], [150, 78, 54], [186, 112, 78], [128, 70, 54], [176, 128, 96], [160, 84, 52]];
+  const cols = 9;
+  const rows = 10;
+  const tones = Array.from({ length: cols * rows }, () => {
+    const c = clays[Math.floor(rand() * clays.length)];
+    const k = 0.84 + rand() * 0.28;
+    return [c[0] * k, c[1] * k, c[2] * k, rand()];
+  });
   const height = new Float32Array(size * size);
   const map = colorMap(size, (x, y, i) => {
-    const u = ((x / size) * 8) % 1;
-    const v = ((y / size) * 6) % 1;
-    const round = Math.sin(u * Math.PI);
-    height[i] = round * 0.8 + v * 0.35;
-    const k = (0.45 + round * 0.6) * (0.65 + v * 0.45) * (0.8 + n[i] * 0.4);
-    return [168 * k, 88 * k, 60 * k];
+    const v = (y / size) * rows;
+    const row = Math.floor(v);
+    const u = (x / size) * cols + (row % 2) * 0.5;
+    const tone = tones[row * cols + (Math.floor(u) % cols)];
+    const du = Math.min(u % 1, 1 - (u % 1)) * (size / cols);
+    // Each one is thickest at its lower edge, which shades the next.
+    const down = 1 - (v % 1);
+    height[i] = (down * 0.8 + tone[3] * 0.25) * clamp01(du / 1.2) + n[i] * 0.1;
+    const k = (0.5 + 0.5 * clamp01((v % 1) * 7)) * (0.6 + 0.4 * clamp01(du / 1.4)) * (0.72 + n[i] * 0.3 + wide[i] * 0.26);
+    return [tone[0] * k, tone[1] * k, tone[2] * k];
   });
-  return { map, normalMap: normalMap(size, height, 3) };
+  return { map, normalMap: normalMap(size, height, 2.4) };
 };
 
 const bark = (size) => {
@@ -286,42 +304,209 @@ const leaves = (size) => canvasTexture(size, size, (g) => {
 const moss = (size) => canvasTexture(size / 2, size, (g, w, h) => {
   const rand = mulberry(51);
   g.lineCap = 'round';
-  for (let i = 0; i < 90; i += 1) {
-    const x = w * (0.2 + rand() * 0.6);
-    const len = h * (0.35 + rand() * 0.6);
+  for (let i = 0; i < 150; i += 1) {
+    const across = rand() - 0.5;
+    const len = h * (0.3 + rand() * 0.68) * (1 - Math.abs(across) * 0.8);
     const t = rand();
-    g.strokeStyle = `rgb(${128 + t * 46},${134 + t * 42},${108 + t * 34})`;
-    g.lineWidth = 1.4 + rand() * 2;
+    const lit = 0.62 + (i / 150) * 0.38;
+    g.strokeStyle = `rgb(${(142 + t * 40) * lit},${(150 + t * 38) * lit},${(134 + t * 36) * lit})`;
+    g.lineWidth = w * (0.008 + rand() * 0.012);
+    // Every strand is a run of short curls.
+    let x = w * (0.5 + across * 0.72);
     g.beginPath();
     g.moveTo(x, 0);
-    g.bezierCurveTo(x + (rand() - 0.5) * 30, len * 0.35, x + (rand() - 0.5) * 36, len * 0.7, w / 2 + (x - w / 2) * 0.4, len);
+    for (let y = 0; y < len; y += h * 0.045) {
+      const next = x + (w * 0.5 - x) * 0.05 + (rand() - 0.5) * w * 0.07;
+      g.quadraticCurveTo(x + (rand() - 0.5) * w * 0.11, y + h * 0.022, next, y + h * 0.045);
+      x = next;
+    }
     g.stroke();
   }
 });
 
-const frond = (size) => canvasTexture(size, size / 2, (g, w, h) => {
-  const rand = mulberry(61);
-  g.lineCap = 'round';
-  g.strokeStyle = '#8a8a4c';
-  g.lineWidth = 5;
+// One leaf of a cabbage palm: a pleated fan, split at the edge, its tips frayed.
+// The bottom eighth of the sheet is the trunk, criss-crossed with old boots.
+export const STRIP = 1 / 8;
+const strip = (g, size, seed, paint) => {
+  g.save();
   g.beginPath();
-  g.moveTo(0, h / 2);
-  g.lineTo(w * 0.94, h / 2);
+  g.rect(0, size * (1 - STRIP), size, size * STRIP);
+  g.clip();
+  paint(mulberry(seed), size * (1 - STRIP), size * STRIP);
+  g.restore();
+};
+const frond = (size) => canvasTexture(size, size, (g) => {
+  const rand = mulberry(61);
+  const tall = size * (1 - STRIP);
+  const [ox, oy] = [size * 0.06, tall / 2];
+  g.lineCap = 'round';
+  g.strokeStyle = '#7f8648';
+  g.lineWidth = size * 0.022;
+  g.beginPath();
+  g.moveTo(0, oy);
+  g.lineTo(size * 0.4, oy);
   g.stroke();
-  // Pointed leaflets with real gaps, so fronds stay feathery at a distance.
-  for (let i = 0; i < 34; i += 1) {
-    const x = w * (0.1 + (i / 34) * 0.82);
-    const len = h * 0.48 * Math.sin(Math.PI * (0.14 + (i / 34) * 0.8)) ** 0.6;
-    [-1, 1].forEach((k) => {
-      const t = rand();
-      const reach = len * (0.82 + rand() * 0.18);
-      g.fillStyle = `rgb(${72 + t * 40},${100 + t * 44},${44 + t * 22})`;
+  const blades = 34;
+  for (let i = 0; i < blades; i += 1) {
+    const t = i / (blades - 1) - 0.5;
+    const a = t * 2.4;
+    const len = size * (0.92 - Math.abs(t) * 0.66) * (0.93 + rand() * 0.07);
+    const from = size * (0.3 - Math.abs(t) * 0.36);
+    const lit = 0.78 + (i % 2) * 0.22 + rand() * 0.12;
+    const dry = rand() < 0.12 ? 1 : 0;
+    g.fillStyle = `rgb(${(88 + dry * 56) * lit},${(112 + dry * 12) * lit},${(62 + dry * 6) * lit})`;
+    const [x0, y0] = [ox + from, oy + t * size * 0.05];
+    const wide = len * 0.05;
+    const bend = (rand() - 0.5) * 0.12 + t * 0.2;
+    const [mx, my] = [x0 + Math.cos(a) * (len - from) * 0.62, y0 + Math.sin(a) * (len - from) * 0.62];
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(mx - Math.sin(a) * wide, my + Math.cos(a) * wide);
+    g.lineTo(x0 + Math.cos(a + bend) * (len - from), y0 + Math.sin(a + bend) * (len - from));
+    g.lineTo(mx + Math.sin(a) * wide, my - Math.cos(a) * wide);
+    g.fill();
+  }
+  strip(g, size, 63, (r, y, h) => {
+    g.fillStyle = 'rgb(96,86,72)';
+    g.fillRect(0, y, size, h);
+    for (let i = 0; i < 26; i += 1) {
+      const t = r();
+      g.strokeStyle = i % 2 ? `rgb(${132 + t * 40},${120 + t * 36},${100 + t * 30})` : `rgb(${54 + t * 20},${46 + t * 18},${38})`;
+      g.lineWidth = h * 0.16;
+      const x = ((i >> 1) / 13) * size; // eslint-disable-line no-bitwise
       g.beginPath();
-      g.moveTo(x - 5, h / 2);
-      g.lineTo(Math.min(w - 2, x + reach * 0.75), h / 2 + k * reach);
-      g.lineTo(x + 5, h / 2);
+      g.moveTo(x - h * 0.6, i % 4 < 2 ? y : y + h);
+      g.lineTo(x + h * 0.6, i % 4 < 2 ? y + h : y);
+      g.stroke();
+    }
+  });
+});
+
+// Bunches of long needles, seen end on, over a strip of plated pine bark.
+const needles = (size) => canvasTexture(size, size, (g) => {
+  const rand = mulberry(67);
+  const mid = (size * (1 - STRIP)) / 2;
+  g.lineCap = 'round';
+  for (let b = 0; b < 7; b += 1) {
+    const [x, y] = b ? [size * (0.28 + rand() * 0.44), mid * (0.62 + rand() * 0.7)] : [size / 2, mid];
+    for (let i = 0; i < 62; i += 1) {
+      const a = rand() * 6.283;
+      const len = size * (0.15 + rand() * 0.13);
+      const t = rand();
+      g.strokeStyle = rand() < 0.09 ? `rgb(${150 + t * 30},${112 + t * 24},${62})` : `rgb(${62 + t * 52},${84 + t * 54},${40 + t * 26})`;
+      g.lineWidth = size * (0.007 + rand() * 0.005);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + Math.cos(a) * len * 0.6, y + Math.sin(a) * len * 0.6, x + Math.cos(a) * len, y + Math.sin(a) * len + len * 0.2);
+      g.stroke();
+    }
+  }
+  strip(g, size, 69, (r, y, h) => {
+    g.fillStyle = 'rgb(58,42,32)';
+    g.fillRect(0, y, size, h);
+    for (let i = 0; i < 120; i += 1) {
+      const t = r();
+      g.fillStyle = `rgb(${128 + t * 54},${94 + t * 42},${72 + t * 34})`;
+      g.beginPath();
+      g.ellipse(r() * size, y + r() * h, h * (0.16 + t * 0.12), h * 0.09, (r() - 0.5) * 0.3, 0, 7);
+      g.fill();
+    }
+  });
+});
+
+// What comes down off live oaks and pines and is never quite swept up.
+const litter = (size) => canvasTexture(size, size, (g) => {
+  const rand = mulberry(83);
+  const wrap = (x, y, r, paint) => {
+    [-size, 0, size].forEach((ox) => [-size, 0, size].forEach((oy) => {
+      if (x + ox < -r || x + ox > size + r || y + oy < -r || y + oy > size + r) return;
+      g.save();
+      g.translate(x + ox, y + oy);
+      paint();
+      g.restore();
+    }));
+  };
+  g.lineCap = 'round';
+  for (let i = 0; i < 620; i += 1) {
+    const [x, y, turn, t, kind] = [rand() * size, rand() * size, rand() * 6.283, rand(), rand()];
+    const long = size * (0.013 + rand() * 0.012);
+    wrap(x, y, size * 0.08, () => {
+      g.rotate(turn);
+      if (kind < 0.3) { // needles, in their threes
+        g.strokeStyle = `rgb(${128 + t * 40},${84 + t * 30},${46 + t * 16})`;
+        g.lineWidth = size * 0.0024;
+        [-0.12, 0, 0.12].forEach((a) => {
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(Math.cos(a) * long * 4, Math.sin(a) * long * 4);
+          g.stroke();
+        });
+        return;
+      }
+      g.fillStyle = 'rgba(20,14,8,0.5)';
+      g.beginPath();
+      g.ellipse(size * 0.002, size * 0.003, long, long * 0.42, 0, 0, 7);
+      g.fill();
+      g.fillStyle = kind < 0.4 ? `rgb(${104 + t * 30},${108 + t * 24},${54})` : `rgb(${112 + t * 62},${80 + t * 46},${48 + t * 28})`;
+      g.beginPath();
+      g.ellipse(0, 0, long, long * 0.4, 0, 0, 7);
       g.fill();
     });
+  }
+});
+
+// The edge of the woods from a long way off: hardwoods with pines above them.
+// Four stretches of it side by side make a ring round the map.
+const woods = (size) => canvasTexture(size * 4, size, (g, w, h) => {
+  const rand = mulberry(97);
+  const clump = (x, y, r, dark) => {
+    for (let i = 0; i < 46; i += 1) {
+      const a = rand() * 6.283;
+      const d = Math.sqrt(rand()) * r;
+      const lit = dark * (0.7 + 0.5 * (0.5 - (Math.sin(a) * d) / r / 2)) * (0.8 + rand() * 0.4);
+      g.fillStyle = `rgb(${92 * lit},${108 * lit},${56 * lit})`;
+      [-w, 0, w].forEach((o) => {
+        g.beginPath();
+        g.ellipse(x + o + Math.cos(a) * d, y + Math.sin(a) * d * 0.72, r * 0.22, r * 0.13, rand() * 3, 0, 7);
+        g.fill();
+      });
+    }
+  };
+  // Pines behind, standing clear of everything else.
+  for (let i = 0; i < 30; i += 1) {
+    const x = ((i + rand() * 0.8) / 30) * w;
+    const top = h * (0.04 + rand() * 0.24);
+    g.strokeStyle = 'rgb(96,78,60)';
+    g.lineWidth = h * 0.012;
+    g.beginPath();
+    g.moveTo(x, h);
+    g.lineTo(x + (rand() - 0.5) * h * 0.05, top);
+    g.stroke();
+    for (let k = 0; k < 7; k += 1) clump(x + (rand() - 0.5) * h * 0.13, top + k * h * 0.034, h * (0.05 + k * 0.005), 0.8);
+  }
+  [[0.42, 0.72, 34], [0.6, 0.88, 40], [0.78, 1.02, 46]].forEach(([y, dark, n]) => {
+    for (let i = 0; i < n; i += 1) clump(((i + rand() * 0.7) / n) * w, h * (y + (rand() - 0.5) * 0.14), h * (0.1 + rand() * 0.06), dark);
+  });
+  g.fillStyle = 'rgb(52,58,32)';
+  g.fillRect(0, h * 0.84, w, h * 0.16);
+  for (let i = 0; i < 70; i += 1) clump(rand() * w, h * (0.86 + rand() * 0.1), h * 0.07, 0.62 + rand() * 0.3);
+});
+
+// Leaves and blossom for a clump of azalea.
+const azalea = (size) => canvasTexture(size, size, (g) => {
+  const rand = mulberry(79);
+  for (let i = 0; i < 210; i += 1) {
+    const r = Math.sqrt(rand()) * size * 0.42;
+    const a = rand() * 6.283;
+    const t = rand();
+    const lit = 0.5 + (i / 210) * 0.5;
+    const [x, y] = [size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r];
+    const flower = i > 120 && rand() < 0.42;
+    g.fillStyle = flower ? `rgb(${206 + t * 34},${98 + t * 62},${140 + t * 44})` : `rgb(${(70 + t * 40) * lit},${(96 + t * 40) * lit},${(44 + t * 20) * lit})`;
+    g.beginPath();
+    if (flower) g.arc(x, y, size * (0.024 + t * 0.014), 0, 7);
+    else g.ellipse(x, y, size * 0.05, size * 0.022, rand() * 6.283, 0, 7);
+    g.fill();
   }
 });
 
@@ -464,18 +649,22 @@ const nextFrame = () => new Promise((resolve) => {
 // Painted one per task so the loading bar keeps moving.
 export async function makeTextures(onProgress) {
   const jobs = {
-    brick: () => brick(512, 10, 28, 3, [[158, 78, 52], [172, 90, 60], [142, 66, 46], [180, 104, 72], [126, 62, 48]], [176, 164, 146], 3, 2.2),
-    pavers: () => brick(512, 10, 20, 2.4, [[158, 98, 78], [170, 112, 90], [142, 86, 72], [176, 122, 98], [132, 82, 74]], [112, 100, 88], 13, 0),
+    brick: () => brick(512, 10, 28, 3, [[192, 102, 62], [204, 118, 74], [178, 90, 56], [210, 134, 92], [150, 78, 56]], [200, 186, 164], 3, 2.4, true),
+    pavers: () => brick(512, 10, 20, 2.4, [[178, 110, 78], [190, 124, 90], [162, 96, 70], [196, 138, 106], [146, 88, 70]], [130, 116, 98], 13, 2),
     concrete: () => concrete(512, [208, 200, 184], 7, 2),
     stone: () => concrete(256, [222, 212, 192], 27, 0),
     grass: () => grass(512),
     wood: () => wood(512),
-    roof: () => roofTile(256),
+    roof: () => roofTile(512),
     bark: () => bark(256),
     scales: () => scales(512),
     leaves: () => leaves(256),
     moss: () => moss(256),
-    frond: () => frond(512),
+    frond: () => frond(256),
+    needles: () => needles(256),
+    azalea: () => azalea(128),
+    litter: () => litter(512),
+    woods: () => woods(256),
     hedge: () => hedge(256),
     grip: () => grip(128),
   };
