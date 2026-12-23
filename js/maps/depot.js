@@ -533,6 +533,7 @@ export const depot = {
   plants: (world, high) => thicket(world, high).filter((p, i) => p.z > -50 && i % 2),
   dress,
   landmarks: ['boards', 'depot', 'car', 'carRamp', 'flatcar', 'cade', 'stack', 'castle', 'slide', 'engine', 'tender'],
+  damp: 0.8,
   loading: 'Feeding the otter',
   title: [-31, 1, -42, 0],
   treeline: [92, 90],
@@ -549,7 +550,7 @@ export const depot = {
     high: [0.2, 0.39, 0.53],
     glow: [1, 0.9, 0.66],
     clouds: [[0.62, 0.68, 0.68], [1.16, 1.14, 1.02]],
-    exposure: 1.02,
+    exposure: 0.95,
     air: 'mist',
   },
 };

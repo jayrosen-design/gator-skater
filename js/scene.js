@@ -328,6 +328,8 @@ function buildGround(map, world, tex, scene, high) {
       tWear: { value: tex.wear },
       tLitter: { value: tex.litter },
       shed: { value: map.litter ?? 1 },
+      damp: { value: map.damp ?? 0 },
+      sheen: { value: new Vector3(...{ ...DAY, ...map.mood }.low) },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
@@ -336,7 +338,8 @@ function buildGround(map, world, tex, scene, high) {
       .replace('#include <common>', `#include <common>
         varying vec2 vGround;
         uniform sampler2D tMask, tGrass, tBrick, tRelief, tConcrete, tStone, tDecals, tWear, tLitter;
-        uniform float shed;`)
+        uniform float shed, damp;
+        uniform vec3 sheen;`)
       .replace('#include <map_fragment>', `
         vec2 w = vGround;
         vec3 near = texture2D(tWear, w / 5.3).rgb;
@@ -386,10 +389,17 @@ function buildGround(map, world, tex, scene, high) {
         vec4 fallen = texture2D(tLitter, w / 1.9);
         fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
         ground = ground * (1.0 - fallen.a) + fallen.rgb;
+        // Puddles after rain, or where a pipe drips.
+        float puddle = damp * (1.0 - lawn) * smoothstep(0.49, 0.4, far.r * 0.7 + near.r * 0.3);
+        ground *= 1.0 - 0.62 * puddle;
         diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`)
       .replace('#include <normal_fragment_maps>', `
         vec2 lean = (texture2D(tRelief, w / 2.0).xy * 2.0 - 1.0) * bricks * (1.0 - smoothstep(0.35, 0.65, lawn)) + (blades.gr - blades.rg) * lawn * 3.0;
-        normal = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);`);
+        lean *= 1.0 - puddle;
+        normal = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);`)
+      .replace('#include <opaque_fragment>', `
+        outgoingLight = mix(outgoingLight, sheen, puddle * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0));
+        #include <opaque_fragment>`);
   };
   // One sheet for the whole world, or several at the heights a map asks for.
   const sheets = new Batch();

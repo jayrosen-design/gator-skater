@@ -2,7 +2,7 @@
 // street course in the next, a vert half pipe in the last, floodlights, a
 // scoreboard that means it, and bleachers full of people and possums.
 import { CanvasTexture, SRGBColorSpace } from '../../vendor/three.module.min.js';
-import { flat, place } from '../buildings.js';
+import { place } from '../buildings.js';
 import { fans } from '../fans.js';
 import {
   noticeBoard, perimeter, tent, thicket, timber,

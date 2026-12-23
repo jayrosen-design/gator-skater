@@ -7,7 +7,9 @@ import {
 import { Batch } from '../batch.js';
 import { flat, flatRoof, place } from '../buildings.js';
 import { frame } from '../interiors.js';
-import { backdrop, perimeter, piece } from '../scenery.js';
+import {
+  backdrop, perimeter, piece, thicket,
+} from '../scenery.js';
 import { mulberry, rippleTexture } from '../textures.js';
 import {
   World, N, S, E, W,
@@ -17,7 +19,9 @@ const CEIL = 7.5;
 const TOP = 9.5;
 const ORANGE = [0.5, 0.165, 0.075];
 const BLUE = [0.055, 0.092, 0.135];
-const IVORY = [0.86, 0.74, 0.54];
+const IVORY = [0.5, 0.35, 0.2]; // bones out of a tannin river are brown
+const EAVE = 15; // the screen enclosure
+const RIDGE = 20;
 const HEAVY = { font: '800 92px "Arial Black", "Archivo Black", Impact, sans-serif' };
 
 const inPool = (x, z) => (Math.abs(x) / 2.8) ** 4 + (Math.abs(z - 25.8) / 3.6) ** 4 < 1;
@@ -266,29 +270,57 @@ function paint({
   for (let z = -26; z <= -23; z += 1) line([[20.5, z], [33.5, z]], 0.05, 'rgba(255,250,236,0.75)');
   // Cave floor, then the spring opening out in rings of blue.
   rect(-40, -30, -14, -14, '#7c6d55');
-  rect(-40, -14, -14, 4, '#12456a');
+  rect(-40, -14, -14, 4, '#164250');
   const glow = g.createRadialGradient(X(-27), X(-5), 0, X(-27), X(-5), L(13));
-  glow.addColorStop(0, '#0a2c52');
-  glow.addColorStop(0.18, '#1678ae');
-  glow.addColorStop(0.45, '#3fc4cf');
-  glow.addColorStop(0.75, '#2a86ab');
-  glow.addColorStop(1, 'rgba(18,69,106,0)');
+  glow.addColorStop(0, '#0b2a44');
+  glow.addColorStop(0.2, '#1b6b86');
+  glow.addColorStop(0.45, '#5faea6');
+  glow.addColorStop(0.75, '#2c7680');
+  glow.addColorStop(1, 'rgba(22,66,80,0)');
   g.fillStyle = glow;
   g.fillRect(X(-40), X(-14), L(26), L(18));
-  for (let i = 0; i < 9; i += 1) {
-    g.strokeStyle = 'rgba(220,250,255,0.35)';
-    g.lineWidth = L(0.07);
+  // Sunlight through the water, in a net.
+  const net = Array.from({ length: 22 }, (_, i) => Array.from({ length: 16 }, (__, j) => [-40.6 + i * 1.25 + Math.sin(i * 5.1 + j * 3.7) * 0.5, -14.4 + j * 1.2 + Math.sin(i * 2.3 + j * 7.9) * 0.5]));
+  g.save();
+  g.beginPath();
+  g.rect(X(-40), X(-14), L(26), L(18));
+  g.clip();
+  net.forEach((col, i) => col.forEach(([x, z], j) => [net[i + 1]?.[j], col[j + 1]].forEach((to, k) => {
+    if (!to) return;
+    g.strokeStyle = `rgba(206,240,226,${0.1 + ((i * 7 + j * 5 + k * 3) % 5) * 0.05})`;
+    g.lineWidth = L(0.07 + ((i * 3 + j) % 4) * 0.05);
     g.beginPath();
-    g.ellipse(X(-27), X(-5), L(4 + i * 1.05), L(2.2 + i * 0.75), i * 0.05, i * 0.7, i * 0.7 + 4.4);
+    g.moveTo(X(x), X(z));
+    g.quadraticCurveTo(X((x + to[0]) / 2 + (k ? 0.22 : 0)), X((z + to[1]) / 2 + (k ? 0 : 0.22)), X(to[0]), X(to[1]));
     g.stroke();
-  }
-  // Rainforest: wet earth with a flagstone path.
-  rect(-20, 4, 20, 34, '#74593a');
-  const slab = (x, z, w, d, i) => rect(x + 0.06, z + 0.06, x + w - 0.06, z + d - 0.06, ['#a99c84', '#9c9079', '#b2a68e', '#93876f'][i % 4]);
-  for (let i = 0; i < 26; i += 1) for (let j = 0; j < 3; j += 1) slab(-20 + i * 1.54, 18 + j * 1.4, 1.54, 1.4, i * 3 + j * 5);
-  for (let i = 0; i < 10; i += 1) for (let j = 0; j < 4; j += 1) slab(-3 + j * 1.5, 4 + i * 1.4, 1.5, 1.4, i * 5 + j * 3);
-  for (let i = 0; i < 9; i += 1) for (let j = 0; j < 3; j += 1) slab(10.8 + j * 1.5, 22.2 + i * 1.32, 1.5, 1.32, i + j * 7);
-  for (let i = 0; i < 6; i += 1) for (let j = 0; j < 3; j += 1) [-1, 1].forEach((k) => slab(k * 8 - 3.1 + i * 1.1, 23.9 + j * 1.3, 1.1, 1.3, i * 3 + j));
+  })));
+  g.restore();
+  // Rainforest: wet earth, and paths of flagstones no two alike.
+  rect(-20, 4, 20, 34, '#3d3021');
+  const rand = mulberry(77);
+  for (let i = 0; i < 260; i += 1) disc(-20 + rand() * 40, 4 + rand() * 30, 0.1 + rand() * 0.5, ['rgba(30,24,15,0.5)', 'rgba(74,84,40,0.45)', 'rgba(96,78,50,0.4)'][i % 3]);
+  const paved = (x0, z0, w, d) => {
+    const cols = Math.round(w / 0.95);
+    const rows = Math.round(d / 0.8);
+    const corner = [];
+    for (let i = 0; i <= cols; i += 1) corner.push(Array.from({ length: rows + 1 }, () => [x0 + ((i + (rand() - 0.5) * 0.5) * w) / cols, 0]));
+    corner.forEach((c) => c.forEach((p, j) => {
+      p[1] = z0 + ((j + (rand() - 0.5) * 0.5) * d) / rows;
+    }));
+    for (let i = 0; i < cols; i += 1) {
+      for (let j = 0; j < rows; j += 1) {
+        const pts = [corner[i][j], corner[i + 1][j], corner[i + 1][j + 1], corner[i][j + 1]];
+        const cx = (pts[0][0] + pts[2][0]) / 2;
+        const cz = (pts[0][1] + pts[2][1]) / 2;
+        shape(pts.map(([x, z]) => [cx + (x - cx) * 0.93, cz + (z - cz) * 0.93]), ['#9a8d74', '#8c8069', '#a49880', '#857a66', '#94866a'][Math.floor(rand() * 5)]);
+      }
+    }
+  };
+  paved(-20, 18, 40, 4.2);
+  paved(-3, 4, 6, 14);
+  paved(10.8, 22.2, 4.5, 11.8);
+  paved(-11.1, 23.9, 6.6, 3.9);
+  paved(4.9, 23.9, 5.9, 3.9);
   // Coast: sand and shell, with the tide coming in at the south end.
   rect(20, 4, 40, 34, '#c9b083');
   shape([[20, 22], [25, 23.4], [30, 22.2], [35, 23.6], [40, 22.6], [40, 34], [20, 34]], '#3f8f95');
@@ -341,7 +373,7 @@ function tusker(b, s) {
     bone([[k * 0.3, 3.9, 2.35, 0.14], [k * 0.36, 3.45, 2.55, 0.12], [k * 0.24, 3.1, 2.9, 0.12]], 7);
     bone([[k * 0.28, 3.45, 2.25, 0.12], [k * 0.24, 2.85, 2.45, 0.13], [0, 2.72, 2.95, 0.1]], 7);
     bone([[k * 0.36, 3.72, 2.62, 0.1], [k * 0.44, 3.72, 2.64, 0.09]], 8, 0.08);
-    bone([[k * 0.22, 3.3, 2.85, 0.11], [k * 0.42, 2.6, 3.4, 0.125], [k * 0.85, 2.05, 4.1, 0.12], [k * 1.12, 2, 4.75, 0.1], [k, 2.35, 5.3, 0.07], [k * 0.7, 2.75, 5.55, 0.02]], 9, [1, 0.94, 0.8]);
+    bone([[k * 0.22, 3.3, 2.85, 0.11], [k * 0.42, 2.6, 3.4, 0.125], [k * 0.85, 2.05, 4.1, 0.12], [k * 1.12, 2, 4.75, 0.1], [k, 2.35, 5.3, 0.07], [k * 0.7, 2.75, 5.55, 0.02]], 9, [0.74, 0.6, 0.4]);
   });
   bone([[0, 4, 1.95, 0.26], [0, 4.2, 2.2, 0.42], [0, 4.02, 2.5, 0.42], [0, 3.6, 2.75, 0.34], [0, 3.2, 2.9, 0.26]], 12);
 }
@@ -436,7 +468,10 @@ function serpent(kit, world) {
         return [p[0] + (q[0] - p[0]) * t, 0.83 - radius, p[1] + (q[1] - p[1]) * t, radius];
       };
       const dark = (i * 4 + k) % 5 < 2;
-      b.tube([at(t0), at(t1)], total, dark ? [0.1, 0.075, 0.035] : [0.34, 0.27, 0.1], { cap: false });
+      // Each band tucks its end inside the next, so none part at a bend.
+      const tuck = at(t1 + 0.12);
+      tuck[3] *= 0.9;
+      b.tube([at(t0), at(t1), tuck], total, dark ? [0.1, 0.075, 0.035] : [0.34, 0.27, 0.1], { cap: false });
     }
   });
   const [hx, hz] = [head[0] + 1.2, head[1] + 0.15];
@@ -462,11 +497,11 @@ function clump(b, x, y, z, rand, {
     const k = 0.75 + rand() * 0.5;
     const at = (t, side) => {
       const width = w * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI) * side;
-      const h = up * (Math.sin(t * 2.1) * 1.05) - Math.abs(side) * 0.05;
+      const h = up * Math.sin(t * 2.55) - Math.abs(side) * 0.07;
       return [x + c * l * t - s * width, y + h, z + s * l * t + c * width];
     };
     const color = tint.map((v) => v * k);
-    [[0, 0.35], [0.35, 0.7], [0.7, 1]].forEach(([p, q]) => {
+    [[0, 0.28], [0.28, 0.55], [0.55, 0.8], [0.8, 1]].forEach(([p, q]) => {
       b.poly([at(p, -1), at(q, -1), at(q, 0), at(p, 0)], color);
       b.poly([at(p, 0), at(q, 0), at(q, 1), at(p, 1)], color.map((v) => v * 1.2));
     });
@@ -519,7 +554,9 @@ function flutter(kit) {
         f = normalize(f);
         vec3 s = vec3(f.z, 0.0, -f.x);
         float beat = abs(sin(time * 9.0 + seed.w * 50.0)) * 1.35;
-        vec3 v = p + s * position.x * cos(beat) + vec3(0.0, 1.0, 0.0) * abs(position.x) * sin(beat) + f * position.z;
+        // None in your face.
+        float size = smoothstep(0.5, 2.6, distance(p, cameraPosition));
+        vec3 v = p + size * (s * position.x * cos(beat) + vec3(0.0, 1.0, 0.0) * abs(position.x) * sin(beat) + f * position.z);
         shade = tint * (0.65 + 0.35 * cos(beat));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(v, 1.0);
       }`,
@@ -542,15 +579,15 @@ function rainforest(kit, world) {
     const kind = rand();
     if (big && kind < 0.45) {
       clump(green, x, y, z, rand, {
-        leaves: 8, len: 1.7, w: 0.3, lift: 2.3, tint: [0.15, 0.36, 0.09],
+        leaves: 9, len: 1.9, w: 0.24, lift: 2.5, tint: [0.13, 0.24, 0.06],
       });
     } else if (kind < 0.75) {
       clump(green, x, y, z, rand, {
-        leaves: 11, len: 0.9, w: 0.1, lift: 0.7, tint: [0.1, 0.29, 0.07],
+        leaves: 11, len: 1, w: 0.1, lift: 0.8, tint: [0.09, 0.19, 0.05],
       });
     } else {
       clump(green, x, y, z, rand, {
-        leaves: 7, len: 0.7, w: 0.17, lift: 0.75, tint: [0.2, 0.33, 0.08],
+        leaves: 8, len: 0.8, w: 0.17, lift: 0.8, tint: [0.18, 0.25, 0.06],
       });
       const c = blooms[Math.floor(rand() * 4)];
       for (let i = 0; i < 4; i += 1) {
@@ -611,14 +648,14 @@ function rainforest(kit, world) {
     }
   });
   rock.poly([...face[rows].map((p) => p), [5.5, 5.4, -2], [-5.5, 5.4, -2]], [0.5, 0.47, 0.39]);
-  piece(kit, rock, { map: kit.tex.concrete, roughness: 0.85, side: DoubleSide });
+  piece(kit, rock, { map: kit.tex.stone, roughness: 0.85, side: DoubleSide });
   // Ferns in the cracks, and a stone rim round the pool.
   for (let i = 0; i < 22; i += 1) {
     const r = 2 + Math.floor(rand() * 7);
     const c = rand() < 0.5 ? 1 + Math.floor(rand() * 6) : 12 + Math.floor(rand() * 6);
     const p = face[r][c];
     clump(green, falls.x - p[0], p[1], falls.z - p[2], rand, {
-      leaves: 9, len: 0.75, w: 0.08, lift: 0.45, tint: [0.12, 0.33, 0.08],
+      leaves: 10, len: 0.8, w: 0.08, lift: 0.4, tint: [0.1, 0.22, 0.05],
     });
   }
   for (let i = 0; i < 34; i += 1) {
@@ -664,26 +701,24 @@ function rainforest(kit, world) {
 
   // Screen enclosure: a steel frame with dark netting between.
   place(m, 0, 0, 0, 0);
-  const eave = 11;
-  const ridge = 14.5;
   const net = new Batch(1);
   const STEEL = [0.2, 0.26, 0.24];
   for (let x = -20; x <= 20; x += 5) {
-    const y = ridge - (Math.abs(x) / 20) * (ridge - eave);
+    const y = RIDGE - (Math.abs(x) / 20) * (RIDGE - EAVE);
     m.paint.bar([x, 1.1, 34], [x, y, 34], 0.16, 0.16, STEEL);
     m.paint.bar([x, TOP, 4], [x, y, 4], 0.16, 0.16, STEEL);
     m.paint.bar([x, y, 4], [x, y, 34], 0.14, 0.2, STEEL);
   }
   for (let z = 4; z <= 34; z += 6) {
     [-1, 1].forEach((k) => {
-      m.paint.bar([k * 20, TOP, z], [k * 20, eave, z], 0.16, 0.16, STEEL);
-      m.paint.bar([k * 20, eave, z], [0, ridge, z], 0.16, 0.22, STEEL);
+      m.paint.bar([k * 20, TOP, z], [k * 20, EAVE, z], 0.16, 0.16, STEEL);
+      m.paint.bar([k * 20, EAVE, z], [0, RIDGE, z], 0.16, 0.22, STEEL);
     });
   }
-  [4.4, 7.7].forEach((y) => m.paint.bar([-20, y, 34], [20, y, 34], 0.12, 0.12, STEEL));
-  [-1, 1].forEach((k) => net.poly([[k * 20, eave, 4], [k * 20, eave, 34], [0, ridge, 34], [0, ridge, 4]]));
-  net.poly([[-20, 1.2, 34], [20, 1.2, 34], [20, eave, 34], [0, ridge, 34], [-20, eave, 34]]);
-  net.poly([[-20, TOP, 4], [20, TOP, 4], [20, eave, 4], [0, ridge, 4], [-20, eave, 4]]);
+  [4.4, 7.7, 11.3].forEach((y) => m.paint.bar([-20, y, 34], [20, y, 34], 0.12, 0.12, STEEL));
+  [-1, 1].forEach((k) => net.poly([[k * 20, EAVE, 4], [k * 20, EAVE, 34], [0, RIDGE, 34], [0, RIDGE, 4]]));
+  net.poly([[-20, 1.2, 34], [20, 1.2, 34], [20, EAVE, 34], [0, RIDGE, 34], [-20, EAVE, 34]]);
+  net.poly([[-20, TOP, 4], [20, TOP, 4], [20, EAVE, 4], [0, RIDGE, 4], [-20, EAVE, 4]]);
   piece(kit, net, {
     color: 0x26302c, transparent: true, opacity: 0.2, side: DoubleSide, roughness: 1, depthWrite: false,
   }, { shadow: false }).renderOrder = 3;
@@ -734,7 +769,7 @@ function caves(kit, world) {
       rock.tube([[x, -0.1, z, 0.2], [x, 0.4 + rand() * 0.7, z, 0.03]], 6, tint(), { cap: false });
     }
   });
-  piece(kit, rock, { map: kit.tex.concrete, roughness: 0.9 });
+  piece(kit, rock, { map: kit.tex.stone, roughness: 0.9 });
   // Lamps hidden at the foot of the wall.
   const { m } = kit;
   place(m, 0, 0, 0, 0);
@@ -765,7 +800,7 @@ function coast(kit, world) {
     const l = 0.06 + rand() * 0.08;
     if (y < mound.top + 0.1) shells.tube([[x, y, z, l * 0.9], [x + Math.cos(a) * l * 1.6, y + 0.02, z + Math.sin(a) * l * 1.6, 0.01]], 5, [1, 0.93, 0.82]);
   }
-  piece(kit, shells, { map: kit.tex.concrete, roughness: 1 });
+  piece(kit, shells, { map: kit.tex.stone, roughness: 1 });
   // The chief's house: four posts and a palm-thatch roof.
   place(m, mound.x, mound.top, mound.z, 0);
   [[-1.8, -1.4], [1.8, -1.4], [1.8, 1.4], [-1.8, 1.4]].forEach(([x, z]) => m.wood.tube([[x, 0, z, 0.1], [x, 2.6, z, 0.09]], 8, 0.55));
@@ -977,8 +1012,8 @@ function dress(kit, world) {
   title(40.31, 18, E, 'SOUTH FLORIDA', 4.3, 5, '#f4ead2');
   title(-30, 34.31, S, 'TITANOBOA', 4.3, 5, '#f4ead2');
 
-  perimeter(m, world);
-  backdrop(m, 0, [[-14, -88, 56, 20, 13, 'S'], [90, -20, 24, 60, 15, 'W'], [-92, 16, 24, 54, 12, 'E'], [34, 92, 60, 20, 12, 'N']]);
+  perimeter(m, world, { rustic: true });
+  backdrop(m, 0, [[-14, -88, 56, 20, 11, 'S'], [92, -30, 24, 50, 13, 'W'], [-92, -10, 24, 40, 10, 'E']], { flat: true });
 }
 
 export const museum = {
@@ -996,6 +1031,7 @@ export const museum = {
   build,
   mask,
   paint,
+  plants: (world, high) => thicket(world, high).filter((p, i) => p.z > -56 && (p.z > 50 || i % 2)),
   dress,
   landmarks: ['container', 'containerRamp', 'desk', 'case', 'plinth', 'crate', 'boat', 'bed', 'falls', 'mound', 'canoe', 'shell'],
   loading: 'Wiring up the mammoth',
