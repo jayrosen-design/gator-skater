@@ -366,15 +366,19 @@ function buildGround(map, world, tex, scene, high) {
         turf = mix(turf, sand, max(bald * 0.85, fray * 0.6 * near.r));
         vec3 ground = mix(paving, turf, smoothstep(0.35, 0.65, lawn));
         ${decals ? `vec4 decal = texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5);
-        // Thin painted lines flake off; whole painted floors only get grubby.
-        float laid = smoothstep(0.55, 0.95, texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5, 5.0).a);
+        // Thin painted lines flake off; whole painted floors only get grubby, and
+        // a thin wash of colour is light or damp, which does not flake at all.
+        float coat = texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5, 5.0).a;
+        float laid = smoothstep(0.55, 0.95, coat);
+        float wash = smoothstep(0.2, 0.05, abs(decal.a - coat)) * smoothstep(0.1, 0.3, coat);
         // Dark grey floors are asphalt: stones in tar, and the cracks they patch.
         float tar = smoothstep(0.4, 0.8, laid) * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
         float stones = texture2D(tStone, w / 0.83).g;
         decal.rgb *= mix(1.0, 0.5 + stones * 1.1 + 0.5 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
         decal.a = mix(decal.a, 1.0, tar);
         laid = max(laid, tar);
-        decal *= 1.0 - (1.0 - laid) * (1.0 - (1.0 - 0.85 * smoothstep(0.52, 0.6, near.r)) * (1.0 - 0.5 * near.g));
+        float chips = near.r * 0.6 + texture2D(tWear, w / 1.4 + 0.13).r * 0.4;
+        decal *= 1.0 - (1.0 - max(laid, wash)) * (1.0 - (1.0 - 0.85 * smoothstep(0.52, 0.58, chips)) * (1.0 - 0.5 * near.g));
         decal.rgb *= mix(1.0, (0.66 + 0.6 * far.b) * (1.0 - 0.45 * near.g), laid);
         decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
         ground = ground * (1.0 - decal.a) + decal.rgb * (0.8 + texture2D(tStone, w / 1.7).g * 0.36);` : ''}
