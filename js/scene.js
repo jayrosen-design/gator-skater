@@ -629,7 +629,19 @@ function cards(list) {
 function oakGeometry(leafCount) {
   const rand = mulberry(123);
   const wood = new Batch(1.4);
-  wood.tube([[0, -0.35, 0, 0.7], [0.01, 0.12, 0, 0.55], [0.03, 0.6, 0, 0.46], [0.08, 1.4, 0.04, 0.42], [0, 2.5, 0.05, 0.4]], 10, 1, { cap: false });
+  wood.tube([[0, -0.2, 0, 0.62], [0, 0.05, 0, 0.55], [0.01, 0.22, 0, 0.5], [0.03, 0.6, 0, 0.45], [0.08, 1.4, 0.04, 0.42], [0, 2.5, 0.05, 0.4]], 14, 1, { cap: false });
+  // The foot spreads into roots, dark in the folds between them.
+  for (let i = 0; i < wood.position.length; i += 3) {
+    const [x, y, z] = wood.position.slice(i, i + 3);
+    const low = Math.max(0, 1 - Math.max(0, y) / 0.9) ** 2;
+    const a = Math.atan2(z, x);
+    const root = 0.5 + 0.5 * Math.cos(a * 5 + Math.sin(a * 2 + 1) * 0.9);
+    const spread = 1 + low * (root * 0.44 - 0.06);
+    const shade = 1 - low * (0.62 - root * 0.42);
+    wood.position[i] = x * spread;
+    wood.position[i + 2] = z * spread;
+    for (let k = 0; k < 3; k += 1) wood.color[i + k] *= shade;
+  }
   const tips = [];
   for (let i = 0; i < 7; i += 1) {
     const a = (i / 7) * 6.283 + rand() * 0.5;
@@ -946,7 +958,9 @@ function plantTrees(map, world, tex, scene, high) {
     });
   }
   if (count) {
-    const edge = twoSided(new MeshLambertMaterial({ map: tex.woods, alphaTest: 0.4, alphaToCoverage: true }));
+    const edge = twoSided(new MeshLambertMaterial({
+      map: tex.woods, alphaTest: 0.4, alphaToCoverage: true, color: map.mood?.woods || 0xffffff,
+    }));
     const ring = new Mesh(woodsGeometry(rx * 1.38, rz * 1.36, world.grade), edge);
     scene.add(ring);
     statics.push(ring);

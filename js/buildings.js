@@ -446,6 +446,25 @@ function marston(m, s, sign) {
   flatRoof(m, s, h);
 }
 
+// A brick front seen from a long way off: windows in stone frames, a plinth
+// and a cornice.
+export function farWall(m, width, h) {
+  flat(m.brick, -width / 2, 0, width / 2, h);
+  const cols = Math.floor(width / 3.4);
+  for (let r = 0; r < Math.floor(h / 4); r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const cx = -width / 2 + (width / cols) * (c + 0.5);
+      const sill = r * 4 + 1.2;
+      flat(m.stone, cx - 0.85, sill - 0.2, cx + 0.85, sill + 2.25, 0.03, 0.95);
+      flat(m.glass, cx - 0.68, sill, cx + 0.68, sill + 2, 0.06, 0.8);
+      flat(m.stone, cx - 0.04, sill, cx + 0.04, sill + 2, 0.08);
+      flat(m.stone, cx - 0.68, sill + 0.97, cx + 0.68, sill + 1.05, 0.08);
+    }
+  }
+  m.stone.box(-width / 2, 0, 0, width / 2, 0.7, 0.12);
+  m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
+}
+
 // Hazy blocks beyond the playable edge, so the horizon is not empty.
 function skyline(m) {
   [[-104, -66, 34, 22, 14], [-112, 10, 26, 40, 18], [-106, 92, 40, 26, 22], [108, -58, 34, 30, 16],
@@ -457,15 +476,7 @@ function skyline(m) {
     const sides = [x < -50 ? 'E' : null, x > 50 ? 'W' : null, z < -80 ? 'S' : null, z > 80 ? 'N' : null].filter(Boolean);
     sides.forEach((side) => {
       const width = face(m, s, side);
-      flat(m.brick, -width / 2, 0, width / 2, h);
-      const cols = Math.floor(width / 3.4);
-      for (let r = 0; r < Math.floor(h / 4); r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const cx = -width / 2 + (width / cols) * (c + 0.5);
-          flat(m.glass, cx - 0.7, r * 4 + 1.2, cx + 0.7, r * 4 + 3.2, 0.05, 0.8);
-        }
-      }
-      m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
+      farWall(m, width, h);
     });
     gable(m, s, h, 5, w > d ? 'x' : 'z');
   });
