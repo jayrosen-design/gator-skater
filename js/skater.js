@@ -81,6 +81,7 @@ export class Skater {
     this.steer = 0;
     this.crouch = 0;
     this.pushing = false;
+    this.sliding = false;
     this.pushPhase = 0;
     this.airTime = 0;
     this.spin = 0;
@@ -95,6 +96,7 @@ export class Skater {
     this.railLockTime = 0;
     this.grindBuffer = 0;
     this.manualBuffer = 0;
+    this.popBuffer = 0;
     this.flick = { dir: 0, t: 0 };
     this.balance = 0;
     this.drift = 0;
@@ -175,6 +177,7 @@ export class Skater {
     this.time += dt;
     this.grindBuffer = this.edge.grindDown ? 0.3 : this.grindBuffer - dt;
     this.manualBuffer -= dt;
+    this.popBuffer -= dt;
     this.railLockTime -= dt;
     this.steer = damp(this.steer, this.input.x, 11, dt);
     this.readFlick(dt);
@@ -213,18 +216,23 @@ export class Skater {
     const crouching = inp.jump;
     this.crouch = crouching ? Math.min(this.crouch + dt, 0.5) : this.crouch;
 
-    const turn = -this.steer * (this.speed > 11 ? 2.1 : 2.7) * (this.manual ? 0.6 : 1);
-    this.fwd.applyAxisAngle(up, turn * dt);
-
     const flat = up.y > 0.93;
+    const braking = inp.y < -0.5 && !this.manual;
+    // Brake and steer together and the tail comes round: a tight slide turn.
+    this.sliding = braking && flat && Math.abs(this.steer) > 0.3 && this.speed > 1.5;
+    let grip = clamp(4.03 - 0.14 * this.speed, 1.9, 3.2);
+    if (this.manual) grip *= 0.6;
+    if (this.sliding) grip *= 1.8;
+    this.fwd.applyAxisAngle(up, -this.steer * grip * dt);
+
     const { solid } = this.surface;
     this.onGrass = flat && (solid === null || solid.look === 'ground') && this.world.isGrass(this.pos.x, this.pos.z);
     let target = this.onGrass ? this.world.turf : 9.5;
     if (inp.y > 0.5) target += 3.2;
-    const braking = inp.y < -0.5 && !this.manual;
     this.braking = braking && flat && this.speed > 0.5;
     if (braking && flat) {
-      this.speed = Math.max(0, this.speed - 17 * dt);
+      if (!this.sliding) this.speed = Math.max(0, this.speed - 17 * dt);
+      else if (this.speed > 4) this.speed -= 8 * dt;
       this.pushing = false;
     } else if (this.manual) {
       this.pushing = false;
@@ -344,9 +352,8 @@ export class Skater {
 
   boundsNormal(p) {
     const b = this.world.bounds;
-    if (p.x < b.x0) return [1, 0];
-    if (p.x > b.x1) return [-1, 0];
-    return p.z < b.z0 ? [0, 1] : [0, -1];
+    const out = [[b.x0 - p.x, 1, 0], [p.x - b.x1, -1, 0], [b.z0 - p.z, 0, 1], [p.z - b.z1, 0, -1]];
+    return out.sort((m, n) => n[0] - m[0])[0].slice(1);
   }
 
   // Is this sample the side of something, too tall to roll over from height y?
@@ -495,7 +502,7 @@ export class Skater {
         vel.y = Math.max(vel.y, 0) + (this.vert ? power * 0.42 : power);
         this.jumped = true;
         this.emit('ollie', { power });
-      }
+      } else this.popBuffer = 0.15; // a touch early: pop on landing instead
       this.crouch = 0;
     }
 
@@ -735,13 +742,20 @@ export class Skater {
       this.fwd.negate();
       this.switchYaw += Math.PI;
     }
+    // Lined up with the travel, a landing gives a little speed; crooked, it costs some.
+    const clean = this.airTime > 0.6 && Math.abs(align) > 0.98 && speed > 4;
     this.speed = Math.min(speed, MAX_SPEED);
+    if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14));
+    else if (Math.abs(align) < 0.8 && speed > 3.5) this.speed *= 0.75;
     this.mode = 'ground';
     this.pushPhase = Math.ceil(this.pushPhase);
-    this.emit('land', { impact });
+    this.emit('land', { impact, clean });
     this.settleAir();
     if (this.wantsManual(false)) this.startManual();
-    else this.bank();
+    else {
+      this.bank();
+      if (this.popBuffer > 0) this.jump();
+    }
   }
 
   // ----------------------------------------------------------------- grind
@@ -849,6 +863,14 @@ export class Skater {
     if (this.stepBalance(dt, g.t, this.input.x)) {
       this.leaveRail();
       this.bail('Lost balance');
+      return;
+    }
+    // The rail runs into a wall: hop back off it.
+    const ahead = this.world.sample(this.pos.x + g.heading.x * NOSE, this.pos.z + g.heading.z * NOSE, this.nose);
+    if (this.standsUp(ahead, this.pos.y + 0.55)) {
+      this.leaveRail();
+      this.vel.set(-g.heading.x * 2.5, 2.4, -g.heading.z * 2.5);
+      this.emit('bonk', { force: this.speed });
       return;
     }
     if (this.edge.jumpUp) {
@@ -1003,7 +1025,8 @@ export class Skater {
     pos.copy(v1);
     v2.copy(this.up).lerp(UP, 1 - Math.exp(-6 * dt)).normalize();
     this.setUp(v2);
-    if (this.bailTime > 1.35) this.recover();
+    // Mash the jump button to get up sooner.
+    if (this.bailTime > 1.35 || (this.bailTime > 0.65 && this.edge.jumpDown)) this.recover();
   }
 
   recover() {

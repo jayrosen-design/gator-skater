@@ -575,7 +575,7 @@ class Game {
     }
     if (e.type === 'land') {
       chase.shake = Math.min(1, e.impact * 0.06);
-      effects.emit(6, sk.pos, {
+      effects.emit(e.clean ? 16 : 6, sk.pos, {
         color: sk.onGrass ? TURF : DUST, spread: 2.4, up: 1, size: 0.14, life: 0.4, gravity: 3, alpha: 0.5,
       });
     } else if (e.type === 'bail') {

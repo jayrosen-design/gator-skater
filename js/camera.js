@@ -14,6 +14,7 @@ export class ChaseCamera {
     this.yaw = 0;
     this.kick = 0;
     this.shake = 0;
+    this.roll = 0;
     this.boom = 5;
     this.fov = 60;
     this.hit = {};
@@ -103,6 +104,10 @@ export class ChaseCamera {
     if (this.room && !this.room.open) camera.position.y = Math.min(camera.position.y, this.room.ceil - 0.3);
     this.want.set(target.x + sin * 1.1, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1);
     camera.lookAt(this.want);
+    // Lean into the bends with the gator.
+    const lean = sk.mode === 'ground' && !this.calm ? sk.steer * speed * 0.06 : 0;
+    this.roll = damp(this.roll, lean, 5, dt);
+    camera.rotateZ(-this.roll);
     this.fov = damp(this.fov, this.calm ? 60 : 58 + speed * 13, 4, dt);
     this.applyFov(this.fov);
   }

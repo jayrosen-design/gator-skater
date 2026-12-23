@@ -84,3 +84,68 @@ test('grass is where the lawn is', () => {
   assert.ok(!campus.isGrass(0, -5));
   assert.ok(!campus.isGrass(0, 40));
 });
+
+const lawnless = () => {
+  const sk = make(-49, 0, -38, Math.PI / 2);
+  sk.speed = 9.5;
+  return sk;
+};
+const heading = (sk) => Math.atan2(sk.fwd.x, sk.fwd.z);
+
+test('steering eases off with speed, and brake plus steer slides round fast', () => {
+  const turned = (speed, y) => {
+    const sk = lawnless();
+    sk.speed = speed;
+    const from = heading(sk);
+    play(sk, 0.3, () => ({ x: 1, y }));
+    return from - heading(sk);
+  };
+  assert.ok(turned(6, 0) > turned(9.5, 0) && turned(9.5, 0) > turned(14, 0));
+  assert.ok(turned(9.5, -1) > turned(9.5, 0) * 1.6, `${turned(9.5, -1)} against ${turned(9.5, 0)}`);
+  const sk = lawnless();
+  play(sk, 1.2, () => ({ x: 1, y: -1 }));
+  assert.ok(sk.speed > 2 && sk.mode === 'ground', `keeps rolling through it at ${sk.speed}`);
+});
+
+test('a jump pressed a touch early pops on landing', () => {
+  const pops = (gap) => {
+    const sk = lawnless();
+    let landing = Infinity;
+    const run = (tap) => types(play(sk, 2.2, (s, t) => {
+      if (s.mode === 'air' && s.vel.y < 0 && s.pos.y < 0.7 + gap && landing === Infinity) landing = t;
+      return { jump: t < 0.1 || (tap && t >= landing && t < landing + 0.05) };
+    })).filter((k) => k === 'ollie').length;
+    return run(true);
+  };
+  assert.equal(pops(0), 2, 'just before touching down');
+  assert.equal(pops(0.45), 1, 'too early to count');
+});
+
+test('a clean landing gains speed, a crooked one loses it', () => {
+  const land = (x) => {
+    const sk = lawnless();
+    let last = 0;
+    const log = play(sk, 1.6, (s, t) => {
+      last = s.mode === 'air' ? Math.hypot(s.vel.x, s.vel.z) : last;
+      return { jump: t < 0.45, x: s.mode === 'air' && s.airTime > 0.72 ? x : 0 };
+    });
+    return { sk, last, clean: log.find((e) => e.type === 'land').clean };
+  };
+  const good = land(0);
+  assert.ok(good.clean && good.sk.speed > good.last - 0.1, `clean ${good.sk.speed} from ${good.last}`);
+  assert.ok(!land(1).clean);
+});
+
+test('mashing jump gets the gator up sooner', () => {
+  const down = (mash) => {
+    const sk = lawnless();
+    sk.clip(9);
+    let up = 0;
+    play(sk, 2, (s, t) => {
+      if (!up && s.mode !== 'bail') up = t;
+      return { jump: mash && (t * 5) % 1 < 0.5 };
+    });
+    return up;
+  };
+  assert.ok(down(true) < 0.95 && down(false) > 1.3, `${down(true)} against ${down(false)}`);
+});
