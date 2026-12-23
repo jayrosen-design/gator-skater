@@ -324,7 +324,7 @@ export const MODELS = {
 // Your own kind: one twice the size, one that has never seen the sun.
 const KIN = {
   elder: [2.05],
-  pale: [1.5, { glow: [0.075, 0.062, 0.055], tone: ([r, g, b]) => (r > g * 1.9 ? [r, g, b] : mix([0.5, 0.42, 0.37], [1, 0.9, 0.8], (r + g + b) * 0.9)) }],
+  pale: [1.5, { iris: [[0.34, 0.46, 0.56], [0.1, 0.17, 0.26]], glow: [0.075, 0.062, 0.055], tone: ([r, g, b]) => (r > g * 1.9 ? [r, g, b] : mix([0.5, 0.42, 0.37], [1, 0.9, 0.8], (r + g + b) * 0.9)) }],
 };
 
 export class Animal {
