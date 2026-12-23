@@ -644,6 +644,15 @@ export function hideMaterial({ iris = [[0.66, 0.42, 0.05], [0.24, 0.25, 0.035]],
           float rim = pow(1.0 - saturate(dot(normal, toEye)), 3.2);
           float upward = saturate((vec4(normal, 0.0) * viewMatrix).y * 0.7 + 0.45);
           outgoingLight += (diffuseColor.rgb * 1.3 + vec3(0.05, 0.045, 0.03)) * rim * upward * (ambientLightColor + 1.1);
+          #ifdef USE_FOG
+            // Where the air is dark, lamplight comes back up off the floor and
+            // a cool edge runs all the way round. Less of it on what is pale
+            // or already lit.
+            float dark = 1.0 - smoothstep(0.05, 0.2, dot(fogColor, vec3(0.21, 0.72, 0.07)));
+            float seen = dot(outgoingLight + diffuseColor.rgb * 0.6, vec3(0.21, 0.72, 0.07));
+            outgoingLight += dark / (1.0 + 9.0 * seen) * (diffuseColor.rgb * vec3(0.8, 0.7, 0.54) * (1.25 - 0.5 * upward)
+              + (diffuseColor.rgb + 0.07) * vec3(0.7, 0.95, 1.2) * pow(1.0 - saturate(dot(normal, toEye)), 2.4));
+          #endif
         }
         #include <opaque_fragment>`);
   };
