@@ -70,7 +70,7 @@ The gator catcher patrols every timed run except the skate jam. Keep your speed 
 | Break the snare | Tap Space or any trick key | Tap any trick button | Tap the red button |
 | Pause | Esc or P | Start | Pause button |
 
-Holding a direction with flip, grab or grind changes the trick. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
+Holding a direction with flip, grab or grind changes the trick. The gator kicks itself along; push up to kick harder. Steer all the way over and its tail digs in for a tighter turn. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
 
 ## Files
 
