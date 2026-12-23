@@ -24,7 +24,7 @@ export const LOOKS = {
 };
 // How big each animal is on its board, and how high it sits.
 const SEAT = {
-  turtle: [0.74, 0.04], snake: [1.1, 0], iguana: [1.1, 0], possum: [1.15, 0], armadillo: [1, 0],
+  turtle: [0.74, -0.03], snake: [1.1, 0], iguana: [1.1, 0], possum: [1.15, 0], armadillo: [1, 0],
 };
 const PAINT = {
   turtle: '#7f8a52', snake: '#211d1c', iguana: '#c4566d', possum: '#e6dac0', armadillo: '#a8553a',
