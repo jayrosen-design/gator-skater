@@ -86,7 +86,8 @@ Holding a direction with flip, grab or grind changes the trick.
 - `js/scene.js`, `js/buildings.js`, `js/interiors.js`, `js/scenery.js`, `js/textures.js`, `js/batch.js`: everything else you see, all generated in code.
 - `js/front.js`, `js/crew.js`: the title, spots, crew and how-to-skate screens, and everybody's story.
 - `js/wear.js`: what years of wheels do to a campus: scuffs, stains, flaked paint, tags, flyers and the faded film look.
-- `js/gator.js`, `js/pelt.js`: the alligator's mesh, skeleton and poses, and the scales, fur and feathers.
+- `js/gator.js`, `js/hide.js`, `js/board.js`: the alligator's skeleton, poses and moods; its skin, plates, teeth and eyes; and its skateboard.
+- `js/pelt.js`: the scales, fur and feathers of the other animals.
 - `js/post.js`, `js/water.js`: light, haze and film finish; water.
 - `js/items.js`, `js/effects.js`, `js/camera.js`, `js/audio.js`, `js/input.js`, `js/hud.js`: what their names say.
 - `music/`: the songs. `SOUNDTRACK.md` lists them, and `js/audio.js` says what plays where.
