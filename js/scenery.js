@@ -1,6 +1,8 @@
 // Outdoor pieces that more than one map uses.
 import { Mesh, MeshStandardMaterial } from '../vendor/three.module.min.js';
-import { flat, gable, place } from './buildings.js';
+import {
+  farWall, flat, gable, place,
+} from './buildings.js';
 import { Gator } from './gator.js';
 import { Skater } from './skater.js';
 
@@ -91,6 +93,43 @@ export function bikeRack({ m }, x, y, z, yaw, n) {
   }
 }
 
+// Mopeds parked side by side along local x, noses out towards +z.
+export function scooters({ m }, x, y, z, yaw, n) {
+  const PAINT = [[0.42, 0.44, 0.42], [0.36, 0.05, 0.04], [0.05, 0.05, 0.06], [0.2, 0.36, 0.38], [0.5, 0.46, 0.36]];
+  for (let i = 0; i < n; i += 1) {
+    const u = (i - (n - 1) / 2) * 0.95;
+    const tint = PAINT[i % 5];
+    place(m, x + Math.cos(yaw) * u, y, z - Math.sin(yaw) * u, yaw - Math.PI / 2 + ((i * 3) % 5) * 0.06 - 0.12);
+    [-0.6, 0.62].forEach((cx) => {
+      const ring = Array.from({ length: 11 }, (_, k) => [cx + Math.cos((k / 10) * 6.283) * 0.17, 0.22 + Math.sin((k / 10) * 6.283) * 0.17, 0, 0.055]);
+      m.dark.tube(ring, 5, 0.9, { cap: false });
+      m.steel.box(cx - 0.06, 0.16, -0.05, cx + 0.06, 0.28, 0.05, 0.7);
+    });
+    m.paint.tube([[-0.88, 0.58, 0, 0.05], [-0.66, 0.52, 0, 0.17], [-0.3, 0.46, 0, 0.18], [-0.04, 0.3, 0, 0.1]], 8, tint);
+    m.paint.box(-0.08, 0.24, -0.15, 0.4, 0.3, 0.15, tint, { bottom: true });
+    m.paint.poly([[0.38, 0.28, 0.17], [0.38, 0.28, -0.17], [0.5, 0.88, -0.14], [0.5, 0.88, 0.14]].reverse(), tint);
+    m.paint.poly([[0.42, 0.28, 0.17], [0.42, 0.28, -0.17], [0.54, 0.88, -0.14], [0.54, 0.88, 0.14]], tint);
+    m.paint.tube([[0.36, 0.38, 0, 0.05], [0.6, 0.45, 0, 0.08], [0.84, 0.34, 0, 0.04]], 6, tint);
+    m.dark.tube([[-0.86, 0.68, 0, 0.06], [-0.5, 0.71, 0, 0.13], [-0.1, 0.62, 0, 0.07]], 8, 1.1);
+    m.steel.tube([[0.5, 0.86, 0, 0.09], [0.6, 0.94, 0, 0.08]], 8, 0.9);
+    m.dark.bar([0.46, 1, -0.3], [0.46, 1, 0.3], 0.035, 0.035);
+    m.dark.bar([0.46, 1, 0.24], [0.42, 1.2, 0.3], 0.02, 0.02);
+  }
+}
+
+// Boxes for the free papers, along local x.
+export function newsBoxes({ m }, x, y, z, yaw) {
+  [[0.5, 0.17, 0.04], [0.06, 0.13, 0.26], [0.42, 0.4, 0.34]].forEach((tint, i) => {
+    const u = (i - 1) * 0.58;
+    place(m, x + Math.cos(yaw) * u, y, z - Math.sin(yaw) * u, yaw + (i - 1) * 0.07);
+    m.steel.box(-0.07, 0, -0.07, 0.07, 0.36, 0.07, 0.6);
+    m.paint.box(-0.24, 0.36, -0.2, 0.24, 1.12, 0.2, tint, { bottom: true });
+    m.dark.box(-0.18, 0.62, 0.2, 0.18, 0.98, 0.21, 1.2);
+    m.concrete.box(-0.15, 0.62, 0.21, 0.15, 0.86, 0.215, 0.8);
+    m.steel.box(-0.1, 1.02, 0.2, 0.1, 1.06, 0.24, 0.9);
+  });
+}
+
 // A glass-backed bus shelter, open towards local +z.
 export function busShelter({ m }, x, y, z, yaw, w = 5) {
   place(m, x, y, z, yaw);
@@ -138,20 +177,7 @@ export function backdrop(m, y, list, { flat: level = false } = {}) {
     const out = (deep ? w : d) / 2;
     const yaw = turn[side];
     place(m, x + Math.sin(yaw) * out, y, z + Math.cos(yaw) * out, yaw);
-    flat(m.brick, -width / 2, 0, width / 2, h);
-    const cols = Math.floor(width / 3.4);
-    for (let r = 0; r < Math.floor(h / 4); r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        const cx = -width / 2 + (width / cols) * (c + 0.5);
-        const sill = r * 4 + 1.2;
-        flat(m.stone, cx - 0.85, sill - 0.2, cx + 0.85, sill + 2.25, 0.03, 0.95);
-        flat(m.glass, cx - 0.68, sill, cx + 0.68, sill + 2, 0.06, 0.8);
-        flat(m.stone, cx - 0.04, sill, cx + 0.04, sill + 2, 0.08);
-        flat(m.stone, cx - 0.68, sill + 0.97, cx + 0.68, sill + 1.05, 0.08);
-      }
-    }
-    m.stone.box(-width / 2, 0, 0, width / 2, 0.7, 0.12);
-    m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
+    farWall(m, width, h);
     if (level) {
       place(m, x, y, z, 0);
       m.brick.box(-w / 2, 0, -d / 2, w / 2, h + 0.5, d / 2 - 0.05);

@@ -135,10 +135,10 @@ function paint({
   night.height = 512;
   const n = night.getContext('2d');
   const k = 512 / 150;
-  n.fillStyle = 'rgba(12,13,30,0.66)';
+  n.fillStyle = 'rgba(12,13,30,0.52)';
   n.fillRect(0, 0, 512, 512);
   n.globalCompositeOperation = 'destination-out';
-  [[-26, -20, 15], [0, -14, 13], [24, -20, 16], [0, 22, 15], [0, 4, 10], [44, -2, 11], [-20, -39, 13], [20, -39, 13], [-44, 22, 9]].forEach(([x, z, r]) => {
+  [[-26, -20, 19], [0, -14, 17], [24, -20, 20], [0, 22, 18], [0, 4, 13], [44, -2, 13], [-20, -39, 13], [20, -39, 13], [-44, 22, 11]].forEach(([x, z, r]) => {
     const [cx, cz] = [(x + 75) * k, (z + 75) * k];
     const pool = n.createRadialGradient(cx, cz, 0, cx, cz, r * k);
     pool.addColorStop(0, 'rgba(0,0,0,0.95)');
@@ -373,11 +373,12 @@ export const possum = {
   mood: {
     sun: [0.34, 0.86, 0.38],
     light: 0xfff0d6,
-    strength: 3,
-    above: 0x5468a4,
-    below: 0x3a3630,
-    ambient: 0.62,
+    strength: 3.6,
+    above: 0x5f72a8,
+    below: 0x4a453c,
+    ambient: 0.76,
     haze: 0x0c1120,
+    woods: 0x464f4b, // out of reach of the floodlights
     fog: [40, 190],
     low: [0.085, 0.085, 0.115],
     high: [0.008, 0.016, 0.036],

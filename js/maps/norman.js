@@ -9,7 +9,7 @@ import {
   chair, frame, pendant, sofa, storeys, table,
 } from '../interiors.js';
 import {
-  backdrop, bikeRack, bluePhone, busShelter, perimeter, planting,
+  backdrop, bikeRack, bluePhone, busShelter, newsBoxes, perimeter, planting, scooters,
 } from '../scenery.js';
 import { spineTexture } from '../textures.js';
 import {
@@ -527,7 +527,9 @@ function exterior(kit) {
   // Across the road, where the bus never comes.
   busShelter(kit, 24, 0, 62.2, Math.PI);
   bikeRack(kit, 31.5, 0, 62, Math.PI, 6);
-  bluePhone(kit, 18.4, 0, 61.4, Math.PI);
+  scooters(kit, 37.8, 0, 62, Math.PI, 6);
+  newsBoxes(kit, 17.6, 0, 61.6, Math.PI);
+  bluePhone(kit, 19.5, 0, 61.4, Math.PI);
   // The courtyard side of the old hall is brick as well.
   place(m, 0, 0, -19.68, 0);
   let from = -15.7;
@@ -638,7 +640,7 @@ function dress(kit, world) {
   sign('THE NORMAN OAK', 0, 0.52, 0.2, 1.4, 0.16, '#3a332b');
   sign('lost to Hurricane Helene, 2024', 0, 0.26, 0.2, 1.4, 0.1, '#3a332b', { font: 'italic 500 84px Georgia, serif' });
 
-  perimeter(m, world, { gaps: [{ yaw: Math.PI / 2, at: 12, width: 13 }, { yaw: Math.PI, at: -27, width: 20 }] });
+  perimeter(m, world, { gaps: [{ yaw: Math.PI / 2, at: 12, width: 13 }, { yaw: Math.PI, at: -30, width: 26 }] });
   backdrop(m, 0, [[-6, -84, 60, 18, 12, 'S'], [-100, 10, 24, 60, 14, 'E'], [88, -8, 22, 50, 11, 'W'], [10, 92, 80, 20, 12, 'N'], [-86, -66, 30, 20, 16, 'E']]);
 }
 

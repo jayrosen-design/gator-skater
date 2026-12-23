@@ -325,7 +325,7 @@ const moss = (size) => canvasTexture(size / 2, size, (g, w, h) => {
 });
 
 // One leaf of a cabbage palm: a pleated fan, split at the edge, its tips frayed.
-// The bottom eighth of the sheet is the trunk, criss-crossed with old boots.
+// The bottom eighth of the sheet is the trunk, ringed with old leaf scars.
 export const STRIP = 1 / 8;
 const strip = (g, size, seed, paint) => {
   g.save();
@@ -367,16 +367,28 @@ const frond = (size) => canvasTexture(size, size, (g) => {
     g.fill();
   }
   strip(g, size, 63, (r, y, h) => {
-    g.fillStyle = 'rgb(96,86,72)';
+    g.fillStyle = 'rgb(112,104,92)';
     g.fillRect(0, y, size, h);
-    for (let i = 0; i < 26; i += 1) {
+    // Fibres run up the trunk; old leaf scars go round it.
+    for (let i = 0; i < 420; i += 1) {
       const t = r();
-      g.strokeStyle = i % 2 ? `rgb(${132 + t * 40},${120 + t * 36},${100 + t * 30})` : `rgb(${54 + t * 20},${46 + t * 18},${38})`;
-      g.lineWidth = h * 0.16;
-      const x = ((i >> 1) / 13) * size; // eslint-disable-line no-bitwise
+      const x = r() * size;
+      const v = y + r() * h;
+      g.strokeStyle = t < 0.5 ? `rgba(${58 + t * 50},${50 + t * 46},${42 + t * 40},0.6)` : `rgba(${130 + t * 40},${122 + t * 36},${106 + t * 30},0.5)`;
+      g.lineWidth = h * (0.015 + r() * 0.03);
       g.beginPath();
-      g.moveTo(x - h * 0.6, i % 4 < 2 ? y : y + h);
-      g.lineTo(x + h * 0.6, i % 4 < 2 ? y + h : y);
+      g.moveTo(x, v);
+      g.lineTo(x + size * (0.02 + r() * 0.06), v + (r() - 0.5) * h * 0.08);
+      g.stroke();
+    }
+    for (let i = 0; i < 26; i += 1) {
+      const x = ((i + r() * 0.7) / 26) * size;
+      const lean = (r() - 0.5) * h * 0.3;
+      g.strokeStyle = `rgba(46,39,32,${0.35 + r() * 0.4})`;
+      g.lineWidth = h * (0.03 + r() * 0.05);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + lean, y + h / 2, x, y + h);
       g.stroke();
     }
   });
