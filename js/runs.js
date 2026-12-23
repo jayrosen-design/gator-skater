@@ -364,6 +364,56 @@ export const RUNS = [
       },
     ],
   },
+  {
+    id: 'depot',
+    map: 'depot',
+    name: 'Depot Park',
+    place: 'Depot Park and the big pond',
+    blurb: 'The last train left decades ago and forgot its lanterns. Round the pond, over the boardwalk, all aboard.',
+    time: 120,
+    spawn: [-54, 0, -26, Math.PI / 2],
+    prize: 'lantern',
+    word: 'TRAIN',
+    items: [
+      ...put('lantern', [
+        [-31, 2.2, -42], // on the loading dock
+        [-0.5, 2.4, -33.4], // on the flatcar
+        [-7, 3.8, -50.6], // in the castle tower
+        [38, 2.2, -40.8], // at the museum door
+        [10.4, 1.9, 5.5], // on the boardwalk, before the gap
+        [30, 1.9, 5.5], // and after it
+        [-4, 2.3, -10], // on the fallen pine
+        [-15.8, 2.3, 21], // boardwalk rail
+        [-29, 2.1, 45], // rail trail hump
+        [30, 2, 49.6], // trail fence
+      ]),
+      ...spell('TRAIN', [
+        [-46, 1.6, -46.5],
+        [-17, 2.2, -30.6],
+        [57.8, 3.2, -13], // above the grotto coping
+        [55.6, 3.4, 45], // above the trail coping
+        [-55.6, 3.4, 45],
+      ]),
+    ],
+    goals: [
+      {
+        id: 'lanterns', label: 'Find all 10 railroad lanterns', type: 'all', kind: 'lantern',
+      },
+      { id: 'word', label: 'Spell TRAIN', type: 'word' },
+      {
+        id: 'gap', label: 'Jump the broken boardwalk', type: 'gap', gap: 'boards',
+      },
+      {
+        id: 'pine', label: 'Grind the Fallen Pine', type: 'grind', rail: 'Fallen Pine',
+      },
+      {
+        id: 'car', label: 'Jump from the boxcar to the caboose', type: 'gap', gap: 'climb',
+      },
+      {
+        id: 'score1', label: 'Score 30,000 points', type: 'score', target: 30000,
+      },
+    ],
+  },
 ];
 
 // The run to start on arriving at a map: the first with something left to do.

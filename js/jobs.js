@@ -156,6 +156,29 @@ export const JOBS = {
       goal: 'Sunny ledge',
     },
   ],
+  depot: [
+    {
+      id: 'otter',
+      name: 'River Otter',
+      at: [-10.5, 0.5, 8.6, 2.6],
+      label: 'Get past the broken boardwalk to the far dock',
+      ask: 'Best sunbathing in Gainesville is that far dock, and I cannot get to it without getting wet. Yes, I am an otter. I just did my fur. You have wheels: jump the hole in the boardwalk, then sit out there and tell me it is as good as it looks.',
+      thanks: 'It IS as good as it looks? I knew it!',
+      time: 60,
+      spot: [-2.4, 1.1, 17.4],
+      goal: 'Far dock',
+    },
+    {
+      id: 'spoonbill',
+      name: 'Roseate Spoonbill',
+      at: [44.6, 0, -7.4, -2.2],
+      label: 'Bring the spoonbill five shrimp',
+      ask: 'You think I was born this pink? It is the shrimp, darling. Five a day, or I fade to a sort of beige. Somebody dropped my lunch all round the pond. Fetch it before anyone sees me in pastels.',
+      thanks: 'Oh, I can feel myself blushing already.',
+      time: 65,
+      fetch: fetch('shrimp', [[51.5, 1.4, -13], [34, 1.5, -24.8], [33, 2, 7.2], [47, 1.3, 13], [29, 2, 45]]),
+    },
+  ],
 };
 
 // How far away you can be and still strike up a conversation.

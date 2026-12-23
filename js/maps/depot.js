@@ -100,14 +100,16 @@ function build() {
   world.ramp(-14, 31.8, 3.8, 3.2, 0, DECK, N, { mat: 'wood' });
   deck(-14, 20.6, 3.8, 19.2);
   deck(-8, 5.4, 16, 11.2);
-  deck(9.8, 5.5, 10.4, 3.8);
+  deck(7.5, 5.5, 15, 3.8);
   deck(30.6, 5.5, 22.4, 3.8);
   world.ramp(43.4, 5.5, 3.8, 3.2, 0, DECK, W, { mat: 'wood' });
   rail([-15.8, 12], [-15.8, 28]);
   rail([-15.8, 0.6], [-15.8, 10.4]);
-  rail([5, 7.2], [14.6, 7.2]);
+  rail([3, 7.2], [14.6, 7.2]);
   rail([22, 7.2], [39, 7.2]);
   world.rail([-4.6, 1, -0.6], [-3.4, 0.8, -20.2], 'log', 'Fallen Pine');
+  // The dock everybody wants: on its own in the water, a jump from the corner.
+  world.box(-2.4, 17.4, 5.4, 4.6, DECK + 0.6, { look: 'boards' });
   world.gaps.push({
     id: 'boards', name: 'Mind the ducks', points: 700, from: [4, 15.4, 3, 8], minY: DECK, to: [19, 28, 3, 8], maxY: DECK + 0.1,
   }, {
@@ -131,7 +133,7 @@ function build() {
     if (trunk) world.box(x, z, trunk, trunk, 5, { look: 'none', yaw });
   };
   [[-55, 32, 1.05], [-42, 53, 1.15], [-18, 54, 1], [16, 54, 1.1], [44, 53, 1.05], [55, 30, 0.95], [-55, -8, 0.9], [18, 36.6, 0.9], [-38, 36, 1]].forEach(([x, z, s], i) => tree('oak', x, z, s, i * 1.9));
-  [[-33, 11, 1], [-29, 19.6, 0.85], [-35, 1, 0.9], [33, 16, 1], [26, 21, 0.85], [10, 23.6, 0.95], [-2, 22.6, 0.8], [35.6, -7, 0.85], [24, -15.6, 0.8]].forEach(([x, z, s], i) => tree('cypress', x, z, s, i * 1.3, -0.35, 0.8));
+  [[-33, 11, 1], [-29, 19.6, 0.85], [-35, 1, 0.9], [33, 16, 1], [26, 21, 0.85], [10, 23.6, 0.95], [-6.4, 23.6, 0.8], [35.6, -7, 0.85], [24, -15.6, 0.8]].forEach(([x, z, s], i) => tree('cypress', x, z, s, i * 1.3, -0.35, 0.8));
   [[22, -31.6], [54, -29], [-57, -24]].forEach(([x, z], i) => tree('palm', x, z, 1, i, 0, 0.5));
   [[-46.6, -30], [-20, -29.4], [16, -31], [46.4, -28.6], [-46.8, 12], [47, 13], [-22, 35.4], [10, 34], [-46, 40.4], [46, 40.4]].forEach(([x, z]) => {
     world.props.push({
@@ -328,9 +330,11 @@ function cade({ m, sign }, s) {
   const WHITE = [0.8, 0.78, 0.72];
   place(m, s.x, 0, s.z, 0);
   m.plaster.box(-hw, 0, -hd, hw, s.top, hd - 1.2, WHITE, { foot: 0.8 });
+  place(m, s.x, 0, s.z + hd - 1.2, 0);
   windowWall(m, {
     x0: -hw + 5, x1: hw - 9, y0: 0.6, y1: 8.2, cols: 7, rows: 2, w: 2.4, h: 3, sill: 0.4, wall: 'plaster', lintel: false,
   });
+  place(m, s.x, 0, s.z, 0);
   // A sail of panels sweeping up over the entrance.
   for (let i = 0; i < 16; i += 1) {
     const at = (k) => {
