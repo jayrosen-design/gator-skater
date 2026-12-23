@@ -106,6 +106,7 @@ export class Front {
 
   go(at) {
     const turned = this.at !== at;
+    if (turned) this.game.sound.play({ type: at === 'home' ? 'back' : 'page' });
     this.at = at;
     this.el.dataset.at = at;
     this.tabs.forEach((b, i) => {
@@ -153,6 +154,7 @@ export class Front {
         return;
       }
       const to = steer(this.el, action);
+      this.game.sound.play({ type: 'move' });
       if (to.pick) to.pick(); // tiles show what they hold as soon as you reach them
     }
   }

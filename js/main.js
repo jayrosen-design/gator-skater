@@ -235,6 +235,7 @@ class Game {
     this.lastTick = 11;
     this.hud.startRun(run);
     if (fresh) this.reveal();
+    this.sound.play({ type: 'start' });
   }
 
   togglePause() {
@@ -280,7 +281,7 @@ class Game {
     const { run, sk, save } = this;
     const { score } = sk;
     save.record(run, score);
-    this.sound.play({ type: 'leave' });
+    this.sound.play({ type: 'leave', kind: way.kind });
     const next = nextRun(way.to, save);
     await this.startRun(run.free ? freeSkate(next) : next, arrival(this.map.id, way.to));
     if (score && !run.free) this.hud.react({ type: 'left', run, score });
@@ -319,7 +320,7 @@ class Game {
     this.mode = 'talk';
     this.input.playing = false;
     this.input.release();
-    this.sound.play({ type: 'talk' });
+    this.sound.play({ type: 'talk', who: job.id });
     const back = () => {
       this.mode = 'run';
       this.input.playing = true;
@@ -327,6 +328,7 @@ class Game {
     };
     this.hud.talk(job, () => {
       this.session.accept(job);
+      this.sound.play({ type: 'accept' });
       this.errand.load(job.fetch || []);
       this.cast.point(job.spot || null);
       this.lastTick = 11;
@@ -372,7 +374,7 @@ class Game {
     this.input.playing = false;
     this.input.release();
     this.sound.duck(true);
-    this.sound.play({ type: caught ? 'late' : 'chimes' });
+    this.sound.play({ type: caught ? 'busted' : 'chimes' });
     const record = !caught && this.save.record(this.run, this.sk.score);
     this.hud.results(this.run, this.session, this.sk, record, caught);
   }
@@ -455,7 +457,7 @@ class Game {
     // Eyes adjust to a roof overhead.
     const { room } = this.chase;
     this.indoors += ((room && !room.open ? 1 : 0) - this.indoors) * (1 - Math.exp(-3 * dt));
-    this.sound.drive(sk, this.mode === 'run');
+    this.sound.drive(sk, this.mode === 'run', this.chase.camera, this.crowd, this.officer);
     this.stage.followLight(this.gator.root.position);
     if (this.mode === 'title') {
       const swing = calm ? 0 : Math.sin(this.clock * 0.16) * 0.16;
@@ -511,13 +513,22 @@ class Game {
     if (!this.contest || !this.session || !this.session.job) riders.update(dt, sk, [...crowd.people, ...traffic.people]);
     riders.list.forEach((r) => r.happened.splice(0).forEach((e) => {
       if (e.type === 'bank' && e.points > 1200) this.rouse(e.points);
+      if (live && ['ollie', 'land', 'grind'].includes(e.type)) {
+        this.sound.play({
+          type: e.type, kind: e.kind, x: r.x, z: r.z,
+        }, 0.6);
+      }
     }));
     riders.said.splice(0).forEach((line) => {
-      if (live) this.hud.say(line);
+      if (live) this.speak(line);
     });
     crowd.said.splice(0).forEach((line) => {
-      if (line.yelp) this.sound.play({ type: 'yelp', pitch: (line.who.id * 0.37) % 1 });
-      else this.hud.say(line);
+      const { who } = line;
+      if (line.yelp) {
+        this.sound.play({
+          type: 'yelp', pitch: (who.id * 0.37) % 1, x: who.x, z: who.z,
+        });
+      } else this.speak(line);
     });
     this.roar = (this.roar || 0) - dt;
     if (live && this.roar <= 0) {
@@ -529,7 +540,7 @@ class Game {
     }
     if (!live || officer.away) return;
     officer.update(dt, sk);
-    officer.said.splice(0).forEach((line) => this.hud.say(line));
+    officer.said.splice(0).forEach((line) => this.speak(line));
     officer.events.splice(0).forEach((e) => {
       if (e.type === 'caught') {
         this.struggle = new Struggle(officer.round);
@@ -537,7 +548,16 @@ class Game {
         this.chase.shake = 1.2;
       }
       if (e.type === 'missed') sk.score += 250;
-      this.react(e);
+      this.react({ ...e, x: officer.x, z: officer.z });
+    });
+  }
+
+  // A line over somebody's head, and what it sounds like from here.
+  speak(line) {
+    const { who, kind } = line;
+    this.hud.say(line);
+    this.sound.play({
+      type: 'say', kind, id: who.id, x: who.x, z: who.z,
     });
   }
 
@@ -560,7 +580,7 @@ class Game {
     const left = Math.ceil(session.job ? session.jobLeft : session.timeLeft);
     if (left < this.lastTick && left > 0) {
       this.lastTick = left;
-      if (left <= 10) this.sound.play({ type: 'tick', last: left === 1 });
+      if (left <= 10) this.sound.play({ type: 'tick', left });
     }
   }
 
