@@ -394,7 +394,7 @@ const needles = (size) => canvasTexture(size, size, (g) => {
       const len = size * (0.15 + rand() * 0.13);
       const t = rand();
       g.strokeStyle = rand() < 0.09 ? `rgb(${150 + t * 30},${112 + t * 24},${62})` : `rgb(${62 + t * 52},${84 + t * 54},${40 + t * 26})`;
-      g.lineWidth = size * (0.007 + rand() * 0.005);
+      g.lineWidth = size * (0.009 + rand() * 0.007);
       g.beginPath();
       g.moveTo(x, y);
       g.quadraticCurveTo(x + Math.cos(a) * len * 0.6, y + Math.sin(a) * len * 0.6, x + Math.cos(a) * len, y + Math.sin(a) * len + len * 0.2);

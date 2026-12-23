@@ -61,7 +61,7 @@ export function wearMap(size) {
 // two scales; `bare` ends up as how much of the finish has gone.
 const YEARS = {
   brick: `c *= 0.78 + 0.62 * far.b;
-    c *= 1.0 - 0.42 * smoothstep(0.5, 0.68, drip) * upright;
+    c *= 1.0 - 0.32 * smoothstep(0.5, 0.7, drip) * upright;
     c = mix(c, vec3(0.42, 0.37, 0.31), smoothstep(0.56, 0.8, near.b * 0.55 + far.r * 0.45) * 0.3);
     c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.08, 0.98, 0.88), 0.1);`,
   stone: `c *= 0.6 + 0.7 * far.b;

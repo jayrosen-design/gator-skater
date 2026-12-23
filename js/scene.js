@@ -377,7 +377,7 @@ function buildGround(map, world, tex, scene, high) {
         // Dark grey floors are asphalt: stones in tar, and the cracks they patch.
         float tar = smoothstep(0.4, 0.8, laid) * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
         float stones = texture2D(tStone, w / 0.83).g;
-        decal.rgb *= mix(1.0, 0.5 + stones * 1.1 + 0.5 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
+        decal.rgb *= mix(1.0, 0.9 + stones * 1.7 + 0.9 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
         decal.a = mix(decal.a, 1.0, tar);
         laid = max(laid, tar);
         float chips = near.r * 0.6 + texture2D(tWear, w / 1.4 + 0.13).r * 0.4;
@@ -806,7 +806,7 @@ function pineGeometry(tufts) {
     if (i % 2) trunk.tube([[0, y, 0, 0.07], [...tip, 0.02]], 4, 1, { cap: false });
     for (let k = 0; k < tufts; k += 1) {
       const p = tip.map((v, j) => v * (j === 1 ? 1 : 1 - (k / tufts) * 0.62) + (rand() - 0.5) * 0.7);
-      const size = 0.72 + rand() * 0.35;
+      const size = 0.9 + rand() * 0.45;
       const u = new Vector3(rand() - 0.5, (rand() - 0.5) * 0.4, rand() - 0.5).normalize();
       const v = new Vector3(rand() - 0.5, rand() * 0.6 + 0.4, rand() - 0.5).cross(u).normalize();
       const n = new Vector3(p[0], 1.6, p[2]).normalize().toArray();
@@ -906,8 +906,8 @@ function plantTrees(map, world, tex, scene, high) {
     statics.push(mesh);
     return mesh;
   };
-  const leafy = (map, color, sway = 0.045) => twoSided(new MeshLambertMaterial({
-    map, color, alphaTest: 0.42, alphaToCoverage: true,
+  const leafy = (map, color, sway = 0.045, alphaTest = 0.42) => twoSided(new MeshLambertMaterial({
+    map, color, alphaTest, alphaToCoverage: true,
   }), sway);
   const rand = mulberry(9);
   // Azaleas have got into every hedge.
@@ -971,7 +971,7 @@ function plantTrees(map, world, tex, scene, high) {
     spread(cypress.moss, leafy(tex.moss, 0xb4b8a6, 0.1), swamp).receiveShadow = false;
   }
   const pines = grown('pine').concat(far.pine);
-  if (pines.length) spread(pineGeometry(high ? 6 : 4), leafy(tex.needles, 0xffffff), pines);
+  if (pines.length) spread(pineGeometry(high ? 7 : 5), leafy(tex.needles, 0xffffff, 0.045, 0.24), pines);
   const palms = grown('palm').concat(far.palm);
   if (palms.length) spread(palmGeometry(), leafy(tex.frond, 0xffffff), palms);
   const scrub = grown('palmetto');

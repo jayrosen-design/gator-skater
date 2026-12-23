@@ -327,6 +327,12 @@ function auditorium(m, s, sign) {
   [-1.5, 1.5].forEach((x) => m.dark.box(x - 1, 0.6, 0.3, x + 1, 3.3, 0.4));
   sign('UNIVERSITY AUDITORIUM', 0, 4, 0.38, 5.4, 0.46, '#3a332b');
   gable(m, nave, 11, 10, 'z', 0.4);
+  // The nave stands clear of the wings on both sides.
+  ['E', 'W'].forEach((side) => {
+    face(m, nave, side);
+    flat(m.brick, front, 0, -front, 11);
+    m.stone.box(front, 10.4, 0, -front, 11, 0.2, 1, { bottom: true });
+  });
   // Copper flèche on the ridge.
   place(m, nave.x, 20.6, s.z + front + 9, 0);
   // An open lantern of slim piers under a long thin spire.
