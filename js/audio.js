@@ -19,7 +19,10 @@ const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const noiseBuffer = (ctx, seconds) => {
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
   const d = buffer.getChannelData(0);
-  for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < d.length / 2; i += 1) {
+    d[i] = Math.random() * 2 - 1;
+    d[d.length - 1 - i] = d[i]; // the second half is the first, backwards: half the work
+  }
   return buffer;
 };
 

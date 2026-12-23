@@ -547,11 +547,13 @@ export const SOUNDS = {
     v.force = 0.5;
     if (folk > 2) SOUNDS.gasp(v);
   },
-  recover: (v) => {
+  recover: (v, { folk = 0 }) => {
     clack(v, 0, 0.6, 320);
     v.noise(0.16, 0.4, 1100, {
       at: 0.06, q: 1.2, to: 700, rise: 0.05,
     }); // a huff
+    v.force = 1.6;
+    if (folk > 2) SOUNDS.laugh(v, { id: folk }); // no harm done
   },
   splash: (v) => {
     v.tone(240, 0.2, 0.8, { to: 62 });
