@@ -17,9 +17,10 @@ const [HAND, FACE, EYES, BUILD, LOOKS] = [8, 9, 10, 11, 12];
 const HEAD_ROOM = 13;
 const WIDTH = HEAD_ROOM + BONES.length * 3;
 const SHADED = 5; // metres from the gator that the sharp little shadow map covers
+const VEST = 4; // the kind of print, after stripes, bands and flowers
 const NEAR = 14; // metres within which faces and fingers matter
 
-const SKIN = [0xd2a382, 0xca9672, 0xbf8860, 0xb27853, 0xb07850, 0x986443, 0x7d4e34, 0x64402b, 0x4c2f20];
+const SKIN = [0xd2a382, 0xca9672, 0xbf8860, 0xb27853, 0xb07850, 0x986443, 0x7f5138, 0x6b4630, 0x583927];
 const HAIR = [0x17110d, 0x17110d, 0x1f1510, 0x2b1a10, 0x4a2c17, 0x6d4524, 0xa98048, 0x74381f];
 const GREY = [0x9a9792, 0x6d6a66, 0x3b332d];
 const EYE = [0x3a2213, 0x3a2213, 0x4d2f18, 0x6a4a22, 0x5a6a3e, 0x4d6c80];
@@ -66,6 +67,8 @@ function dress(p) {
     set('pants', 0x232838);
     set('shoes', 0x17130f);
     set('hair', 0x3a2a1e);
+    set('coat', 0xd0661c);
+    pattern = VEST;
     wear('top', 'long', 'jeans', 'uniform', 'pole', 'ears', 'shortHair', 'beard');
     [tall, wide, snug] = [1.05, 1.12, 1];
   } else {
@@ -113,7 +116,7 @@ function dress(p) {
   texels.set([0, pattern, random(), snug], HAND * 4);
   texels.set([...c.setHex(tone < 4 ? pick(EYE) : EYE[tone % 3]).toArray(), 0], EYES * 4);
   texels.set([(she ? -0.6 : 0.5) + spread() * 0.5, (she ? 0.6 : -0.4) + spread() * 0.5, Math.max(0, spread()) ** 1.5 + (p.officer ? 0.7 : 0), she ? 0.55 + random() * 0.45 : 0], BUILD * 4);
-  texels.set([(she ? -0.55 : 0.4) + spread() * 0.5, spread(), (she ? 0.5 : -0.2) + spread() * 0.5, (worn.has('beard') && 1) || (!she && chance(0.35) ? 0.5 : 0)], LOOKS * 4);
+  texels.set([(she ? -0.55 : 0.4) + spread() * 0.5, spread(), (she || p.officer ? 0.5 : -0.2) + spread() * 0.5, (worn.has('beard') && 1) || (!she && chance(0.35) ? 0.5 : 0)], LOOKS * 4);
   return {
     texels, worn, tall, wide,
   };
@@ -686,6 +689,23 @@ const PAINT = `
       k = smoothstep(0.03, -0.03, length(d) - 0.12 - 0.13 * abs(sin(a * 2.5 + floor(g.x)))) * smoothstep(1.4, 1.36, p.y);
     }
     return mix(c, other, k);
+  }
+  // The gator catcher's: open at the neck, a zip, and tapes with a bright middle.
+  vec3 vest(vec3 c) {
+    vec2 p = vec2(abs(vPlace.x), vPlace.y);
+    float px = fwidth(p.y) + fwidth(p.x) + 0.0002;
+    bool ahead = vPlace.z > 0.0;
+    float neck = ahead ? p.y - 1.285 - p.x * 2.5 : p.y - 1.44;
+    float tape = min(min(abs(p.y - 1.075), abs(p.y - 1.19)), p.y > 1.19 ? abs(p.x - 0.09) : 1.0);
+    c = mix(c, vec3(0.4, 0.46, 0.08), smoothstep(0.0215 + px, 0.0215 - px, tape));
+    float shine = smoothstep(0.0105 + px, 0.0105 - px, tape);
+    c = mix(c, vec3(0.5, 0.51, 0.5), shine);
+    gloss = mix(gloss, 0.36, shine);
+    if (ahead) c *= 1.0 - 0.75 * smoothstep(0.0036 + px, 0.0036 - px, p.x);
+    c *= 1.0 - 0.6 * smoothstep(1.0, 0.993, p.y);
+    c *= 1.0 - 0.6 * smoothstep(-0.02 - px, -0.012, neck);
+    vec3 shirt = ahead && p.y > 1.4 + p.x * 1.5 ? vec3(0.5, 0.48, 0.44) : vec3(0.045, 0.069, 0.107);
+    return mix(c, shirt, smoothstep(-px, px, neck));
   }`;
 const weave = (shader) => {
   const s = shader;
@@ -701,15 +721,19 @@ const weave = (shader) => {
       float strand = 0.0;
       gloss = 0.88;
       if (skinned) {
-        gloss = 0.62;
+        gloss = 0.56;
         if (vPlace.y > 1.54 && vPlace.z > 0.03) paintFace(diffuseColor.rgb);
       } else if (haired) {
         gloss = 0.66;
         strand = tress(vPlace);
         diffuseColor.rgb *= 1.0 + strand * 0.28;
       } else if (leather) gloss = 0.66;
+      else if (vPrint.x > ${VEST}.0 - 0.5 && vPlace.y < 0.126 && abs(vPlace.x) < 0.16) diffuseColor.rgb *= 0.12; // boots, black all over
       else if (cloth > 0.5) {
-        if (vPrint.x > 0.5 && abs(vTint - ${TINT.shirt}.0) < 0.5) diffuseColor.rgb = print(diffuseColor.rgb);
+        if (vPrint.x > ${VEST}.0 - 0.5) {
+          if (abs(vTint - ${TINT.coat}.0) < 0.5) diffuseColor.rgb = vest(diffuseColor.rgb);
+          else if (vPlace.z > 0.0 && vPlace.y > 1.4 + abs(vPlace.x) * 1.5) diffuseColor.rgb = vec3(0.5, 0.48, 0.44); // the undershirt
+        } else if (vPrint.x > 0.5 && abs(vTint - ${TINT.shirt}.0) < 0.5) diffuseColor.rgb = print(diffuseColor.rgb);
         diffuseColor.rgb *= 1.0 + fold * 0.07 + sin(vPlace.x * 900.0) * sin(vPlace.y * 900.0) * 0.05;
         // Trousers are palest on the thighs and the knees.
         if (abs(vTint - ${TINT.pants}.0) < 0.5) diffuseColor.rgb *= 0.9 + 0.32 * smoothstep(0.0, 0.09, vPlace.z) * (smoothstep(0.44, 0.52, vPlace.y) * smoothstep(0.85, 0.7, vPlace.y));
@@ -767,7 +791,7 @@ const BODY = `
       if (p.y < 1.56 && p.z > 0.05) p.y -= l.x * 0.003;
       if (tintOf() < 0.5) p.z += l.y * 0.0035 * hump(p.x, 0.009) * hump(p.y - 1.622, 0.018) * step(0.06, p.z);
       if (tintOf() < 0.5 && p.y < 1.584 && p.z > 0.03) p.y -= bodyTexel(${FACE}).x * 0.005;
-      if (bodyTexel(${HAND}).w > 0.5 && abs(tintOf() - ${TINT.hair}.0) < 0.5 && p.y > 1.69) p -= n * 0.009;
+      if (bodyTexel(${HAND}).w > 0.5 && abs(tintOf() - ${TINT.hair}.0) < 0.5 && p.y > 1.69) p -= n * 0.009 * smoothstep(1.7, 1.73, p.y);
       p = mix(p, vec3(0.0, 1.51, 0.0) + (p - vec3(0.0, 1.51, 0.0)) * vec3(1.12, 1.07, 1.09), smoothstep(1.5, 1.55, p.y));
       p.y -= 0.01 * smoothstep(1.5, 1.55, p.y);
     } else {

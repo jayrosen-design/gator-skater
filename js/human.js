@@ -342,30 +342,49 @@ export function humanGeometry(fine) {
     [-1, 1].forEach((k) => loft([[0.316, 1.12 + k * 0.062, z, 0.026], [0.316, 1.12 + k * 0.092, z, 0.026]], metal, [0.72, 0.67, 0.55], { sides: [10, 5], steps: [1, 1] }));
   });
 
-  // --- The gator catcher: a broad hat, a bright vest and a belt of kit
+  // --- The gator catcher: a creased hat, a bright vest and a belt of kit.
+  // people.js paints the zip and the tapes on the vest.
   const kit = mark(CHEST, CHEST, 0, 'fixed', 'uniform');
   const hat = mark(HEAD, HEAD, 0, 'fixed', 'uniform');
   const FELT = [0.36, 0.25, 0.14];
-  loft([[0, 1.722, -0.004, 0.158, 0.176], [0, 1.728, -0.004, 0.176, 0.194], [0, 1.736, -0.004, 0.168, 0.184], [0, 1.742, -0.004, 0.1, 0.116]], hat, (b, side, u) => FELT.map((c) => c * (u < 0.3 ? 0.6 : 1)), { sides: [26, 8], steps: [1, 1] });
-  loft([[0, 1.735, -0.004, 0.094, 0.11], [0, 1.78, -0.004, 0.091, 0.105], [0, 1.83, -0.004, 0.08, 0.092], [0, 1.856, -0.004, 0.06, 0.064], [0, 1.852, -0.004, 0.03, 0.03]], hat, FELT, { sides: [18, 7], steps: [2, 1] });
-  loft([[0, 1.74, -0.004, 0.0965, 0.1125], [0, 1.764, -0.004, 0.0955, 0.1105]], hat, [0.05, 0.03, 0.02], { sides: [18, 7], steps: [1, 1] });
-  const VEST = [0.6, 0.13, 0.02];
-  const TAPE = [0.46, 0.5, 0.13];
-  loft(swell(TRUNK, 0.009).slice(2, 9), worn('fixed', 'uniform', 2, 9), (b, side, u) => {
-    if (b === 0 && side === 0) return grey(0.05);
-    return VEST.map((c) => c * (u > 0.94 ? 0.6 : 1));
-  }, { sides: [26, 9], steps: [2, 1] });
-  loft([[0, 1.07, 0.123, 0.006, 0.004], [0, 1.15, 0.1265, 0.006, 0.004], [0, 1.25, 0.138, 0.006, 0.004], [0, 1.33, 0.131, 0.006, 0.004], [0, 1.395, 0.113, 0.006, 0.004]], kit, grey(0.05), { sides: [6, 3] });
-  loft(swell([[0, 1.125, 0.004, 0.168, 0.1245], [0, 1.165, 0.004, 0.17, 0.1265]], fine ? 0 : 0.005), kit, TAPE, { sides: [22, 9], steps: [1, 1] });
-  loft(swell([[0, 1.24, 0.006, 0.182, 0.1325], [0, 1.28, 0.005, 0.1845, 0.132]], fine ? 0 : 0.005), kit, TAPE, { sides: [22, 9], steps: [1, 1] });
+  const BRIM = [[0, 0.094, 0.11, 1.729], [0.3, 0.168, 0.186, 1.73], [0.5, 0.18, 0.198, 1.736], [0.7, 0.168, 0.186, 1.742], [1, 0.094, 0.11, 1.74]];
+  const CROWN = [[0, 0.094, 0.11, 1.736], [0.25, 0.092, 0.107, 1.785], [0.5, 0.088, 0.102, 1.83], [0.68, 0.08, 0.093, 1.858], [0.85, 0.05, 0.058, 1.872], [1, 0.001, 0.001, 1.872]];
+  wrap(fine ? 10 : 4, fine ? 30 : 12, hat, (u, v) => {
+    const at = v * Math.PI * 2;
+    const [w, d, y] = lookup(BRIM, u);
+    const out = ((w - 0.094) / 0.086) ** 2; // up at the sides, down over the eyes
+    return [Math.sin(at) * w, y + out * (0.03 * Math.sin(at) ** 2 - 0.012 * Math.cos(at)), Math.cos(at) * d - 0.004];
+  }, (u) => FELT.map((c) => c * (u < 0.45 ? 0.6 : 1)));
+  wrap(fine ? 12 : 5, fine ? 28 : 12, hat, (u, v) => {
+    const at = v * Math.PI * 2;
+    const [w, d, y] = lookup(CROWN, u);
+    const high = step(1.77, 1.85, y);
+    const pinch = 1 - 0.17 * high * (bump(at - 0.62, 0.36) + bump(at - Math.PI * 2 + 0.62, 0.36));
+    const x = Math.sin(at) * w * pinch;
+    return [x, y - 0.024 * bump(x, 0.03) * step(1.83, 1.87, y), Math.cos(at) * d * pinch - 0.004];
+  }, (u) => (u < 0.17 ? [0.05, 0.03, 0.02] : FELT));
+  loft([[0, 1.744, 0.106, 0.004, 0.003], [0, 1.756, 0.106, 0.0095, 0.005], [0, 1.768, 0.105, 0.004, 0.003]], hat, [0.55, 0.42, 0.16], { sides: [8, 4], steps: [1, 1] });
+  loft(swell(TRUNK, 0.009).slice(1, 9), worn('coat', 'uniform', 1, 9), cloth, { sides: [26, 9], steps: [2, 1] });
+  // A shirt collar, folded over the top of it.
+  const FOLD = TRUNK.slice(5).map(([, y, z, w, d]) => [y, z, w + 0.034 * step(1.49, 1.44, y), d + 0.008 + 0.027 * step(1.49, 1.44, y)]);
+  wrap(fine ? 4 : 2, fine ? 36 : 14, kit, (u, v) => {
+    const at = round(v);
+    const y = lerp(1.447 - 0.034 * bump(Math.abs(at) - 0.42, 0.2) + 0.03 * bump(at, 0.16), 1.483 - 0.022 * bump(at, 0.3), u);
+    const [z, w, d] = lookup(FOLD, Math.min(1.474, y));
+    return [Math.sin(at) * w, y, z + Math.cos(at) * d];
+  }, (u) => [0.058, 0.086, 0.13].map((c) => c * (u < 0.1 ? 0.6 : 1)));
+  // A badge on one side, a radio on the other.
+  loft([[0.047, 1.311, 0.127, 0.002, 0.002], [0.047, 1.322, 0.1275, 0.012, 0.005], [0.047, 1.339, 0.127, 0.0155, 0.005], [0.047, 1.35, 0.125, 0.012, 0.004]], kit, [0.55, 0.42, 0.16], { sides: [10, 5], steps: [1, 1] });
+  box([-0.137, 1.322, 0.082, -0.107, 1.372, 0.108], kit, [0.035, 0.035, 0.04]);
+  loft([[-0.13, 1.37, 0.095, 0.004], [-0.133, 1.425, 0.09, 0.003]], kit, [0.02, 0.02, 0.022], { sides: [5, 3], steps: [1, 1] });
   const belt = mark(HIPS, HIPS, 0, 'fixed', 'uniform');
-  loft([[0, 0.935, 0, 0.181, 0.134], [0, 0.975, 0, 0.176, 0.13]], belt, [0.03, 0.026, 0.024], { sides: [18, 7], steps: [1, 1] });
+  loft([[0, 0.935, 0, 0.183, 0.138], [0, 0.975, 0, 0.18, 0.135]], belt, [0.03, 0.026, 0.024], { sides: [18, 7], steps: [1, 1] });
   [-0.13, 0.12, 0.16].forEach((x) => loft([[x, 0.89, 0.112, 0.022, 0.018], [x, 0.9, 0.116, 0.026, 0.022], [x, 0.975, 0.116, 0.026, 0.022], [x, 0.985, 0.112, 0.022, 0.018]], belt, [0.045, 0.04, 0.036], { sides: [8, 4], steps: [1, 1] }));
-  if (fine) box([-0.018, 0.94, 0.128, 0.018, 0.972, 0.14], belt, [0.5, 0.42, 0.24]);
+  if (fine) box([-0.018, 0.94, 0.132, 0.018, 0.972, 0.144], belt, [0.5, 0.42, 0.24]);
   // The snare: a pole out of the right fist with a loop of rope on the end.
   const pole = mark(FORE_R, FORE_R, 0, 'fixed', 'pole');
-  loft([[-0.222, 1.15, 0.03, 0.015], [-0.222, -0.55, 0.03, 0.013]], pole, [0.6, 0.61, 0.62], { sides: [8, 4], steps: [1, 1] });
-  loft([[-0.222, 1.17, 0.03, 0.021], [-0.222, 0.92, 0.03, 0.021]], pole, [0.62, 0.2, 0.05], { sides: [8, 4], steps: [1, 1] });
+  loft([[-0.222, 0.97, 0.03, 0.015], [-0.222, -0.55, 0.03, 0.013]], pole, [0.6, 0.61, 0.62], { sides: [8, 4], steps: [1, 1] });
+  loft([[-0.222, 0.94, 0.03, 0.0195], [-0.222, 0.68, 0.03, 0.0195]], pole, [0.62, 0.2, 0.05], { sides: [8, 4], steps: [1, 1] });
   const loop = [];
   for (let i = 0; i <= 14; i += 1) {
     const a = (i / 14) * Math.PI * 2;

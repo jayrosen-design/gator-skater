@@ -286,7 +286,14 @@ export function ownBoard(paint = '#b14a5f', word = 'CHOMP') {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
+      // After dark, light off the floor shows the art on the way over (as in hide.js).
+      .replace('#include <opaque_fragment>', `
+        #ifdef USE_FOG
+          float down = 0.5 - 0.5 * (vec4(normal, 0.0) * viewMatrix).y;
+          outgoingLight += diffuseColor.rgb * vec3(0.5, 0.45, 0.36) * down * (1.0 - smoothstep(0.05, 0.2, dot(fogColor, vec3(0.21, 0.72, 0.07))));
+        #endif
+        #include <opaque_fragment>`);
   };
   const mesh = new Mesh(whole, material);
   mesh.frustumCulled = false;
