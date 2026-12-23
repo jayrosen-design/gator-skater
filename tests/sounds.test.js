@@ -92,7 +92,7 @@ test('every sound starts, ends and asks for nothing impossible', () => {
     ...['flip', 'grab', 'special'].map((kind) => ({ type: 'trick', kind })),
     ...[100, 600, 3000, 20000].map((points) => ({ type: 'bank', points })),
     ...['manhole', 'shaft', 'fence', 'pipe'].map((kind) => ({ type: 'leave', kind })),
-    { type: 'bail', reason: 'Splash!' }, { type: 'bail', lost: 900, folk: 6 },
+    { type: 'bail', reason: 'Splash!' }, { type: 'bail', lost: 900, folk: 6 }, { type: 'recover', folk: 6 },
     { type: 'land', impact: 20, clean: 0.2 }, { type: 'bonk', force: 15 }, { type: 'tick', left: 1 },
   ];
   events.forEach((e) => {

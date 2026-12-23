@@ -73,7 +73,7 @@ const wander = (v, dur, rate, depth) => { // an uneven hand on the volume
   s.connect(slow).connect(g).connect(v.out.gain);
   v.begin(s, 0, dur);
 };
-const steady = { hold: true, rise: 0.01 };
+const steady = { hold: 1, rise: 0.01 };
 const bed = (v, dur, layers) => layers.forEach(([freq, q, gain, type = 'bandpass']) => v.noise(dur, gain, freq, { ...steady, q, type }));
 const ticks = (v, dur, n, freq, gain) => {
   for (let i = 0; i < n; i += 1) {
@@ -160,7 +160,7 @@ export const LOOPS = {
         const p = pitch * (0.88 + Math.random() * 0.3);
         const mouth = ['ah', 'oh', 'eh', 'ee', 'uh'][Math.floor(Math.random() * 5)];
         v.sing([p, p * 0.94], dur, 0.3 + Math.random() * 0.4, [mouth], {
-          at: Math.max(0, at), rise: 0.02, breath: 0, hold: true,
+          at: Math.max(0, at), rise: 0.02, breath: 0, hold: 1,
         });
         at += dur + (Math.random() < 0.2 ? 0.35 : 0.03);
       }

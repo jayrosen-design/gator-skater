@@ -37,16 +37,21 @@ export class Voice {
     this.ends = Math.max(this.ends, t + dur);
   }
 
-  // Up in `rise` seconds, then away to nothing. `hold` stays up until the end.
-  swell(t, dur, level, rise, hold) {
+  // A volume that goes up in `rise` seconds, then away to nothing. `hold` is how
+  // much of the time it stays up first; 1 is until the end. `rough` flutters it.
+  swell(t, dur, level, rise, hold, rough) {
     const gain = level * this.force;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(gain, t + rise);
-    if (hold) {
-      g.gain.setValueAtTime(gain, t + dur - 0.02);
-      g.gain.linearRampToValueAtTime(0, t + dur);
-    } else g.gain.exponentialRampToValueAtTime(gain * 0.001, t + dur);
+    if (hold) g.gain.setValueAtTime(gain, t + Math.max(rise, dur * hold - 0.02));
+    if (hold === 1) g.gain.linearRampToValueAtTime(0, t + dur);
+    else g.gain.exponentialRampToValueAtTime(gain * 0.001, t + dur);
+    if (rough) {
+      const flutter = this.ctx.createGain();
+      this.shake(flutter.gain, rough, 0.6, t, dur);
+      g.connect(flutter).connect(this.out);
+    } else g.connect(this.out);
     return g;
   }
 
@@ -70,7 +75,7 @@ export class Voice {
 
   // Filtered noise: scrapes, whooshes, the crack at the front of a hit.
   noise(dur, gain, freq, {
-    type = 'bandpass', q = 1, to = freq, at = 0, rise = 0.001, hold = false, rough = 0,
+    type = 'bandpass', q = 1, to = freq, at = 0, rise = 0.001, hold = 0, rough = 0,
   } = {}) {
     const t = this.t + at;
     const s = this.ctx.createBufferSource();
@@ -82,14 +87,12 @@ export class Voice {
       f.frequency.setValueAtTime(freq * bend, t);
       f.frequency.exponentialRampToValueAtTime(to * bend, t + dur);
     }
-    const g = this.swell(t, dur, gain * rand(0.85, 1.15), rise, hold);
-    if (rough) this.shake(g.gain, rough, gain * 0.5 * this.force, t, dur);
-    s.connect(f).connect(g).connect(this.out);
+    s.connect(f).connect(this.swell(t, dur, gain * rand(0.85, 1.15), rise, hold, rough));
     this.begin(s, t, dur + 0.01);
   }
 
   tone(freq, dur, gain, {
-    type = 'sine', to = freq, at = 0, rise = 0.003, hold = false, wobble, rough = 0, soft = 0,
+    type = 'sine', to = freq, at = 0, rise = 0.003, hold = 0, wobble, rough = 0, soft = 0,
   } = {}) {
     const t = this.t + at;
     const o = this.ctx.createOscillator();
@@ -97,11 +100,9 @@ export class Voice {
     o.frequency.setValueAtTime(freq * this.bend, t);
     if (to !== freq) o.frequency.exponentialRampToValueAtTime(to * this.bend, t + dur);
     if (wobble) this.shake(o.frequency, wobble[0], freq * wobble[1], t, dur);
-    const g = this.swell(t, dur, gain, rise, hold);
-    if (rough) this.shake(g.gain, rough, gain * 0.5 * this.force, t, dur);
+    const g = this.swell(t, dur, gain, rise, hold, rough);
     if (soft) o.connect(this.filter('lowpass', soft, 0.7)).connect(g);
     else o.connect(g);
-    g.connect(this.out);
     this.begin(o, t, dur + 0.01);
   }
 
@@ -120,7 +121,7 @@ export class Voice {
   // A throat: a buzz and some breath, shaped by a mouth moving between vowels.
   // `size` is that of the head: smaller heads ring higher.
   sing(pitches, dur, gain, vowels, {
-    at = 0, breath = 0.15, rough = 0, size = 1, rise = 0.03, hold = false, type = 'sawtooth',
+    at = 0, breath = 0.15, rough = 0, size = 1, rise = 0.03, hold = 0.5, type = 'sawtooth',
   } = {}) {
     const t = this.t + at;
     const { ctx } = this;
@@ -144,8 +145,7 @@ export class Voice {
       s.connect(air).connect(throat);
       this.begin(s, t, dur + 0.01);
     }
-    const g = this.swell(t, dur, gain, rise, hold);
-    if (rough) this.shake(g.gain, rough, gain * 0.6 * this.force, t, dur);
+    const g = this.swell(t, dur, gain, rise, hold, rough);
     from.forEach((f, i) => {
       const mouth = this.filter('bandpass', f / size, 5 + i * 2);
       if (last !== from) {
@@ -156,7 +156,6 @@ export class Voice {
       part.gain.value = [1, 0.7, 0.3][i] * 2;
       throat.connect(mouth).connect(part).connect(g);
     });
-    g.connect(this.out);
   }
 
   // Cut short, to make room.
@@ -230,7 +229,7 @@ const CALLS = {
   })),
   elder: (v) => {
     growl(v, 1.3, 1.1, 0, 46);
-    v.tone(38, 1.2, 0.5, { rise: 0.2, rough: 12 });
+    v.tone(38, 1.2, 0.5, { rise: 0.2, rough: 12, hold: 0.6 });
   },
   squirrel: (v) => {
     [0, 0.09, 0.18, 0.3].forEach((at) => v.sing([1700, 1050], 0.05, 1, ['eh', 'uh'], {
@@ -299,23 +298,23 @@ const CALLS = {
   }),
 };
 const TALKS = {
-  heron: [300, 0.9, 0.66, 1.07],
-  raccoon: [560, 0.6, 1.11, 1.2],
-  crane: [420, 0.75, 0.91, 1.05],
-  crows: [480, 0.7, 0.56, 1.07],
-  elder: [62, 1.4, 0.91, 2.6],
-  squirrel: [900, 0.5, 0.66, 0.81],
-  hawk: [760, 0.6, 1.02, 0.8],
-  bat: [1250, 0.42, 1.78, 0.78],
-  turtle: [120, 1.1, 1.53, 1.95],
-  armadillo: [270, 0.8, 2.6, 1.5],
-  tortoise: [98, 1.15, 0.86, 2.19],
-  rat: [1050, 0.45, 1.51, 0.77],
-  pale: [82, 1.25, 0.79, 2.29],
-  otter: [640, 0.6, 1.53, 1.14],
-  spoonbill: [340, 0.8, 1.32, 1.16],
+  heron: [300, 0.9, 0.5, 0.95],
+  raccoon: [560, 0.6, 1.27, 0.94],
+  crane: [420, 0.75, 0.61, 0.93],
+  crows: [480, 0.7, 0.42, 0.95],
+  elder: [62, 1.4, 0.77, 2.21],
+  squirrel: [900, 0.5, 0.49, 0.81],
+  hawk: [760, 0.6, 1.31, 0.72],
+  bat: [1250, 0.42, 2.27, 0.61],
+  turtle: [120, 1.1, 1.29, 1.7],
+  armadillo: [270, 0.8, 3.43, 1.45],
+  tortoise: [98, 1.15, 0.85, 1.97],
+  rat: [1050, 0.45, 2.01, 0.72],
+  pale: [82, 1.25, 0.82, 2.09],
+  otter: [640, 0.6, 1.97, 1.05],
+  spoonbill: [340, 0.8, 1.48, 0.98],
   possum: [250, 0.85, 1.15, 1.51],
-  owl: [230, 0.9, 0.58, 1.57],
+  owl: [230, 0.9, 0.77, 1.35],
 };
 
 // ------------------------------------------------------------------ pickups
@@ -360,7 +359,7 @@ const EXITS = {
   // The lid drags aside and drops back, and then it is a long way down.
   manhole: (v) => {
     v.noise(0.34, 0.5, 900, {
-      q: 3, to: 1300, rise: 0.05, rough: 33,
+      q: 3, to: 1300, rise: 0.05, rough: 33, hold: 0.7,
     });
     v.strike(170, STEEL, 0.36, { at: 0.34, ring: 2.4 });
     thud(v, 0.34, 0.36, 90);
@@ -378,7 +377,7 @@ const EXITS = {
   fence: (v) => {
     [0, 0.05, 0.16, 0.21, 0.36].forEach((at) => clack(v, at, 0.55, 240));
     v.noise(0.3, 0.3, 520, {
-      at: 0.08, q: 9, to: 760, rough: 24, rise: 0.05,
+      at: 0.08, q: 9, to: 760, rough: 24, rise: 0.05, hold: 0.6,
     });
   },
   pipe: (v) => {
@@ -398,15 +397,15 @@ const LINES = {
   dodge: (v, k) => v.sing([200 * k, 250 * k, 150 * k], 0.26, 0.9, ['eh', 'eh'], { at: 0.24, breath: 0.2 }), // hey!
   // Click, whirr, and the little chirp that says it is saved.
   film: (v) => {
-    v.noise(0.02, 2.4, 3600, { q: 1.4 });
-    v.noise(0.03, 2, 2300, { at: 0.06, q: 1.4 });
-    v.tone(1500, 0.05, 0.25, { at: 0.13, to: 1900 });
+    v.noise(0.02, 4.5, 3600, { q: 1.4 });
+    v.noise(0.03, 3.8, 2300, { at: 0.06, q: 1.4 });
+    v.tone(1500, 0.05, 0.5, { at: 0.13, to: 1900 });
   },
   officer: (v) => {
     v.sing([165, 205, 140], 0.24, 1, ['eh', 'eh'], { size: 1.08, breath: 0.25, rise: 0.015 });
     v.sing([150, 120], 0.2, 0.8, ['oh', 'uh'], { at: 0.26, size: 1.08, breath: 0.25 });
   },
-  rider: (v, k) => [0, 0.14, 0.27].forEach((at) => v.sing([105 * k, 80 * k], 0.12, 1.3, ['ah', 'uh'], {
+  rider: (v, k) => [0, 0.14, 0.27].forEach((at) => v.sing([105 * k, 80 * k], 0.12, 2.2, ['ah', 'uh'], {
     at, rough: 30, size: 1.25, breath: 0.4,
   })),
 };
@@ -476,7 +475,7 @@ export const SOUNDS = {
       });
     }
     if (roll) {
-      growl(v, 0.8, 0.7);
+      growl(v, 0.8, 0.5);
       v.tone(90, 0.8, 0.5, { to: 260, rise: 0.3, type: 'triangle' });
     }
   },
@@ -544,14 +543,15 @@ export const SOUNDS = {
       });
       v.noise(0.5, 0.2, 3200, { at: 0.12, to: 500, q: 2 });
     }
-    v.force = 0.5;
+    v.force = 0.6;
     if (folk > 2) SOUNDS.gasp(v);
   },
-  recover: (v) => {
+  recover: (v, { folk = 0 }) => {
     clack(v, 0, 0.6, 320);
     v.noise(0.16, 0.4, 1100, {
       at: 0.06, q: 1.2, to: 700, rise: 0.05,
     }); // a huff
+    if (folk > 2) SOUNDS.laugh(v, { id: folk }); // no harm done
   },
   splash: (v) => {
     v.tone(240, 0.2, 0.8, { to: 62 });
@@ -642,13 +642,13 @@ export const SOUNDS = {
     clack(v, 0.07, 0.6, 300);
     thud(v, 0, 0.7, 130);
     [[0.2, 0.11], [0.35, 0.11], [0.5, 0.5]].forEach(([at, dur]) => [349, 440, 523].forEach((f) => v.tone(f, dur, 0.2, {
-      at, to: f * 0.97, type: 'sawtooth', soft: 2600, rise: 0.012, hold: true,
+      at, to: f * 0.97, type: 'sawtooth', soft: 2600, rise: 0.012, hold: 1,
     })));
   },
   // The buzzer, and then Century Tower has the last word.
   chimes: (v) => {
     [117, 156, 233].forEach((f) => v.tone(f, 0.85, 0.3, {
-      type: 'sawtooth', soft: 1500, hold: true, rough: 60,
+      type: 'sawtooth', soft: 1500, hold: 1, rough: 60,
     }));
     v.bend = 1;
     [64, 60, 62, 55].forEach((n, i) => toll(v, n, 1 + i * 0.55, 0.42));
@@ -695,13 +695,13 @@ export const SOUNDS = {
   // The gator catcher
   whistle: (v) => [[0, 0.16], [0.24, 0.42]].forEach(([at, dur]) => {
     v.tone(2650, dur, 0.5, {
-      at, wobble: [36, 0.07], hold: true, rise: 0.012,
+      at, wobble: [36, 0.07], hold: 1, rise: 0.012,
     });
     v.tone(2980, dur, 0.22, {
-      at, wobble: [36, 0.05], hold: true, rise: 0.012,
+      at, wobble: [36, 0.05], hold: 1, rise: 0.012,
     });
     v.noise(dur, 0.22, 3000, {
-      at, q: 1.6, hold: true, rise: 0.012,
+      at, q: 1.6, hold: 1, rise: 0.012,
     });
   }),
   step: (v, { run }) => {
@@ -716,7 +716,7 @@ export const SOUNDS = {
     v.noise(0.03, 1, 2600, { at: 0.12, type: 'highpass' });
     v.tone(1500, 0.06, 0.5, { at: 0.12, to: 240 });
     v.noise(0.5, 0.7, 640, {
-      at: 0.17, to: 980, q: 11, rough: 38, rise: 0.05,
+      at: 0.17, to: 980, q: 11, rough: 38, rise: 0.05, hold: 0.6,
     });
     growl(v, 0.8, 1, 0.22, 88);
   },
@@ -745,7 +745,7 @@ export const SOUNDS = {
     v.tone(6100, 0.16, 0.1, { at });
   }),
   beep: (v) => [0, 0.15].forEach((at) => v.tone(1850, 0.1, 0.4, {
-    at, type: 'square', soft: 3000, hold: true,
+    at, type: 'square', soft: 3000, hold: 1,
   })),
   swerve: (v) => {
     v.noise(0.26, 0.8, 1650, { to: 1050, q: 7, rise: 0.03 });
@@ -776,7 +776,7 @@ export const SOUNDS = {
   },
   page: (v) => {
     v.noise(0.17, 0.7, 2100, {
-      to: 4600, q: 0.8, rise: 0.07, rough: 42,
+      to: 4600, q: 0.8, rise: 0.07, rough: 42, hold: 0.5,
     });
     v.noise(0.05, 0.5, 900, { at: 0.15, q: 0.8 });
   },
@@ -852,7 +852,7 @@ export const SOUNDS = {
   ripple: (v) => drops(v, 6, 0, 0.9, 0.5),
   // Two towns away, and in no hurry.
   train: (v) => [[0, 1.5], [1.9, 1.5], [3.8, 0.5], [4.6, 1.9]].forEach(([at, dur]) => [311, 370, 415, 494].forEach((f) => v.tone(f, dur, 0.24, {
-    at, type: 'sawtooth', soft: 760, rise: 0.14, hold: true, to: f * 0.985,
+    at, type: 'sawtooth', soft: 760, rise: 0.14, hold: 1, to: f * 0.985,
   }))),
   cups: (v) => pick([
     () => [0, rand(0.05, 0.12)].forEach((at) => v.strike(rand(1900, 2900), CHINA, 0.5, { at })),
@@ -894,12 +894,12 @@ export const SOUNDS = {
 // Evens the recipes out, so that a bail is louder than a push by as much as it
 // should be. Set from measurements, each sound rendered several times.
 export const LEVELS = {
-  push: 0.7, ollie: 0.74, land: 0.73, launch: 1.2, trick: 0.81, catch: 0.8, manual: 0.76, grind: 0.83, release: 0.86,
-  bonk: 1.17, bail: 0.77, recover: 0.74, splash: 0.69, combo: 0.97, bank: 0.83, gap: 0.93, hot: 0.97, collect: 0.82,
-  goal: 0.79, accept: 1.36, helped: 1.07, late: 1.01, busted: 0.73, lead: 1.16, tick: 0.49, start: 0.66, chimes: 0.63,
-  leave: 1.03, talk: 0.79, say: 0.75, yelp: 0.48, cheer: 0.62, laugh: 1.45, gasp: 0.42, whistle: 0.29, step: 1.19,
-  caught: 1, tug: 1.3, free: 0.78, missed: 0.77, bell: 0.47, beep: 0.29, swerve: 2.75, crash: 0.89, move: 0.36,
-  choose: 0.45, back: 0.38, page: 0.45, bird: 0.5, caw: 0.35, chat: 1.33, toll: 0.32, frog: 0.74, cricket: 0.49,
-  bats: 0.92, drip: 0.95, quack: 0.59, ripple: 0.82, train: 0.45, cups: 0.55, heels: 0.73, jungle: 1.16,
-  session: 0.54, chant: 0.95,
+  push: 0.71, ollie: 0.74, land: 0.74, launch: 1.05, trick: 0.87, catch: 0.81, manual: 0.69, grind: 0.82,
+  release: 0.86, bonk: 1.16, bail: 0.56, recover: 0.77, splash: 0.76, combo: 0.94, bank: 0.87, gap: 0.96, hot: 0.92,
+  collect: 0.86, goal: 0.81, accept: 1.28, helped: 1.05, late: 0.99, busted: 0.7, lead: 1.19, tick: 0.48, start: 0.64,
+  chimes: 0.62, leave: 1.04, talk: 0.62, say: 0.41, yelp: 0.36, cheer: 0.48, laugh: 0.9, gasp: 0.33, whistle: 0.28,
+  step: 1.25, caught: 0.79, tug: 1.27, free: 0.57, missed: 0.77, bell: 0.53, beep: 0.28, swerve: 2.31, crash: 0.89,
+  move: 0.36, choose: 0.43, back: 0.38, page: 0.5, bird: 0.52, caw: 0.23, chat: 0.79, toll: 0.31, frog: 0.44,
+  cricket: 0.53, bats: 0.89, drip: 0.95, quack: 0.48, ripple: 1, train: 0.44, cups: 0.54, heels: 0.67, jungle: 1.68,
+  session: 0.54, chant: 0.67,
 };
