@@ -217,10 +217,10 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 .prompt { font: 400 15px/1.2 var(--hand); text-shadow: 2px 2px 0 var(--ink); }
 #front small { margin-left: auto; font-size: 12px; line-height: 1.3; text-align: right; text-shadow: 1px 1px 0 var(--ink), 0 0 6px var(--ink); }
 .tab, .exit { min-height: 46px; padding: 12px 18px 8px; font: 400 19px/1.2 var(--hand); background: rgb(33 29 28 / .82); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
-.tab[aria-current] { background: var(--bone); color: var(--ink); }
+.tab[aria-current], .tab[aria-pressed=true] { background: var(--bone); color: var(--ink); }
 .exit { background: var(--ink); color: #f0c877; }
 @media (hover: hover) {
-  .tab:not([aria-current]):hover, .exit:hover { background: var(--ink); color: var(--blush); }
+  .tab:not([aria-current], [aria-pressed=true]):hover, .exit:hover { background: var(--ink); color: var(--blush); }
 }
 #front[data-at=home] { background: linear-gradient(100deg, rgb(33 29 28 / .95) 0 34%, rgb(33 29 28 / .5) 56%, rgb(33 29 28 / .12) 74%); }
 #front[data-at=home] nav, #front:not([data-at=home]) [data-setting], #front:not([data-at=home]) footer small { display: none; }
@@ -259,8 +259,9 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 .gorow { align-self: end; justify-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .film { display: grid; align-content: center; justify-items: center; gap: 18px; }
 #front[data-at=film] { background: var(--ink); }
-.film video { display: block; box-sizing: content-box; width: min(100cqw - 56px, (100cqh - 220px) * 16 / 9); height: auto; aspect-ratio: 16 / 9; border: 6px solid var(--bone); background: var(--ink); }
+.film video { display: block; box-sizing: content-box; width: min(100cqw - 56px, (100cqh - 284px) * 16 / 9); height: auto; aspect-ratio: 16 / 9; border: 6px solid var(--bone); background: var(--ink); }
 .film .gorow { justify-self: center; }
+.cuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .tile { position: relative; padding: 0; background: var(--tint); transform: skewX(-7deg); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; }
 .tile img { display: block; }
@@ -454,9 +455,13 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .spots { grid-template: minmax(0, 1fr) auto / minmax(0, 1.25fr) minmax(0, 1fr); }
   .spots .paper { grid-row: 1; padding: 18px 22px 16px; }
   .spots .gorow { grid-column: 2; }
-  .film { grid-template-columns: auto auto; justify-content: center; align-items: center; }
+  .film { grid-template-columns: auto auto; justify-content: center; align-items: center; row-gap: 6px; }
+  .film .gorow { gap: 6px; }
   .film video { width: min(100cqw - 240px, (100cqh - 84px) * 16 / 9); }
-  .film .gorow { flex-direction: column; align-items: stretch; align-self: center; }
+  .film .frame { grid-row: 1 / 3; }
+  .film .cuts, .film .gorow { flex-direction: column; align-items: stretch; justify-self: stretch; }
+  .film .cuts { align-self: end; gap: 0; }
+  .film .gorow { align-self: start; }
   .spots .tile { height: 62px; }
   .spots .tile span { font-size: 14px; }
   .crew .tile { height: 48px; }

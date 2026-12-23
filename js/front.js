@@ -10,6 +10,8 @@ import {
 import { DEATH_ROLL, FLIPS, GRABS } from './skater.js';
 import { PLACES, WAYS } from './ways.js';
 
+// The trailers: file name, and what the button says.
+const FILMS = [['trailer', 'From the lake'], ['one-shot-left', 'One shot left'], ['overdue', 'Overdue']];
 const TABS = [['map', 'Map'], ['spots', 'Spots'], ['crew', 'Crew'], ['skills', 'How to']];
 const TINTS = {
   library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', jam: 'pink',
@@ -178,7 +180,7 @@ export class Front {
     const list = make('div', 'list');
     list.append(
       item('Drop in', next.name, () => this.game.startRun(next)),
-      item('Trailer', 'One minute, sound on', () => this.go('film')),
+      item('Trailers', 'One minute each, sound on', () => this.go('film')),
       item('World map', `${done} of ${goals} goals done`, () => this.go('map')),
       item('The crew', `${helped} of ${animals.length} animals helped`, () => this.go('crew')),
       item('How to skate', 'Keys, pad and thumbs', () => this.go('skills')),
@@ -188,15 +190,26 @@ export class Front {
     return [picture('hero', 'hero', 'The gator in mid-air, board under its belly, mouth wide open'), title, make('p', 'line', 'Two minutes. One board. No thumbs.'), list];
   }
 
-  // ------------------------------------------------------------------ trailer
+  // ----------------------------------------------------------------- trailers
   film() {
     this.scene.style.backgroundImage = '';
     const film = make('video');
     Object.assign(film, {
-      src: 'video/trailer.mp4', poster: 'video/trailer.webp', width: 1280, height: 720, controls: true, playsInline: true, preload: 'none',
+      width: 1280, height: 720, controls: true, playsInline: true, preload: 'none',
     });
-    film.setAttribute('aria-label', 'Gator Skater, the one-minute trailer');
-    const play = button('big', () => (film.paused ? film.play().catch(() => {}) : film.pause()), 'Play');
+    const start = () => film.play().catch(() => {});
+    const cuts = make('div', 'cuts');
+    const show = ([id, name]) => {
+      Object.assign(film, { src: `video/${id}.mp4`, poster: `video/${id}.webp` });
+      film.setAttribute('aria-label', `Gator Skater trailer: ${name}`);
+      [...cuts.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === name)));
+    };
+    cuts.append(...FILMS.map((f) => button('tab', () => {
+      show(f);
+      start();
+    }, f[1])));
+    show(FILMS[0]);
+    const play = button('big', () => (film.paused ? start() : film.pause()), 'Play');
     const row = make('div', 'gorow');
     row.append(play, button('alt', () => this.go('map'), 'Pick a spot'));
     // The game's own tune steps aside while the trailer has the floor. Leaving
@@ -209,10 +222,10 @@ export class Front {
       play.textContent = film.ended ? 'Play it again' : 'Play';
       this.game.sound.hush(false);
     });
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) film.play().catch(() => {}); // or press Play
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start(); // or press Play
     const frame = make('div', 'frame');
     frame.append(film);
-    return [frame, row];
+    return [frame, cuts, row];
   }
 
   // ---------------------------------------------------------------- world map

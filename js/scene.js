@@ -918,8 +918,8 @@ function plantTrees(map, world, tex, scene, high) {
     statics.push(mesh);
     return mesh;
   };
-  const leafy = (map, color, sway = 0.045, alphaTest = 0.42) => twoSided(new MeshLambertMaterial({
-    map, color, alphaTest, alphaToCoverage: true,
+  const leafy = (leaf, color, sway = 0.045, alphaTest = 0.42) => twoSided(new MeshLambertMaterial({
+    map: leaf, color, alphaTest, alphaToCoverage: true,
   }), sway);
   const rand = mulberry(9);
   // Azaleas have got into every hedge.

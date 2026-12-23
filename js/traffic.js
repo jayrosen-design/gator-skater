@@ -128,7 +128,7 @@ export class Traffic {
     const [x, z] = Traffic.ahead(p, 0);
     p.x = x + Math.cos(way) * p.side;
     p.z = z - Math.sin(way) * p.side;
-    const h = this.world.sample(p.x, p.z, this.nav.hit).h;
+    const { h } = this.world.sample(p.x, p.z, this.nav.hit);
     p.y = mix(p.y, h, k);
     p.way = way;
   }
@@ -336,7 +336,9 @@ export class Traffic {
     const [x, z] = Traffic.ahead(p, 0);
     const way = Math.atan2(Traffic.ahead(p, 0.9)[0] - x, Traffic.ahead(p, 0.9)[1] - z);
     p.side = (p.x - x) * Math.cos(way) - (p.z - z) * Math.sin(way);
-    Object.assign(p, { act: p.kind, t: 0, hold: 0, pass: 2, bell: 2, shift: 0, lift: 0 });
+    Object.assign(p, {
+      act: p.kind, t: 0, hold: 0, pass: 2, bell: 2, shift: 0, lift: 0,
+    });
     this.settle(p, 1);
     p.yaw = p.way;
     this.park(p);
