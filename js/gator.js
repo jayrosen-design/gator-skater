@@ -490,8 +490,8 @@ export class Gator {
       yaw = clamp(side, -1.1, 1.1);
       pitch = clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -0.4, 0.6);
     };
-    if (sk.mode !== 'bail' && sk.world) {
-      const cast = JOBS[sk.world.id] || [];
+    if (sk.mode !== 'bail') {
+      const cast = (sk.world && JOBS[sk.world.id]) || [];
       for (let i = 0; i < cast.length; i += 1) {
         const [x, y, z] = cast[i].at;
         consider(x, y + 0.6, z);
@@ -504,6 +504,12 @@ export class Gator {
     const { gaze } = this;
     gaze.x = damp(gaze.x, clamp((yaw - this.pose.head) * 0.55, -0.42, 0.42), 14, dt);
     gaze.y = damp(gaze.y, clamp(pitch * 0.5, -0.2, 0.25), 14, dt);
+  }
+
+  // Opens the mouth on purpose, for one that is talking.
+  mouth(open) {
+    this.jaw.rotation.x = open;
+    this.was.jaw = open;
   }
 
   // Lids and pupils.

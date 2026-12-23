@@ -104,7 +104,8 @@ export class Cast {
       const dz = p.z - z;
       let turn = Math.atan2(dx, dz) - yaw;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      animal.update(time + i * 1.7, dt, turn, Math.hypot(dx, dz) < 9);
+      const far = Math.hypot(dx, dz);
+      animal.update(time + i * 1.7, dt, turn, far < 9, far);
       const m = marker;
       m.visible = open(job);
       m.position.set(x, y + HEIGHT[job.id] + Math.sin(time * 2.4 + i) * 0.1, z);

@@ -1,15 +1,36 @@
 // Coats for the animals: fur, feathers, scales and plain leather. A small
 // drawn texture gives each its grain; on bigger machines fur also stands up.
 import {
-  CanvasTexture, InstancedMesh, Matrix4, MeshStandardMaterial, RepeatWrapping,
+  CanvasTexture, Color, InstancedMesh, Matrix4, MeshStandardMaterial, RepeatWrapping, Vector2,
 } from '../vendor/three.module.min.js';
 import { mulberry } from './textures.js';
 
 // Which coat each animal wears, how many repeats a metre, and its shine.
 const COATS = {
-  heron: ['feather', 2.6, 0.72], crane: ['feather', 2.6, 0.75], spoonbill: ['feather', 2.8, 0.7], hawk: ['feather', 3.6, 0.72], owl: ['feather', 3.4, 0.8], crows: ['feather', 3.4, 0.36],
+  heron: ['feather', 5, 0.72], crane: ['feather', 5, 0.75], spoonbill: ['feather', 5, 0.7], hawk: ['feather', 6, 0.72], owl: ['feather', 6, 0.8], crows: ['feather', 6, 0.36],
   raccoon: ['fur', 2.6, 0.9], squirrel: ['fur', 3, 0.9], bat: ['fur', 3.6, 0.8], rat: ['fur', 3.2, 0.85], otter: ['fur', 2.8, 0.42], possum: ['fur', 2.6, 0.92],
   turtle: ['scale', 5, 0.5], tortoise: ['scale', 4.6, 0.8], armadillo: ['scale', 7, 0.55], snake: ['scale', 8, 0.4], iguana: ['scale', 7, 0.6],
+};
+// How each animal looks at you: the pupil, how far the lids open, how far they
+// tilt (up is stern, down is soft), and the colour of the lids.
+const EYES = {
+  heron: [0.34, 0.8, 0.12, [0.5, 0.5, 0.46]],
+  crane: [0.36, 0.72, -0.1, [0.42, 0.4, 0.37]],
+  spoonbill: [0.36, 0.76, 0, [0.4, 0.42, 0.3]],
+  hawk: [0.5, 0.52, 0.34, [0.16, 0.1, 0.06]],
+  owl: [0.62, 0.62, -0.08, [0.3, 0.23, 0.17]],
+  crows: [0.5, 0.74, 0.1, [0.07, 0.07, 0.085]],
+  raccoon: [0.54, 0.66, -0.14, [0.1, 0.085, 0.08]],
+  squirrel: [0.6, 0.86, -0.05, [0.5, 0.44, 0.36]],
+  bat: [0.6, 0.7, -0.12, [0.12, 0.08, 0.06]],
+  rat: [0.6, 0.8, -0.1, [0.34, 0.2, 0.17]],
+  otter: [0.58, 0.66, -0.16, [0.16, 0.1, 0.06]],
+  possum: [0.62, 0.78, -0.12, [0.12, 0.1, 0.1]],
+  turtle: [0.36, 0.6, 0.05, [0.09, 0.11, 0.05]],
+  tortoise: [0.52, 0.42, -0.1, [0.17, 0.14, 0.11]],
+  armadillo: [0.6, 0.62, -0.16, [0.42, 0.29, 0.25]],
+  snake: [0.42, 0.9, 0, [0.5, 0.22, 0.08]],
+  iguana: [0.34, 0.62, 0.05, [0.24, 0.34, 0.13]],
 };
 const SIZE = 256;
 const LAYERS = 9;
@@ -48,8 +69,8 @@ const DRAW = {
         g.beginPath();
         g.ellipse(x, y + h * 0.75, w * 0.56, h * 1.25, 0, 0, 7);
         g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.5)';
-        g.lineWidth = 1.6;
+        g.strokeStyle = 'rgba(0,0,0,0.3)';
+        g.lineWidth = 1.4;
         g.stroke();
         g.lineWidth = 0.8;
         g.strokeStyle = 'rgba(0,0,0,0.22)';
@@ -136,53 +157,94 @@ const LOOK = `
   float pile = gx.b * coat.x + gy.b * coat.y + gz.b * coat.z;
 `;
 
+// Draws an eye on its dome: iris, pupil, and lids that close over both.
+const EYE = `
+  uniform vec2 gaze;
+  uniform float blink;
+  uniform vec3 lidTone;
+  uniform vec3 lids;
+  varying vec3 vOrb;
+  vec4 eyeAt(vec3 iris, float side) {
+    vec3 d = normalize(vOrb);
+    vec2 p = d.xy - gaze;
+    float r = d.z < 0.0 ? 1.0 : length(p);
+    float ray = 0.5 + 0.5 * sin(atan(p.y, p.x) * 24.0 + sin(r * 9.0) * 1.5);
+    vec3 c = iris * (0.75 + 0.45 * ray * smoothstep(lids.x, 0.8, r)) * mix(1.25, 0.8, smoothstep(-0.5, 0.5, p.y));
+    c *= 1.0 - 0.9 * smoothstep(0.74, 0.92, r);
+    c = mix(vec3(0.004), c, smoothstep(lids.x - 0.05, lids.x + 0.04, r));
+    float top = mix(lids.y, -0.42, blink) + (lids.z * d.x * side - 0.3 * d.x * d.x) * (1.0 - blink);
+    float low = mix(-0.74, -0.44, blink) + 0.3 * d.x * d.x;
+    float open = d.z < 0.1 ? -1.0 : min(top - d.y, d.y - low);
+    c *= smoothstep(-0.15, 0.4, top - d.y);
+    vec3 fold = lidTone * mix(0.12, 0.8 + 0.35 * d.y, smoothstep(0.02, 0.2, -open));
+    float shut = smoothstep(0.02, -0.02, open);
+    return vec4(mix(c, fold, shut), shut);
+  }`;
+
 // A coat on a standard material. `shell` is for the layers of standing fur.
-function dress(material, kind, repeat, shell) {
+function dress(material, kind, repeat, shell, face) {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tCoat: { value: grain(kind) } });
+    Object.assign(shader.uniforms, { tCoat: { value: grain(kind) } }, face);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float fuzz;\nvarying vec3 vCoat;\nvarying vec3 vCoatN;\nvarying float vFuzz;\nvarying float vUp;')
+      .replace('#include <common>', '#include <common>\nattribute float fuzz;\nattribute vec3 orb;\nvarying vec3 vOrb;\nvarying vec3 vCoat;\nvarying vec3 vCoatN;\nvarying float vFuzz;\nvarying float vUp;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vCoat = position;
         vCoatN = normal;
         vFuzz = fuzz;
+        vOrb = orb;
         vUp = 0.0;
         ${shell ? `vUp = (float(gl_InstanceID) + 1.0) / ${LAYERS}.0;
         transformed += (normal + vec3(0.0, -0.55, -0.25) * vUp) * fuzz * vUp;` : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n#define COAT ${repeat.toFixed(2)}\nuniform sampler2D tCoat;\nvarying vec3 vCoat;\nvarying vec3 vCoatN;\nvarying float vFuzz;\nvarying float vUp;`)
+      .replace('#include <common>', `#include <common>\n#define COAT ${repeat.toFixed(2)}\nuniform sampler2D tCoat;\nvarying vec3 vCoat;\nvarying vec3 vCoatN;\nvarying float vFuzz;\nvarying float vUp;\n${shell ? '' : EYE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${LOOK}
         float worn1 = step(0.0004, vFuzz);
         ${shell ? `if (vFuzz < 0.002) discard;
         vec2 cell = abs(vCoatN.y) > 0.7 ? vCoat.xz : (abs(vCoatN.x) > abs(vCoatN.z) ? vCoat.zy : vCoat.xy);
-        cell = floor(cell * 230.0);
+        cell = floor(cell * 290.0);
         float hair = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
         if (hair * (0.55 + pile * 0.75) < vUp * 0.86 + 0.06) discard;
-        diffuseColor.rgb *= (0.62 + 0.62 * vUp) * (0.8 + 0.4 * hair);` : `diffuseColor.rgb *= mix(1.0, ${kind === 'scale' ? '0.42 + 0.86 * pile' : '0.52 + 0.84 * pile'}, worn1);`}`)
+        diffuseColor.rgb *= (0.62 + 0.62 * vUp) * (0.8 + 0.4 * hair);` : `diffuseColor.rgb *= mix(1.0, ${{ scale: '0.42 + 0.86 * pile', fur: '0.52 + 0.84 * pile', feather: '0.68 + 0.6 * pile' }[kind]}, worn1);
+        bool eyeball = vFuzz < -0.5;
+        vec4 look = eyeball ? eyeAt(diffuseColor.rgb, vFuzz < -1.5 ? 1.0 : -1.0) : vec4(0.0);
+        if (eyeball) diffuseColor.rgb = look.rgb;`}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+        ${shell ? '' : 'if (eyeball) roughnessFactor = mix(0.06, 0.6, look.a);'}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 slope = vec3(gy.r * coat.y + gz.r * coat.z, gx.g * coat.x + gz.g * coat.z, gx.r * coat.x + gy.g * coat.y) - 0.502 * vec3(coat.y + coat.z, coat.x + coat.z, coat.x + coat.y);
-          normal = normalize(normal + (viewMatrix * vec4(slope * vec3(1.0, -1.0, -1.0), 0.0)).xyz * ${kind === 'scale' ? '1.5' : '1.1'} * worn1);
+          normal = normalize(normal + (viewMatrix * vec4(slope * vec3(1.0, -1.0, -1.0), 0.0)).xyz * ${{ scale: '1.5', fur: '1.1', feather: '0.7' }[kind]} * worn1);
         }`)
       // Light creeping round the edge of anything soft.
       .replace('#include <opaque_fragment>', `
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
         outgoingLight += diffuseColor.rgb * rim * ${kind === 'scale' ? '0.25' : '0.85'} * worn1;
+        ${shell ? '' : `if (eyeball) { // whatever the light, a spark in each eye
+          vec3 off = reflect(-normalize(vViewPosition), normal);
+          outgoingLight += (vec3(1.0, 0.98, 0.92) * smoothstep(0.93, 0.965, dot(off, normalize(vec3(-0.34, 0.72, 0.6)))) * 1.15
+            + vec3(0.5, 0.58, 0.66) * smoothstep(0.9, 1.0, dot(off, normalize(vec3(0.5, -0.45, 0.72)))) * 0.3) * (1.0 - look.a);
+        }`}
         #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => `coat-${kind}-${repeat}-${shell}`;
   return material;
 }
 
-// Skin, then a function that adds standing fur to a mesh wearing it.
+// Skin, then a function that adds standing fur to a mesh wearing it, and the
+// eyes: where they look, and how far shut they are.
 export function pelt(id, high) {
   const [kind, repeat, roughness] = COATS[id] || ['scale', 6, 0.7];
-  const skin = dress(new MeshStandardMaterial({ vertexColors: true, roughness }), kind, repeat, false);
-  if (kind !== 'fur' || !high) return { skin, grow() {} };
+  const [pupil, open, tilt, lid] = EYES[id];
+  const face = {
+    gaze: { value: new Vector2() }, blink: { value: 0 }, lids: { value: [pupil, open, tilt] }, lidTone: { value: new Color(...lid) },
+  };
+  const skin = dress(new MeshStandardMaterial({ vertexColors: true, roughness }), kind, repeat, false, face);
+  if (kind !== 'fur' || !high) return { skin, face, grow() {} };
   const pile = dress(new MeshStandardMaterial({ vertexColors: true, roughness: Math.max(0.6, roughness) }), kind, repeat, true);
   return {
     skin,
+    face,
     grow(mesh) {
       const fur = new InstancedMesh(mesh.geometry, pile, LAYERS);
       for (let i = 0; i < LAYERS; i += 1) fur.setMatrixAt(i, new Matrix4());
