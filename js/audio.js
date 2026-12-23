@@ -1,5 +1,5 @@
-// All sound is synthesised. The music loop is rendered once, in the background,
-// so it costs nothing while playing.
+// Effects are synthesised. Music is the songs in music/, two for each map and a
+// theme for the menus. Where a song is missing, a synthesised loop stands in.
 const BPM = 172;
 const BEAT = 60 / BPM;
 const BARS = 16;
@@ -154,12 +154,15 @@ export class Sound {
   constructor(settings) {
     this.settings = settings;
     this.ctx = null;
+    this.turns = {};
   }
 
   // Browsers only allow audio after a tap or key press.
   start() {
     if (this.ctx) {
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+      this.asleep = false;
+      this.duck(this.quiet);
       return;
     }
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -177,14 +180,50 @@ export class Sound {
     this.rumble = this.loop(130, 0.9);
     this.scrape = this.loop(2600, 3);
     this.ring = this.loop(4300, 9);
+    this.spare = ctx.createGain();
+    this.spare.gain.value = 0;
+    this.spare.connect(this.music);
+    // One player for every song: iPhones only trust an element that has already
+    // played from a tap.
+    this.tape = new Audio();
+    this.tape.crossOrigin = 'anonymous'; // a sandboxed page gets silence from it otherwise
+    this.tape.preload = 'none';
+    ctx.createMediaElementSource(this.tape).connect(this.music);
+    this.tape.addEventListener('playing', () => { this.spare.gain.value = 0; });
+    this.tape.addEventListener('ended', () => this.cue(this.place));
+    this.tape.addEventListener('error', () => this.standIn());
+    this.cue(this.place);
     this.applySettings();
-    renderMusic(ctx.sampleRate).then((buffer) => {
-      this.track = ctx.createBufferSource();
-      this.track.buffer = buffer;
-      this.track.loop = true;
-      this.track.connect(this.music);
-      this.track.start();
+  }
+
+  // Put on the next song for a place: a map id, or 'theme'.
+  cue(place) {
+    this.place = place;
+    if (!this.ctx) return;
+    const turn = this.turns[place] || 0;
+    this.turns[place] = turn + 1;
+    this.tape.src = `music/${place === 'theme' ? place : `${place}-${1 + (turn % 2)}`}.mp3`;
+    this.duck(this.quiet);
+  }
+
+  standIn() {
+    this.spare.gain.value = 1;
+    if (this.loopReady) return;
+    this.loopReady = true;
+    renderMusic(this.ctx.sampleRate).then((buffer) => {
+      const track = this.ctx.createBufferSource();
+      track.buffer = buffer;
+      track.loop = true;
+      track.connect(this.spare);
+      track.start();
     }).catch(() => {});
+  }
+
+  sleep() {
+    this.asleep = true;
+    if (!this.ctx) return;
+    this.ctx.suspend();
+    this.tape.pause();
   }
 
   applySettings() {
@@ -198,8 +237,10 @@ export class Sound {
   duck(quiet) {
     this.quiet = quiet;
     if (!this.ctx) return;
-    const level = this.settings.music && !this.hushed ? (quiet && 0.12) || 0.34 : 0;
-    this.music.gain.setTargetAtTime(level, this.ctx.currentTime, 0.15);
+    const on = this.settings.music && !this.hushed;
+    this.music.gain.setTargetAtTime(on ? (quiet && 0.12) || 0.34 : 0, this.ctx.currentTime, 0.15);
+    if (!on || this.asleep) this.tape.pause();
+    else if (this.tape.paused && !this.tape.error) this.tape.play().catch(() => {});
   }
 
   // Silent while something else, such as the trailer, has the floor.

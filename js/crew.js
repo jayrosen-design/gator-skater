@@ -239,7 +239,7 @@ export const CREW = [
     story: 'The old possum won the first skate jam at Possum Creek by lying completely still at the bottom of the bowl until the judges gave it a ten out of worry. It has run the thing ever since. The nerves never went away. Every big trick, down it goes, flat on its back, and every time the crowd thinks it is part of the show.',
     how: [
       'Find the old possum on the grass, on the west side of the park.',
-      'Get to the south end of the judges’ ramp, in the south-west corner.',
+      'Get to the climb in the south-west corner of the park.',
       'Ride it north, flat out, and jump the gap to the judges’ deck.',
       'Stop on the deck and hold your pose.',
     ],

@@ -14,6 +14,32 @@ Eight levels, two songs each, plus one theme. Song 1 is the loud one, with vocal
 
 ---
 
+## The songs
+
+Made in Suno v6.1. Save each one as an MP3 in `music/` under the name below and the game plays it: the theme on the menus, and a level’s two songs turn about. A missing song is covered by the game’s own tune.
+
+| File | Song | Length | Speed | Key | Listen | Spare take |
+| --- | --- | --- | --- | --- | --- | --- |
+| `theme.mp3` | Gator Skater (One More Run) | 2:25 | 178.8 BPM | E major | [take A](https://suno.com/song/8d0c7015-bc56-4dc4-ba81-e70452731606) | [take B](https://suno.com/song/8aaae0df-c5f6-467e-a406-4d25f09f3aec) |
+| `campus-1.mp3` | Overdue | 2:30 | 170 BPM | E major | [take A](https://suno.com/song/3a2a9e95-3447-4622-9c8e-67be9ed8889a) | [take B](https://suno.com/song/b0122972-82cf-4f18-a1a6-c7d948eb87f5) |
+| `campus-2.mp3` | Tower Run | 2:29 | 161.8 BPM | Gb minor | [take A](https://suno.com/song/a232e1d3-109d-46b1-95b2-dc43ac0c48e8) | [take B](https://suno.com/song/86d06622-0255-4921-84d1-461b356014a0) |
+| `stadium-1.mp3` | It Is Good! | 2:30 | 150 BPM | Eb minor | [take B](https://suno.com/song/5dc833b0-cf7e-44fb-8532-5df66d38fc6a) | [take A](https://suno.com/song/15c4db4c-6834-4b42-8aba-13a5bc149d71) |
+| `stadium-2.mp3` | Tailgate | 2:20 | 137.9 BPM | G minor | [take B](https://suno.com/song/7ecf5901-68e2-4a67-9f29-19d6f63eb302) | [take A](https://suno.com/song/c2875459-998c-4b0c-9fae-10a54dda838c) |
+| `norman-1.mp3` | Late for Class | 2:29 | 196.5 BPM | C major | [take A](https://suno.com/song/c727ba08-faf9-4af9-933b-fd673be09a15) | [take B](https://suno.com/song/d99c8f9a-984e-4b30-85c7-fcfb32084def) |
+| `norman-2.mp3` | Opus Coffee | 2:21 | 96 BPM | G minor | [take A](https://suno.com/song/ca1f8f6c-b0bc-4bfa-9f5e-c5aa24470397) | [take B](https://suno.com/song/bb4216e7-96e0-4b4d-8d67-86c7a473b5d9) |
+| `lake-1.mp3` | Bat House | 2:30 | 166.6 BPM | Gb minor | [take B](https://suno.com/song/d656d06d-7d9a-468a-b9e8-a1a64bafde0d) | [take A](https://suno.com/song/b50cdbcc-1006-41a8-817b-7b5e685bdf10) |
+| `lake-2.mp3` | Boardwalk | 2:28 | 130 BPM | B minor | [take A](https://suno.com/song/6c2f52d5-ab0b-44cf-8f23-f62cfe6004f6) | [take B](https://suno.com/song/c2af97ed-54d3-43b0-836b-63c9ea6bb91d) |
+| `museum-1.mp3` | Do Not Touch | 2:30 | 156.7 BPM | D minor | [take A](https://suno.com/song/1005e69b-6bae-410f-a7ba-fe329907160b) | [take B](https://suno.com/song/531839db-f76e-4c40-ab9b-1b6d655b25ff) |
+| `museum-2.mp3` | Butterfly Rainforest | 2:22 | 141.9 BPM | B minor | [take A](https://suno.com/song/70ad14d7-78fe-41ec-a80f-0a8d658baea5) | [take B](https://suno.com/song/23aa66d5-e358-4fff-ba96-b62af842de89) |
+| `sewers-1.mp3` | Drop In | 2:30 | 117.2 BPM | Ab minor | [take B](https://suno.com/song/0248af70-d445-4941-871e-426827e282a2) | [take A](https://suno.com/song/6efa1429-4860-4b1c-9c9e-a9896b45b530) |
+| `sewers-2.mp3` | Slime Line | 2:16 | 177.4 BPM | E minor | [take A](https://suno.com/song/5fcc2348-0252-42bb-a4c0-8f7eba29500d) | [take B](https://suno.com/song/fa5ea4a7-4369-418e-9b34-32b279fca416) |
+| `depot-1.mp3` | Slow Train | 2:30 | 147 BPM | Gb major | [take B](https://suno.com/song/c15e06ba-5fb6-412d-b6d9-8e52bbbc08c4) | [take A](https://suno.com/song/e10d8e6e-1daa-423e-b0e5-01fb1974b4da) |
+| `depot-2.mp3` | Otter Pond | 2:27 | 121.6 BPM | A minor | [take B](https://suno.com/song/d9a4bb2e-541f-4889-a7ce-2921bf7b0c01) | [take A](https://suno.com/song/9daa1eb0-59dc-4e12-b131-f43188e2f1de) |
+| `possum-1.mp3` | Jam Night | 2:30 | 189.3 BPM | Db minor | [take B](https://suno.com/song/74328f25-6847-433b-9e48-78161d190c50) | [take A](https://suno.com/song/b7f09be9-1f80-4aae-824e-0e98df741d53) |
+| `possum-2.mp3` | Six Set | 2:18 | 106.6 BPM | D minor | [take B](https://suno.com/song/aa1fa232-1422-4482-8319-1b22223dc4ce) | [take A](https://suno.com/song/2ae32f64-9c89-4f4b-8bc3-cf34da6a9084) |
+
+---
+
 ## Theme: menu and trailer (`theme`)
 
 **Feel:** torn posters, duct tape, a gator in mid-air. This is the song people hum afterwards.

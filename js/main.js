@@ -110,9 +110,10 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (this.mode === 'run') this.togglePause();
-        if (this.sound.ctx) this.sound.ctx.suspend();
+        this.sound.sleep();
       } else this.sound.start();
     });
+    ['click', 'keydown'].forEach((type) => window.addEventListener(type, () => this.sound.start(), { once: true })); // the theme, as soon as the browser allows it
     this.resize();
   }
 
@@ -189,6 +190,7 @@ class Game {
     this.mode = 'title';
     this.input.playing = false;
     this.sound.duck(true);
+    this.sound.cue('theme');
     this.sk.spawn(...this.map.title);
     this.items.load([]);
     this.clearJob();
@@ -208,6 +210,7 @@ class Game {
       await this.load(run.map);
     }
     this.sound.duck(false);
+    this.sound.cue(run.map);
     this.run = run;
     this.session = new Session(run, this.save);
     this.sk.spawn(...spawn);
