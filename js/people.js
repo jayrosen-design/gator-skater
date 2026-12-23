@@ -88,13 +88,28 @@ function dress(p) {
 }
 
 // ------------------------------------------------------------------- posing
-// A pose is three angles a bone, then the hips: height, pitch, roll.
+// What the riding poses reach for: metres from the ground under the middle of
+// the vehicle, +z ahead. Draw the vehicle to these and hands and feet meet it.
+export const RIDE = {
+  bike: {
+    saddle: [0, 0.88, -0.24], grip: [0.25, 1.05, 0.36], crank: [0.115, 0.3, 0.02], arm: 0.165,
+  },
+  scooter: { deck: 0.16, grip: [0.22, 1.08, 0.36], feet: [0.1, -0.2] },
+  board: { deck: 0.115, feet: [0.24, -0.23] },
+};
+
+// A pose is three angles a bone, then the hips: height, pitch, roll, how far
+// ahead of the spot they stand on, and turn.
 const [, CHEST, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, FOOT_L, FOOT_R] = BONES.map((b, i) => i * 3);
 const ROOT = BONES.length * 3;
 const {
   sin, cos, max, abs,
 } = Math;
 
+const smooth = (v) => {
+  const k = max(0, Math.min(1, v));
+  return k * k * (3 - 2 * k);
+};
 const stand = (a) => {
   a.fill(0);
   a[ARM_L + 2] = 0.1;
@@ -112,6 +127,42 @@ const stride = (a, ph, reach, bend) => {
   a[SHIN_L] = 0.1 + max(0, cos(ph)) * bend;
   a[SHIN_R] = 0.1 + max(0, -cos(ph)) * bend;
   a[ROOT] = abs(cos(ph)) * 0.03 - 0.03;
+};
+// Bends a limb so that its end reaches a point, given like those in RIDE.
+const LIMBS = [
+  [LEG_L, SHIN_L, [0.097, 0.09, 0], 1], [LEG_R, SHIN_R, [-0.097, 0.09, 0], 1],
+  [ARM_L, FORE_L, [0.222, 0.79, 0.02], -1], [ARM_R, FORE_R, [-0.222, 0.79, 0.02], -1],
+];
+const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+const aim = new Vector3();
+const undo = (x, y, z) => aim.applyAxisAngle(Y, -y).applyAxisAngle(X, -x).applyAxisAngle(Z, -z);
+const clip = (v) => max(-1, Math.min(1, v));
+const stretch = (a, who, which, x, y, z) => {
+  const [up, low, tip, bend] = LIMBS[which];
+  const [hip, chest, from, joint] = [BONES[0][1], BONES[1][1], BONES[up / 3][1], BONES[low / 3][1]];
+  const wide = who.tall * who.wide;
+  aim.set(x, y - (hip[1] + a[ROOT]) * who.tall, z - a[ROOT + 3]);
+  undo(a[ROOT + 1], a[ROOT + 4], a[ROOT + 2]);
+  aim.set(aim.x / wide, aim.y / who.tall + hip[1], aim.z / wide);
+  if (which > 1) {
+    aim.y -= chest[1];
+    undo(a[CHEST], a[CHEST + 1], a[CHEST + 2]);
+    aim.y += chest[1];
+  }
+  aim.set(aim.x - from[0], aim.y - from[1], aim.z - from[2]);
+  const [ux, uy, uz] = [joint[0] - from[0], joint[1] - from[1], joint[2] - from[2]];
+  const [vx, vy, vz] = [tip[0] - joint[0], tip[1] - joint[1], tip[2] - joint[2]];
+  const far = Math.min(aim.length(), Math.hypot(ux, uy, uz) + Math.hypot(vx, vy, vz) - 0.004);
+  aim.setLength(far);
+  const [m, n] = [uy * vy + uz * vz, uz * vy - uy * vz];
+  const want = (far * far - ux * ux - uy * uy - uz * uz - vx * vx - vy * vy - vz * vz) / 2 - ux * vx;
+  const fold = Math.atan2(n, m) + bend * Math.acos(clip(want / Math.hypot(m, n)));
+  const [wx, wy, wz] = [ux + vx, uy + vy * cos(fold) - vz * sin(fold), uz + vy * sin(fold) + vz * cos(fold)];
+  const side = -Math.acos(clip(aim.x / Math.hypot(wx, wy))) - Math.atan2(wy, wx);
+  const swing = Math.atan2(aim.z, aim.y) - Math.atan2(wz, wx * sin(side) + wy * cos(side));
+  a[low] = fold;
+  a[up] = Math.atan2(sin(swing), cos(swing));
+  a[up + 2] = Math.atan2(sin(side), cos(side));
 };
 const HOLDING = {
   phone: [-0.75, 0.08, -1.05], read: [-0.62, -0.22, -1.1], coffee: [-0.55, 0.1, -1.55],
@@ -243,9 +294,86 @@ const POSES = {
     a[HEAD + 2] = cos(t * 3) * 0.3;
     arms(a, [0.4, 0.3, 0], [0.4, -0.3, 0]);
   },
+  // On a saddle, hands on the bars; the left pedal is `phase` past the top.
+  bike(a, p, t, who) {
+    const {
+      saddle, grip, crank, arm,
+    } = RIDE.bike;
+    a[ROOT] = saddle[1] / who.tall - 0.82;
+    a[ROOT + 1] = 0.1;
+    a[ROOT + 2] = sin(p.phase) * 0.035;
+    [, , a[ROOT + 3]] = saddle;
+    a[CHEST] = 0.5;
+    a[CHEST + 1] = sin(p.phase) * 0.04;
+    a[HEAD] = -0.45;
+    [1, -1].forEach((k, i) => {
+      const [y, z] = [cos(p.phase) * arm * k, sin(p.phase) * arm * k];
+      stretch(a, who, i, k * crank[0], crank[1] + y + 0.1, crank[2] + z - 0.08);
+      stretch(a, who, 2 + i, k * grip[0], grip[1], grip[2]);
+    });
+  },
+  // One foot behind the other, half turned, both hands on the bars.
+  scooter(a, p, t, who) {
+    const { deck, grip, feet } = RIDE.scooter;
+    const k = p.id % 2 ? 1 : -1; // which foot is in front
+    a[ROOT] = deck / who.tall - 0.035 + sin(t * 9 + p.id) * 0.003;
+    a[ROOT + 3] = -0.05;
+    a[ROOT + 4] = -k * 0.5;
+    a[CHEST] = 0.1;
+    a[CHEST + 1] = k * 0.35;
+    a[HEAD + 1] = k * 0.15;
+    stretch(a, who, 0, 0.03, deck + 0.09, feet[k > 0 ? 0 : 1]);
+    stretch(a, who, 1, -0.03, deck + 0.09, feet[k > 0 ? 1 : 0]);
+    [1, -1].forEach((s, i) => stretch(a, who, 2 + i, s * grip[0], grip[1], grip[2]));
+  },
+  // Sideways on a skateboard. Each turn of `phase` is one push, then a glide.
+  board(a, p, t, who) {
+    const { deck, feet } = RIDE.board;
+    const k = p.id % 2 ? 1 : -1; // which foot is in front
+    const u = (((p.phase / 6.2832) % 1) + 1) % 1;
+    const push = smooth(u / 0.08) * smooth((0.5 - u) / 0.1);
+    const kick = clip((u - 0.08) / 0.16 - 1); // the back foot, from ahead to behind
+    a[ROOT] = deck / who.tall - 0.13 - push * 0.03 + sin(t * 2.3 + p.id) * 0.008;
+    a[ROOT + 3] = push * 0.1;
+    a[ROOT + 4] = -k * (1.3 - push * 0.75);
+    a[CHEST] = 0.16 + push * 0.2;
+    a[CHEST + 1] = k * (0.45 - push * 0.2);
+    a[HEAD + 1] = k * (0.75 - push * 0.4);
+    a[HEAD] = -push * 0.15;
+    const swing = sin(t * 1.7 + p.id) * 0.06;
+    arms(a, [-0.25 - push * k * kick * 0.5, 0.55 - push * 0.3 + swing, -0.5], [-0.25 + push * k * kick * 0.5, -0.55 + push * 0.3 + swing, -0.5]);
+    const lift = u > 0.36 ? sin(clip((u - 0.36) / 0.14) * 3.1416) * 0.12 : 0;
+    stretch(a, who, k > 0 ? 0 : 1, 0, deck + 0.09, feet[0]);
+    stretch(a, who, k > 0 ? 1 : 0, -k * push * 0.2, 0.09 + deck * (1 - push) + lift * push, feet[1] + push * (0.2 - kick * 0.3));
+  },
+  // Down on their seat, dazed, then up: `t` seconds in, `hold` seconds long.
+  tumble(a, p, t) {
+    const left = (p.hold || 2.6) - p.t;
+    if (left < 0.45) { // hands on knees, getting up
+      [a[LEG_L], a[LEG_R], a[SHIN_L], a[SHIN_R]] = [-1.2, -1.2, 1.7, 1.7];
+      a[CHEST] = 0.7;
+      a[ROOT] = left > 0 ? -0.34 : 0;
+      if (left > 0) return;
+      stand(a);
+    } else if (p.t < 0.22) { // whoops
+      arms(a, [-2.5, 0.7, -0.3], [-2.5, -0.7, -0.3]);
+      [a[LEG_L], a[LEG_R], a[SHIN_L], a[SHIN_R]] = [-1.1, -0.7, 0.4, 0.7];
+      a[CHEST] = -0.2;
+      a[ROOT] = -0.25;
+      a[ROOT + 1] = -0.15;
+    } else {
+      this.dazed(a, p, t);
+      const rub = smooth((p.t - 1.1) / 0.3); // one hand to the head
+      a[ARM_R] = 0.4 - rub * 2.55;
+      a[ARM_R + 2] = -0.3 - rub * 0.35;
+      a[FORE_R] = -rub * 2.1;
+    }
+  },
 };
+const RIDING = new Set(['bike', 'scooter', 'board', 'tumble']);
 const RUNNING = new Set(['flee', 'chase']);
 const poseName = (p) => {
+  if (RIDING.has(p.act)) return p.act;
   if (RUNNING.has(p.state) || (p.state === 'patrol' && p.speed > 2.6)) return p.speed > 0.5 ? 'run' : 'idle';
   if (p.state === 'patrol') return p.speed > 0.2 ? 'walk' : 'idle';
   return p.state;
@@ -257,6 +385,7 @@ const CARRY = {
 // Pieces that come and go with the moment: faces, and whatever is in hand.
 const extras = (p) => {
   let mask = 0;
+  if (p.act === 'tumble') return PIECE.gape;
   if (p.state === 'film') mask += PIECE.phone;
   else if ((p.state === 'idle' || p.state === 'sit') && CARRY[p.act]) mask += PIECE[CARRY[p.act]];
   if (p.state === 'cheer' || p.state === 'film' || (p.state === 'idle' && p.act === 'talk') || p.state === 'hold') mask += PIECE.smile;
@@ -273,8 +402,8 @@ class Poser {
   constructor(p) {
     this.person = p;
     Object.assign(this, dress(p));
-    this.now = new Float32Array(ROOT + 3);
-    this.goal = new Float32Array(ROOT + 3);
+    this.now = new Float32Array(ROOT + 5);
+    this.goal = new Float32Array(ROOT + 5);
     this.bones = BONES.map(() => new Matrix4());
     this.look = 0;
   }
@@ -283,7 +412,8 @@ class Poser {
     const p = this.person;
     const { now, goal } = this;
     stand(goal);
-    POSES[poseName(p)](goal, p, time);
+    const riding = RIDING.has(p.act);
+    POSES[poseName(p)](goal, p, time, this);
     // Eyes on the gator, whatever the feet are doing.
     const d = Math.hypot(gator.x - p.x, gator.z - p.z);
     let look = 0;
@@ -292,7 +422,7 @@ class Poser {
       look = max(-1.2, Math.min(1.2, Math.atan2(sin(look), cos(look))));
       if (p.state === 'gawk' || p.state === 'film' || p.state === 'cheer') goal[HEAD] += Math.min(0.5, 0.9 / max(1, d));
     }
-    goal[HEAD + 1] += look * 0.8;
+    goal[HEAD + 1] = riding ? max(-1.4, Math.min(1.4, goal[HEAD + 1] + look * 0.5)) : look * 0.8 + goal[HEAD + 1];
     // Under something flying over: get down.
     if (p.duck > 0.02) {
       goal[CHEST] += p.duck * 0.9;
@@ -307,9 +437,11 @@ class Poser {
       goal[ARM_R] = goal[ARM_L];
     }
     [FOOT_L, FOOT_R].forEach((b, i) => { // soles stay level
-      goal[b] = max(-0.5, Math.min(0.6, -(goal[[LEG_L, LEG_R][i]] + goal[[SHIN_L, SHIN_R][i]]) * 0.6));
+      goal[b] = max(-0.5, Math.min(0.6, -(goal[[LEG_L, LEG_R][i]] + goal[[SHIN_L, SHIN_R][i]]) * (riding ? 1 : 0.6)));
     });
-    const k = 1 - Math.exp(-(p.state === 'dodge' || p.state === 'lunge' ? 24 : 15) * dt);
+    let rate = p.state === 'dodge' || p.state === 'lunge' ? 24 : 15;
+    if (riding && p.act !== 'tumble') rate = 60; // feet stay with the pedals
+    const k = 1 - Math.exp(-rate * dt);
     for (let i = 0; i < now.length; i += 1) now[i] += (goal[i] - now[i]) * k;
   }
 
@@ -321,10 +453,12 @@ class Poser {
     } = this;
     const at = row * WIDTH * 4;
     data.set(this.tints, at);
-    data[at + TINTS * 4] = this.mask + extras(p);
+    // Nobody carries a board under one arm while riding.
+    const worn = RIDING.has(p.act) && Math.floor(this.mask / PIECE.board) % 2 ? this.mask - PIECE.board : this.mask;
+    data[at + TINTS * 4] = worn + extras(p);
     const hip = BONES[0][1][1];
-    world.makeTranslation(p.x, p.y + p.lift + (hip + now[ROOT]) * tall, p.z);
-    world.multiply(turn.makeRotationY(p.yaw));
+    world.makeTranslation(p.x + sin(p.yaw) * now[ROOT + 3], p.y + p.lift + (hip + now[ROOT]) * tall, p.z + cos(p.yaw) * now[ROOT + 3]);
+    world.multiply(turn.makeRotationY(p.yaw + now[ROOT + 4]));
     world.multiply(turn.makeRotationX(now[ROOT + 1]));
     world.multiply(turn.makeRotationZ(now[ROOT + 2]));
     world.multiply(shift.makeScale(tall * wide, tall, tall * wide));
