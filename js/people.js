@@ -19,7 +19,7 @@ const WIDTH = HEAD_ROOM + BONES.length * 3;
 const SHADED = 5; // metres from the gator that the sharp little shadow map covers
 const NEAR = 14; // metres within which faces and fingers matter
 
-const SKIN = [0xd2a382, 0xca9672, 0xbf8860, 0xb27853, 0xb07850, 0x986443, 0x7d4e34, 0x64402b, 0x4c2f20];
+const SKIN = [0xd2a382, 0xca9672, 0xbf8860, 0xb27853, 0xb07850, 0x986443, 0x7f5138, 0x6b4630, 0x583927];
 const HAIR = [0x17110d, 0x17110d, 0x1f1510, 0x2b1a10, 0x4a2c17, 0x6d4524, 0xa98048, 0x74381f];
 const GREY = [0x9a9792, 0x6d6a66, 0x3b332d];
 const EYE = [0x3a2213, 0x3a2213, 0x4d2f18, 0x6a4a22, 0x5a6a3e, 0x4d6c80];
@@ -696,7 +696,7 @@ const weave = (shader) => {
       float strand = 0.0;
       gloss = 0.88;
       if (skinned) {
-        gloss = 0.62;
+        gloss = 0.56;
         if (vPlace.y > 1.54 && vPlace.z > 0.03) paintFace(diffuseColor.rgb);
       } else if (haired) {
         gloss = 0.66;
