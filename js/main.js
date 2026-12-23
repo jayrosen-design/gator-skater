@@ -26,8 +26,10 @@ import { People } from './people.js';
 import { Riders } from './riders.js';
 import { Post } from './post.js';
 import { Rides } from './rides.js';
+import { Traffic } from './traffic.js';
 import { arrival, plantWays, wayNear } from './ways.js';
 import { tagSheet, wearMap } from './wear.js';
+import { Wheels } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -148,15 +150,18 @@ class Game {
     const { spots, count } = this.map.people;
     this.nav = new Nav(world);
     this.crowd = new Crowd(world, this.nav, { spots }, high ? count : Math.round(count * 0.7));
+    const passing = this.map.traffic || [];
+    this.traffic = new Traffic(world, this.nav, high ? passing : passing.filter((t, i) => i % 3 < 2));
+    this.wheels = new Wheels(this.traffic.people);
     this.officer = new Officer(world, this.nav, this.crowd.spots);
-    this.people = new People([...this.crowd.people, this.officer], high ? 8 : 4);
+    this.people = new People([...this.crowd.people, ...this.traffic.people, this.officer], high ? 8 : 4);
     this.cast = new Cast(world, this.tex, high);
     this.actors = new Group();
     // Other skaters, fewer of them on small machines.
     const locals = this.map.riders || [];
     this.riders = new Riders(world, high ? locals : locals.filter((r, i) => r.rival || i % 3 < 2));
     this.rides = new Rides(this.riders.list, this.tex, high);
-    this.actors.add(this.people.group, this.cast.group, this.rides.group);
+    this.actors.add(this.people.group, this.wheels.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
     this.indoors = 0;
   }
@@ -165,7 +170,7 @@ class Game {
   // who moves stays out of it, or their shadow would stay behind for good.
   reveal() {
     this.advance(0.016);
-    const movers = [this.people.group, this.rides.group, this.cast.marks, this.gator.root, this.items.group];
+    const movers = [this.people.group, this.wheels.group, this.rides.group, this.cast.marks, this.gator.root, this.items.group];
     movers.forEach((o) => {
       o.visible = false;
     });
@@ -492,12 +497,18 @@ class Game {
 
   bystanders(dt) {
     const {
-      sk, crowd, officer, riders,
+      sk, crowd, officer, riders, traffic,
     } = this;
     const live = this.mode === 'run';
     crowd.update(dt, sk, live);
+    traffic.update(dt, sk, officer.away ? crowd.people : [...crowd.people, officer], live && !this.struggle);
+    this.wheels.update();
+    traffic.events.splice(0).forEach((e) => this.sound.play(e));
+    traffic.said.splice(0).forEach((line) => {
+      if (live) this.hud.say(line);
+    });
     // The jam waits while you run an errand, like the clock does.
-    if (!this.contest || !this.session || !this.session.job) riders.update(dt, sk, crowd.people);
+    if (!this.contest || !this.session || !this.session.job) riders.update(dt, sk, [...crowd.people, ...traffic.people]);
     riders.list.forEach((r) => r.happened.splice(0).forEach((e) => {
       if (e.type === 'bank' && e.points > 1200) this.rouse(e.points);
     }));

@@ -407,6 +407,13 @@ function dress(kit, world) {
 export const lake = {
   id: 'lake',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
+  // Students on wheels: what they ride, the stops on their round, and how far along they start.
+  traffic: [
+    ['bike', [[-54, -42], [0, -46], [54, -42], [53, -10], [54, 40], [20, 48], [-10, 48], [-28, 46], [-30, 58], [-56, 58], [-54, 20]], 0],
+    ['scooter', [[50, 46], [52, 0], [48, -40], [0, -50], [-48, -46], [-52, -22], [-50, -46], [0, -47]], 0.4],
+    ['board', [[-28, 46], [0, 50], [30, 46], [50, 52], [30, 58], [0, 54], [-26, 58]], 0.2],
+    ['bike', [[50, -48], [-50, -50], [-56, 0], [-56, 57], [-32, 60], [-30, 46], [0, 48], [40, 48], [56, 40], [56, -20]], 0.65],
+  ],
   people: {
     count: 18,
     spots: [

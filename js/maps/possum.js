@@ -330,6 +330,11 @@ const RIDERS = [
 export const possum = {
   id: 'possum',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
+  // Students on wheels: what they ride, the stops on their round, and how far along they start.
+  traffic: [
+    ['scooter', [[-44, -36], [-30, -37], [0, -37], [40, -38], [42, -10], [42, 30], [20, 42], [-20, 42], [-44, 36], [-46, 6]], 0.2],
+    ['bike', [[40, 34], [41, 0], [40, -36], [10, -36], [-46, -36], [-47, 0], [-46, 40], [0, 42]], 0.6],
+  ],
   people: {
     count: 26,
     spots: [

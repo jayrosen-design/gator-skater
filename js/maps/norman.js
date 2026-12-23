@@ -551,6 +551,13 @@ function dress(kit, world) {
 export const norman = {
   id: 'norman',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
+  // Students on wheels: what they ride, the stops on their round, and how far along they start.
+  traffic: [
+    ['bike', [[-54, -50], [0, -52], [54, -50], [54, 0], [54, 53], [0, 54], [-50, 54], [-55, 20], [-55, -20]], 0],
+    ['scooter', [[34, -38], [-36, -37], [-40, -50], [0, -54], [40, -50]], 0.3],
+    ['board', [[-42, -32], [-40, 0], [-42, 42], [-54, 46], [-52, 6], [-54, -30]], 0.5],
+    ['bike', [[56, 50], [57, 0], [56, -48], [0, -54], [-57, -52], [-58, 0], [-56, 56], [0, 57]], 0.6],
+  ],
   people: {
     count: 36,
     spots: [

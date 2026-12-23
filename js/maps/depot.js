@@ -454,6 +454,13 @@ function dress(kit, world) {
 export const depot = {
   id: 'depot',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
+  // Students on wheels: what they ride, the stops on their round, and how far along they start.
+  traffic: [
+    ['bike', [[-56, -30], [0, -27], [52, -30], [54, 0], [52, 34], [20, 42], [-14, 42], [-50, 36], [-54, 0]], 0],
+    ['scooter', [[48, 32], [52, 2], [48, -28], [0, -29], [-50, -28], [-50, 2], [-48, 34], [-14, 41], [14, 41]], 0.45],
+    ['board', [[-52, -24], [-46, 0], [-50, 30], [-30, 38], [-50, 44], [-56, 0]], 0.3],
+    ['bike', [[-40, 54], [0, 54], [40, 54], [56, 30], [56, -26], [0, -24], [-54, -26], [-56, 30]], 0.7],
+  ],
   people: {
     count: 34,
     spots: [

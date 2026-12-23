@@ -457,8 +457,13 @@ class Poser {
     const worn = RIDING.has(p.act) && Math.floor(this.mask / PIECE.board) % 2 ? this.mask - PIECE.board : this.mask;
     data[at + TINTS * 4] = worn + extras(p);
     const hip = BONES[0][1][1];
-    world.makeTranslation(p.x + sin(p.yaw) * now[ROOT + 3], p.y + p.lift + (hip + now[ROOT]) * tall, p.z + cos(p.yaw) * now[ROOT + 3]);
-    world.multiply(turn.makeRotationY(p.yaw + now[ROOT + 4]));
+    const up = (hip + now[ROOT]) * tall;
+    const lean = p.lean || 0; // into a bend, from the ground up
+    const [out, on] = [-sin(lean) * up, now[ROOT + 3]];
+    world.makeTranslation(p.x + sin(p.yaw) * on + cos(p.yaw) * out, p.y + p.lift + cos(lean) * up, p.z + cos(p.yaw) * on - sin(p.yaw) * out);
+    world.multiply(turn.makeRotationY(p.yaw));
+    if (lean) world.multiply(turn.makeRotationZ(lean));
+    world.multiply(turn.makeRotationY(now[ROOT + 4]));
     world.multiply(turn.makeRotationX(now[ROOT + 1]));
     world.multiply(turn.makeRotationZ(now[ROOT + 2]));
     world.multiply(shift.makeScale(tall * wide, tall, tall * wide));

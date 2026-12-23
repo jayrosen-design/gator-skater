@@ -474,6 +474,13 @@ function dress(kit, world) {
 export const stadium = {
   id: 'stadium',
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
+  // Students on wheels: what they ride, the stops on their round, and how far along they start.
+  traffic: [
+    ['bike', [[-58, -62], [-20, -65.5], [52, -62], [61, -24], [61, 24], [52, 60], [0, 60], [-50, 60], [-60, 20], [-60, -24]], 0],
+    ['scooter', [[54, -60], [0, -65], [-54, -60], [-55, -20], [-55, 22], [-48, 57], [20, 63], [54, 56], [61, 0]], 0.4],
+    ['bike', [[50, 62], [-6, 57], [-52, 56], [-56, 0], [-54, -64], [20, -67], [60, -58], [62, 0]], 0.7],
+    ['board', [[-52, -60], [-30, -66], [20, -63], [50, -58], [59, 0], [50, 54], [-50, 54], [-53, 0]], 0.2],
+  ],
   people: {
     count: 36,
     spots: [
