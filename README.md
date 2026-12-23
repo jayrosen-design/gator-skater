@@ -1,6 +1,6 @@
 # Gator Skater
 
-A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in five compressed corners of the University of Florida and Gainesville.
+A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in eight compressed corners of the University of Florida and Gainesville.
 
 It is an unofficial fan game, not affiliated with or endorsed by the University of Florida.
 
@@ -15,7 +15,7 @@ npm test         # physics, layout and reachability checks in Node
 
 ## Runs
 
-Two minutes each. Pick a spot, then Free skate, opens any level with no clock, no goals and no gator catcher.
+Two minutes each. Choosing a spot and then Free skate opens any level with no clock, no goals and no gator catcher.
 
 | Run | Where | What to do |
 | --- | --- | --- |
@@ -25,8 +25,13 @@ Two minutes each. Pick a spot, then Free skate, opens any level with no clock, n
 | Norman Hall | Norman Hall, its Education Library, Opus Coffee and the courtyard oak | 10 books, 3 coffees, spell NORMAN, grind the oak, leap the Opus counter, a score target |
 | Lake Alice | The lake, its boardwalks and the bat houses | 10 bats, spell ALICE, a broken span, the bat field fence, the fallen cypress, a score target |
 | Florida Museum | Florida Museum of Natural History, inside and out | 10 butterflies, 3 megalodon teeth, spell FOSSIL, jump the jaws, grind the Titanoboa, a score target |
+| The Sewers | Under everything: half pipes, slime and pipes, full of skating reptiles | 8 rubber ducks, spell SEWER, jump the green pool, grind the Big Root and a canal pipe, a score target |
+| Depot Park | The old rail depot, the big pond and its boardwalk | 10 railroad lanterns, spell TRAIN, the broken boardwalk, the Fallen Pine, boxcar to caboose, a score target |
+| Possum Creek | Possum Creek Skatepark on jam night | Beat four animal rivals, 8 boxes of popcorn, spell POSSUM, the six set, a Hubba Ledge, a score target |
 
-Buildings are simplified and much of the interiors is invented. The Norman oak fell in Hurricane Helene in September 2024; here it still stands.
+Every level is its own run, and they are joined up. Manholes and pipes lead to and from the Sewers, and holes in fences lead to the level next door. Using one banks the score and starts the next level. The world map on the title screen shows them all.
+
+Buildings are simplified, distances are squeezed, and much of the interiors is invented. So are the bleachers at Possum Creek. The Norman oak fell in Hurricane Helene in September 2024; here it still stands.
 
 ### Animals with jobs
 
@@ -39,12 +44,15 @@ Roll up to an animal with a pink marker and talk to it. The run clock stops whil
 | Norman Hall | Grey squirrel, red-shouldered hawk | Six acorns; the nest on the scaffolding |
 | Lake Alice | Free-tailed bat, turtle | Six moths; the far raft |
 | Florida Museum | Armadillo, gopher tortoise | Five beetles; the welcome mat on the containers |
+| The Sewers | Sewer rat, pale gator | Five lost rings; the sunny ledge |
+| Depot Park | River otter, roseate spoonbill | The far dock; five shrimp |
+| Possum Creek | Old possum, barred owl | The judges' deck; five scorecards |
 
 ### Students, teachers and the gator catcher
 
 Adult students and teachers walk, chat, read, drink coffee and sit about. Some run from the gator, some stare, some film it, and a good combo gets them cheering. They always jump clear: nobody can be hit.
 
-The gator catcher patrols every timed run. Keep your speed up and jump when the pole comes out. If the snare lands, tap any trick button (or the red button) to break free within six seconds, or the run is over. Goals already finished still count; the score does not go on the board.
+The gator catcher patrols every timed run except the skate jam. Keep your speed up and jump when the pole comes out. If the snare lands, tap any trick button (or the red button) to break free within six seconds, or the run is over. Goals already finished still count; the score does not go on the board.
 
 ## Controls
 
@@ -66,6 +74,8 @@ Holding a direction with flip, grab or grind changes the trick.
 
 ## Files
 
+- `js/ways.js`: the doors between levels, and the world map.
+- `js/contest.js`, `js/fans.js`: the skate jam and its crowd. `js/riders.js`, `js/rides.js`: other animals that skate.
 - `js/world.js`: the collision world every level is built from (boxes, ramps, quarter pipes, rails, gaps, water, rooms).
 - `js/maps/`: one file per level: its layout, and what it looks like.
 - `js/skater.js`: physics, tricks and scoring.
@@ -76,9 +86,11 @@ Holding a direction with flip, grab or grind changes the trick.
 - `js/scene.js`, `js/buildings.js`, `js/interiors.js`, `js/scenery.js`, `js/textures.js`, `js/batch.js`: everything else you see, all generated in code.
 - `js/front.js`, `js/crew.js`: the title, spots, crew and how-to-skate screens, and everybody's story.
 - `js/wear.js`: what years of wheels do to a campus: scuffs, stains, flaked paint, tags, flyers and the faded film look.
-- `js/gator.js`: the alligator's mesh, skeleton and poses.
+- `js/gator.js`, `js/pelt.js`: the alligator's mesh, skeleton and poses, and the scales, fur and feathers.
+- `js/post.js`, `js/water.js`: light, haze and film finish; water.
 - `js/items.js`, `js/effects.js`, `js/camera.js`, `js/audio.js`, `js/input.js`, `js/hud.js`: what their names say.
 - `js/main.js`: start-up, the frame loop and the resolution scaler.
 - `css/`: the interface. `css/textures.css` and `img/` are generated by `tools/`, from the game's own renders.
+- `video/`: the one-minute trailer, filmed in the game.
 - `tests/`: the skater, and for every level: button mashing, whether each item and hard spot can be reached, and whether the crowd stays unharmed. The world, skater, crowd and officer have no rendering in them, so all of it runs in Node.
 - `vendor/`: three.js 0.187.0 (MIT), minified.

@@ -252,6 +252,10 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 .locals img { width: 74px; height: 62px; object-fit: contain; }
 .locals .helped span::before { content: '✗ '; color: var(--pink); }
 .gorow { align-self: end; justify-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.film { display: grid; align-content: center; justify-items: center; gap: 18px; }
+#front[data-at=film] { background: var(--ink); }
+.film video { display: block; box-sizing: content-box; width: min(100cqw - 56px, (100cqh - 220px) * 16 / 9); height: auto; aspect-ratio: 16 / 9; border: 6px solid var(--bone); background: var(--ink); }
+.film .gorow { justify-self: center; }
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .tile { position: relative; padding: 0; background: var(--tint); transform: skewX(-7deg); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; }
 .tile img { display: block; }
@@ -354,7 +358,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .prompt, #front:not([data-at=home]) footer { display: none; }
   #front[data-at=home] { background: linear-gradient(0deg, rgb(33 29 28 / .96) 0 38%, rgb(33 29 28 / .45) 62%, rgb(33 29 28 / .55)); }
   .home { align-content: stretch; grid-template-rows: auto auto 1fr; }
-  .home h1 { font-size: min(18cqw, 13cqh); margin-top: .1em; }
+  .home h1 { font-size: min(18cqw, 13cqh); margin-top: .26em; }
   .home .hero { right: -6cqw; bottom: auto; top: 48%; translate: 0 -50%; width: min(88cqw, 42cqh); }
   .home .list { align-self: end; }
   .item span { font-size: min(6cqh, 9.6cqw); }
@@ -396,7 +400,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   #pad [data-act=grind] { left: 60px; }
   #pad [data-act=flip] { top: 62px; }
   #pad [data-act=jump] { left: 54px; width: 80px; height: 80px; font-size: 19px; }
-  .item { flex-direction: column; gap: 0; }
+  .item small { display: none; }
 }
 @container game (width < 700px) and (height < 480px) {
   .strip { grid-auto-columns: minmax(48px, 1fr); overflow-x: auto; margin-inline: -14px; padding: 8px 12px; scrollbar-width: none; }
@@ -408,8 +412,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 }
 @container game (height < 350px) {
   .pin img, #front .pin small { display: none; }
-  .list { grid-template-columns: auto auto; column-gap: 14px; }
-  .list .item small { display: none; }
+  #front .home h1 { font-size: 40px; }
 }
 /* Wide screens: goals on the left, buttons on the right, so neither needs scrolling. */
 @container game (aspect-ratio >= 9/10) {
@@ -430,12 +433,18 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .tab, .exit { min-height: 44px; padding-block: 11px 7px; font-size: 17px; }
   #front:not([data-at=home]) footer { display: none; }
   .home h1 { font-size: 54px; margin-bottom: .1em; }
+  .home .hero { width: min(46cqw, 104cqh); }
   .home .line { display: none; }
   .item { padding-block: 10px 5px; min-height: 44px; align-items: center; }
   .item span { font-size: 26px; }
+  .item small { display: none; }
+  .list { grid-template-columns: auto auto; column-gap: 14px; }
   .spots { grid-template: minmax(0, 1fr) auto / minmax(0, 1.25fr) minmax(0, 1fr); }
   .spots .paper { grid-row: 1; padding: 18px 22px 16px; }
   .spots .gorow { grid-column: 2; }
+  .film { grid-template-columns: auto auto; justify-content: center; align-items: center; }
+  .film video { width: min(100cqw - 240px, (100cqh - 84px) * 16 / 9); }
+  .film .gorow { flex-direction: column; align-items: stretch; align-self: center; }
   .spots .tile { height: 62px; }
   .spots .tile span { font-size: 14px; }
   .crew .tile { height: 48px; }

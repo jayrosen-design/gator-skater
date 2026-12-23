@@ -198,8 +198,14 @@ export class Sound {
   duck(quiet) {
     this.quiet = quiet;
     if (!this.ctx) return;
-    const level = this.settings.music ? (quiet && 0.12) || 0.34 : 0;
+    const level = this.settings.music && !this.hushed ? (quiet && 0.12) || 0.34 : 0;
     this.music.gain.setTargetAtTime(level, this.ctx.currentTime, 0.15);
+  }
+
+  // Silent while something else, such as the trailer, has the floor.
+  hush(on) {
+    this.hushed = on;
+    this.duck(this.quiet);
   }
 
   loop(freq, q) {

@@ -125,7 +125,7 @@ export class Front {
 
   // Puts the focus where a player would want to start.
   focus(focusVisible) {
-    const b = this.screen.querySelector('[aria-pressed=true], .item') || this.tabs[0];
+    const b = this.screen.querySelector('[aria-pressed=true], .item') || this.screen.querySelector('.big') || this.tabs[0];
     b.focus({ preventScroll: true, focusVisible });
   }
 
@@ -134,7 +134,8 @@ export class Front {
     if (action === 'back') {
       if (this.at !== 'home') this.go('home');
     } else if (action === 'prev' || action === 'next') {
-      if (at >= 0) this.go(TABS[(at + (action === 'next' ? 1 : -1) + TABS.length) % TABS.length][0]);
+      const from = at < 0 && action === 'prev' ? 0 : at; // from a page with no tab, start at either end
+      if (this.at !== 'home') this.go(TABS[(from + (action === 'next' ? 1 : -1) + TABS.length) % TABS.length][0]);
     } else if (action === 'go' || action === 'start') {
       if (this.el.contains(document.activeElement)) document.activeElement.click();
       else this.focus(true);
@@ -175,6 +176,7 @@ export class Front {
     const list = make('div', 'list');
     list.append(
       item('Drop in', next.name, () => this.game.startRun(next)),
+      item('Trailer', 'One minute, sound on', () => this.go('film')),
       item('World map', `${done} of ${goals} goals done`, () => this.go('map')),
       item('The crew', `${helped} of ${animals.length} animals helped`, () => this.go('crew')),
       item('How to skate', 'Keys, pad and thumbs', () => this.go('skills')),
@@ -182,6 +184,33 @@ export class Front {
     const title = make('h1');
     title.append(document.querySelector('#loading .logo').cloneNode(true));
     return [picture('hero', 'hero', 'The gator in mid-air, board under its belly, mouth wide open'), title, make('p', 'line', 'Two minutes. One board. No thumbs.'), list];
+  }
+
+  // ------------------------------------------------------------------ trailer
+  film() {
+    this.scene.style.backgroundImage = '';
+    const film = make('video');
+    Object.assign(film, {
+      src: 'video/trailer.mp4', poster: 'video/trailer.webp', width: 1280, height: 720, controls: true, playsInline: true, preload: 'none',
+    });
+    film.setAttribute('aria-label', 'Gator Skater, the one-minute trailer');
+    const play = button('big', () => (film.paused ? film.play().catch(() => {}) : film.pause()), 'Play');
+    const row = make('div', 'gorow');
+    row.append(play, button('alt', () => this.go('map'), 'Pick a spot'));
+    // The game's own tune steps aside while the trailer has the floor. Leaving
+    // the page takes the video off it, which pauses it too.
+    film.addEventListener('play', () => {
+      play.textContent = 'Pause';
+      this.game.sound.hush(true);
+    });
+    film.addEventListener('pause', () => {
+      play.textContent = film.ended ? 'Play it again' : 'Play';
+      this.game.sound.hush(false);
+    });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) film.play().catch(() => {}); // or press Play
+    const frame = make('div', 'frame');
+    frame.append(film);
+    return [frame, row];
   }
 
   // ---------------------------------------------------------------- world map

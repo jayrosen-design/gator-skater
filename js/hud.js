@@ -55,7 +55,7 @@ const PRIZES = {
   tooth: ['Shark tooth', 'shark teeth', 'Every tooth dug up'],
   duck: ['Duck', 'ducks', 'Every duck rescued'],
   lantern: ['Lantern', 'lanterns', 'Every lantern found'],
-  popcorn: ['Popcorn', 'popcorns', 'Every box caught'],
+  popcorn: ['Popcorn', 'popcorn', 'Every box caught'],
   ring: ['Ring'],
   shrimp: ['Shrimp'],
   card: ['Scorecard'],
