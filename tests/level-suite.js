@@ -23,6 +23,7 @@ const ROUTES = {
   lake: [{ job: 'turtle', from: [15.5, 0, 27, -PI / 2], edges: [[2.6, 27], [-7.8, 27]] }],
   museum: [{ job: 'tortoise', from: [-59.4, 0, 27, 0], edges: [[-59.4, 47]] }],
   sewers: [{ job: 'pale', from: [51.9, 0, 26, PI], edges: [[51.9, 12.6]] }],
+  possum: [{ job: 'possum', from: [-44, 0, 34, PI], edges: [[-44, 20]] }],
   depot: [{ job: 'otter', from: [-2.4, 0.5, 0.4, 0], edges: [[-2.4, 11]] }],
 };
 

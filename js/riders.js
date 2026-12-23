@@ -16,6 +16,7 @@ export class Rider {
     Object.assign(this, spec);
     this.random = random;
     this.sk = new Skater(world, random);
+    this.points = 0;
     this.held = {};
     this.edges = {};
     this.state = {
@@ -117,6 +118,9 @@ export class Rider {
     });
     sk.update(dt, { state, edges });
     this.happened = sk.events.splice(0);
+    this.happened.forEach((e) => {
+      if (e.type === 'bank') this.points += e.points * (this.style || 1);
+    });
     if (act === 'grind' && this.happened.some((e) => e.type === 'grind')) this.next();
     if (this.dare !== null && this.happened.some((e) => e.type === 'bail')) this.again();
   }

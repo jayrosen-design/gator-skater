@@ -18,6 +18,7 @@ import {
 } from './runs.js';
 import { EARSHOT, plantCast } from './jobs.js';
 import { Cast } from './cast.js';
+import { Contest } from './contest.js';
 import { Nav } from './nav.js';
 import { Crowd } from './crowd.js';
 import { Officer, Struggle } from './officer.js';
@@ -142,7 +143,7 @@ class Game {
     this.actors = new Group();
     // Other skaters, fewer of them on small machines.
     const locals = this.map.riders || [];
-    this.riders = new Riders(world, high ? locals : locals.filter((r, i) => i % 3 < 2));
+    this.riders = new Riders(world, high ? locals : locals.filter((r, i) => r.rival || i % 3 < 2));
     this.rides = new Rides(this.riders.list, this.tex);
     this.actors.add(this.people.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
@@ -203,7 +204,9 @@ class Game {
     this.items.load(run.items);
     this.clearJob();
     this.struggle = null;
-    this.officer.away = !!run.free; // free skating is free of everything
+    this.riders.list.forEach((r) => r.start());
+    this.contest = this.map.contest && !run.free ? new Contest(this.map.contest, this.riders) : null;
+    this.officer.away = !!run.free || !!this.contest; // free skating is free of everything, and jam night is their night off
     this.officer.start(this.sk);
     this.chase.snap(this.sk);
     this.mode = 'run';
@@ -372,6 +375,7 @@ class Game {
       events.forEach((e) => this.react(e));
       session.tick(dt, sk);
       this.countdown();
+      this.judge();
       if (session.over) this.finish();
     }
     this.gator.root.position.copy(sk.pos);
@@ -401,6 +405,17 @@ class Game {
     this.play(dt);
   }
 
+  // Keeps the scoreboard, for the stands and for the player.
+  judge() {
+    const { contest, session, sk } = this;
+    if (!contest) return;
+    contest.update(sk.score);
+    session.place = contest.place;
+    this.stage.world.table = contest.table;
+    contest.news.splice(0).forEach((e) => this.react(e));
+    if (session.over) session.check(sk, []).forEach((goal) => this.react({ type: 'goal', goal }));
+  }
+
   // Everybody on screen who is not the gator.
   play(dt) {
     const { sk, session, chase } = this;
@@ -411,13 +426,23 @@ class Game {
     this.cast.update(this.clock, dt, sk.pos, (job) => (this.mode === 'run' || this.mode === 'talk') && !session.job && !session.helped.has(job.id));
   }
 
+  // Gets the stands on their feet.
+  rouse(points) {
+    const { world } = this.stage;
+    world.cheer = Math.max(world.cheer || 0, Math.min(1, points / 5000));
+  }
+
   bystanders(dt) {
     const {
       sk, crowd, officer, riders,
     } = this;
     const live = this.mode === 'run';
     crowd.update(dt, sk, live);
-    riders.update(dt, sk, crowd.people);
+    // The jam waits while you run an errand, like the clock does.
+    if (!this.contest || !this.session || !this.session.job) riders.update(dt, sk, crowd.people);
+    riders.list.forEach((r) => r.happened.splice(0).forEach((e) => {
+      if (e.type === 'bank' && e.points > 1200) this.rouse(e.points);
+    }));
     riders.said.splice(0).forEach((line) => {
       if (live) this.hud.say(line);
     });
@@ -477,6 +502,7 @@ class Game {
     if (e.type === 'bank') {
       this.crowd.applaud(e.points);
       this.riders.applaud(e.points, sk.pos);
+      this.rouse(e.points * 1.5);
     }
     if (e.type === 'land') {
       chase.shake = Math.min(1, e.impact * 0.06);

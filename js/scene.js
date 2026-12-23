@@ -961,6 +961,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
   await pause();
 
   return {
+    world,
     scene,
     lights,
     dome,

@@ -80,6 +80,11 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 #time.errand { background: var(--mustard); }
 #pointer { display: flex; align-items: center; gap: 7px; font: 400 17px/1.2 var(--hand); }
 #pointer svg { width: 21px; height: 21px; fill: var(--blush); stroke: var(--ink); stroke-width: 2; }
+#board { margin: 10px 0 0; padding: 0; list-style: none; width: clamp(150px, 31cqmin, 236px); font: 400 clamp(14px, 2.3cqmin, 17px)/1.1 var(--hand); }
+#board li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 7px 2px; white-space: nowrap; background: rgb(33 29 28 / .5); }
+#board li:nth-child(odd) { transform: rotate(-.6deg); }
+#board b { font: 400 1em/1.1 var(--big); font-variant-numeric: tabular-nums; }
+#board .you { background: var(--mustard); color: var(--ink); text-shadow: none; }
 #task { max-width: min(34cqw, 11.5em); margin-top: 9px; font: 400 17px/1.15 var(--hand); color: #f0c877; text-wrap: balance; }
 /* Caution tape */
 #patrol { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding: 7px 14px 6px 11px; background: linear-gradient(var(--mustard), var(--mustard)) center / 100% calc(100% - 8px) no-repeat, repeating-linear-gradient(120deg, var(--ink) 0 9px, var(--mustard) 9px 18px); color: var(--ink); font: 400 16px/1.2 var(--hand); text-shadow: none; transform: rotate(1deg); }

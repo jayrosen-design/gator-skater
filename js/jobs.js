@@ -179,6 +179,29 @@ export const JOBS = {
       fetch: fetch('shrimp', [[51.5, 1.4, -13], [34, 1.5, -24.8], [33, 2, 7.2], [47, 1.3, 13], [29, 2, 45]]),
     },
   ],
+  possum: [
+    {
+      id: 'possum',
+      name: 'Old Possum',
+      at: [-37.6, 0, 16, 2],
+      label: 'Jump up to the judges’ deck',
+      ask: 'Forty years I have run this jam, and I have fainted at every one of them. Best seat is the judges’ deck. Nobody gets up there without jumping the gap. Do it, hold your pose, and I will have a word with the scoreboard.',
+      thanks: 'I nearly passed out. That is my highest score.',
+      time: 60,
+      spot: [-44, 3.6, 12.6],
+      goal: 'Judges’ deck',
+    },
+    {
+      id: 'owl',
+      name: 'Barred Owl',
+      at: [-9.4, 0, -29.6, 0.5],
+      label: 'Bring back five of the judge’s scorecards',
+      ask: 'Who? Who? Who took my tens? The wind did, that is who. Five perfect scorecards, blown all over this park. Without them everybody gets a one. Including you.',
+      thanks: 'Ten. Ten. Ten. Ten. And a very generous nine.',
+      time: 65,
+      fetch: fetch('card', [[-26, 2, -20], [-12, 1.4, -4], [0, 1.5, 22], [32, 1.5, -4], [23.6, 1.4, -14]]),
+    },
+  ],
 };
 
 // How far away you can be and still strike up a conversation.

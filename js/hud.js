@@ -110,7 +110,7 @@ export class Hud {
     this.game = game;
     this.el = {};
     ['game', 'hud', 'score', 'meter', 'time', 'pointer', 'books', 'word', 'toasts', 'balance', 'combo', 'hint', 'menu',
-      'menu-title', 'menu-lead', 'menu-body', 'menu-actions', 'controls', 'menu-foot', 'talk', 'task', 'patrol', 'mash', 'says'].forEach((id) => {
+      'menu-title', 'menu-lead', 'menu-body', 'menu-actions', 'controls', 'menu-foot', 'talk', 'task', 'board', 'patrol', 'mash', 'says'].forEach((id) => {
       this.el[id] = $(id);
     });
     this.bar = this.el.meter.querySelector('i');
@@ -277,9 +277,13 @@ export class Hud {
     };
     cell('Score', number(sk.score));
     cell('Best combo', number(sk.bestCombo));
-    cell('Best run', number(this.game.save.data.best[run.id] || 0));
+    const { contest } = this.game;
+    if (contest) cell(`of ${contest.table.length} in the jam`, contest.rank);
+    else cell('Best run', number(this.game.save.data.best[run.id] || 0));
     const left = run.goals.length - this.game.save.done(run).length;
-    const lead = (caught && 'The gator catcher got you. Keep moving, jump the snare, and if it lands, tap like mad.')
+    const [top] = contest ? contest.table : [];
+    const lead = (top && (top.you ? 'You won the jam! The possum has fainted.' : `${top.name} takes the jam with ${number(top.points)}. Rematch?`))
+      || (caught && 'The gator catcher got you. Keep moving, jump the snare, and if it lands, tap like mad.')
       || (session.fresh.length && `${session.fresh.length} new ${session.fresh.length === 1 ? 'goal' : 'goals'} done${left ? `, ${left} to go` : '. That is all of them'}.`)
       || (record && 'Your best score yet.')
       || 'The bells are ringing. One more go?';
@@ -298,6 +302,20 @@ export class Hud {
     p.addEventListener('animationend', () => p.remove());
     this.el.toasts.append(p);
     while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove();
+  }
+
+  // Who is winning the jam, twice a second.
+  board(contest, busy) {
+    const { board } = this.el;
+    board.hidden = !contest || busy;
+    this.boardWait = (this.boardWait || 0) - 1;
+    if (board.hidden || this.boardWait > 0) return;
+    this.boardWait = 30;
+    board.replaceChildren(...contest.table.map(({ name, points, you }, i) => {
+      const li = make('li', you ? 'you' : '', `${i + 1} ${name}`);
+      li.append(make('b', '', number(points)));
+      return li;
+    }));
   }
 
   // Speech bubbles over people's heads, three at a time.
@@ -341,6 +359,7 @@ export class Hud {
     if (e.type === 'helped') this.toast(`${e.job.name}: ${e.job.thanks}`, 'goal');
     else if (e.type === 'late') this.toast(`Out of time. The ${e.job.name.replace(/^The /, '')} will wait.`, 'bad');
     else if (e.type === 'left') this.toast(`${e.run.name}: ${number(e.score)} banked`);
+    else if (e.type === 'lead') this.toast(e.you ? 'You take the lead!' : `${e.name} takes the lead`, e.you ? 'goal' : 'bad');
     else if (e.type === 'free') this.toast('Broke free!', 'goal');
     else if (e.type === 'missed') this.toast('Slipped the snare');
     else if (e.type === 'whistle' && !this.warned) {
@@ -399,6 +418,7 @@ export class Hud {
       this.text('time', el.time, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
       el.time.classList.toggle('low', s <= 10);
     } else this.text('time', el.time, '');
+    this.board(this.game.contest, !!job);
     const { prize } = session.run;
     if (prize) this.text('books', el.books, `${session.found[prize]}/${session.totals[prize]} ${PRIZES[prize][1]}`);
 

@@ -414,6 +414,53 @@ export const RUNS = [
       },
     ],
   },
+  {
+    id: 'possum',
+    map: 'possum',
+    name: 'Possum Creek',
+    place: 'Possum Creek Skatepark, jam night',
+    blurb: 'Two minutes, four rivals, one scoreboard. Beat the possum, the turtle, the armadillo and the other alligator.',
+    time: 120,
+    spawn: [0, 0, 6, Math.PI],
+    prize: 'popcorn',
+    word: 'POSSUM',
+    items: [
+      ...put('popcorn', [
+        [-26, 3.9, -30], // above the bowl
+        [-36, 3.9, -20], // above the bowl
+        [24, 2.6, -24.7], // six set rail
+        [23, 2.4, -8.6], // hip rail
+        [0, 2.6, -8], // fun box rail
+        [-11, 5, 22], // above the vert
+        [11, 5, 22], // above the vert
+        [0, 1.8, -37.5], // front row rail
+      ]),
+      ...spell('POSSUM', [
+        [18, 1.4, -17], // flat bar
+        [32, 1.6, -15], // manual pad
+        [-16, 3.9, -22], // above the bowl
+        [-1, 3.8, -32], // above the judges' coping
+        [42.5, 1.8, -2], // front row rail
+        [-44, 4.3, 22.6], // first deck of the climb
+      ]),
+    ],
+    goals: [
+      { id: 'win', label: 'Win the skate jam', type: 'place' },
+      {
+        id: 'popcorn', label: 'Catch all 8 boxes of popcorn', type: 'all', kind: 'popcorn',
+      },
+      { id: 'word', label: 'Spell POSSUM', type: 'word' },
+      {
+        id: 'gap', label: 'Clear the six set', type: 'gap', gap: 'six',
+      },
+      {
+        id: 'hubba', label: 'Grind a Hubba Ledge', type: 'grind', rail: 'Hubba Ledge',
+      },
+      {
+        id: 'score1', label: 'Score 40,000 points', type: 'score', target: 40000,
+      },
+    ],
+  },
 ];
 
 // The run to start on arriving at a map: the first with something left to do.
@@ -492,6 +539,7 @@ export class Session {
     this.save = save;
     this.timeLeft = run.time;
     this.over = false;
+    this.place = 0; // where you stand, if this is a contest
     this.letters = new Set();
     this.fresh = [];
     this.job = null; // the errand in hand, with its own clock
@@ -549,6 +597,7 @@ export class Session {
       if (g.type === 'all') return this.found[g.kind] === this.totals[g.kind];
       if (g.type === 'word') return this.letters.size === this.run.word.length;
       if (g.type === 'score') return sk.score >= g.target;
+      if (g.type === 'place') return this.over && this.place === 1;
       return events.some((e) => (g.type === 'gap' && e.type === 'gap' && e.id === g.gap)
         || (g.type === 'grind' && e.type === 'grind' && (e.kind === g.kind || e.name === g.rail))
         || (g.type === 'trick' && e.type === 'bank' && e.names.some((n) => n.includes(g.trick))));

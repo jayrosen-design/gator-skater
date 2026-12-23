@@ -62,7 +62,10 @@ export const WAYS = {
     { to: 'norman', kind: 'fence', at: [-61.8, 0, -20, HALF] },
     { to: 'sewers', kind: 'manhole', at: [16, 0, -37, 0] },
   ],
-  possum: [],
+  possum: [
+    { to: 'sewers', kind: 'manhole', at: [-38, 0, 2.4, 2.2] },
+    { to: 'stadium', kind: 'fence', at: [49.4, 0, 30, -HALF] },
+  ],
 };
 
 const REACH = { manhole: 2.6, fence: 3.8, shaft: 2.6, pipe: 4 };
@@ -131,7 +134,7 @@ const splat = () => canvas(512, 512, (g) => {
 
 // A shaft of light: soft at the edges, and `ends` says how bright it is at the
 // bottom and at the top.
-function beam(scene, x, z, from, to, low, high, tint, ends) {
+export function beam(scene, x, z, from, to, low, high, tint, ends) {
   const h = to - from;
   const mesh = new Mesh(new CylinderGeometry(high, low, h, 28, 1, true), new ShaderMaterial({
     blending: AdditiveBlending,
