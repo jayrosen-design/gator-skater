@@ -49,8 +49,8 @@ const LEGS = [
 ];
 
 // `look` makes a relative: `tone` recolours the hide, `glow` lifts it out of the
-// dark, `paint` and `word` do the deck, and `lite` is a model with a third of
-// the triangles in two draw calls, for when there are a dozen of them.
+// dark, `paint` and `word` do the deck, and `lite`, from 0 to 1, is how detailed
+// a plainer model is, for when there are a dozen of them.
 const HIDES = {}; // the geometry is slow to build and the same for everyone
 export class Gator {
   constructor(tex, look = {}) {
@@ -212,13 +212,13 @@ export class Gator {
     const {
       lite, tone, glow, iris,
     } = this.look;
-    const key = lite ? 'lite' : 'full';
+    const key = lite || 1;
     this.rig = new Group();
     this.rig.add(this.body);
     this.strike();
     if (!HIDES[key]) {
       const { index: head } = this.head.userData;
-      HIDES[key] = buildHide(lite ? 0.6 : 1, {
+      HIDES[key] = buildHide(key, {
         head, jaw: this.jaw.userData.index, throat: this.throat.userData.index, lids: this.lids.map(({ bone }) => bone.userData.index), legs: this.legs, weightAt: (z, s) => this.weightAt(z, s),
       });
     }

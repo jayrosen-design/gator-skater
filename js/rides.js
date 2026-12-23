@@ -51,6 +51,8 @@ class Critter {
     const [scale, lift] = SEAT[kind];
     this.seat = DECK + lift;
     const coat = pelt(kind, high);
+    this.face = coat.face;
+    [, this.open] = coat.face.lids.value;
     const add = (sculpt, pivot = [0, 0, 0]) => {
       const part = new Mesh(sculpt.geometry().translate(...pivot.map((v) => -v)), coat.skin);
       part.position.set(...pivot).multiplyScalar(scale);
@@ -113,6 +115,14 @@ class Critter {
       board.rotation.set(0, t * 6 * Math.exp(-t), 0);
     }
     this.head.rotation.set(Math.sin(time * 2.1) * 0.06 - (air ? 0.15 : 0), pose.look + Math.sin(time * 1.3) * 0.12, 0);
+    // Breath, a blink now and then, and eyes that go wide when things go wrong.
+    body.scale.x *= 1 + Math.sin(time * 3.2) * 0.012;
+    const { gaze, blink, lids } = this.face;
+    const wide = mode === 'bail' || flipping || (air && sk.airTime > 0.5) ? 1.22 : 1;
+    gaze.value.set(Math.max(-0.26, Math.min(0.26, pose.look * 0.6 + Math.sin(time * 0.7) * 0.08)), 0);
+    lids.value[1] = damp(lids.value[1], this.open * wide, 9, dt);
+    const shut = (time * 0.31) % 1;
+    blink.value = shut < 0.05 && wide === 1 ? Math.sin((shut / 0.05) * Math.PI) : 0;
     if (this.tail) this.tail.rotation.set(air ? 0.3 : 0, Math.sin(time * (2 + pose.push * 5)) * (0.14 + pose.push * 0.16), 0);
   }
 }
@@ -126,7 +136,7 @@ export class Rides {
     this.group = new Group();
     this.list = list.map((rider) => {
       const { kind, look, size = 1 } = rider;
-      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: true }) : new Critter(kind, size, high);
+      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high);
       if (kind === 'gator') model.root.scale.multiplyScalar(size);
       this.group.add(model.root);
       return { rider, model };
