@@ -1,0 +1,155 @@
+// Outdoor pieces that more than one map uses.
+import { Mesh, MeshStandardMaterial } from '../vendor/three.module.min.js';
+import { flat, gable, place } from './buildings.js';
+import { Gator } from './gator.js';
+import { Skater } from './skater.js';
+
+// A low brick wall and hedge just outside the playable area.
+export function perimeter(m, world, { gaps = [], height = 1.1 } = {}) {
+  const b = world.bounds;
+  const y = world.grade;
+  const side = (x, z, yaw, half) => {
+    place(m, x, y, z, yaw);
+    const open = gaps.filter((g) => g.yaw === yaw).map((g) => [g.at - g.width / 2, g.at + g.width / 2]);
+    let start = -half;
+    [...open, [half, half]].forEach(([a, c]) => {
+      if (a - start > 0.1) {
+        m.brick.box(start, 0, -1.2, a, height - 0.12, -0.5, 1, { top: false, foot: 0.7 });
+        m.stone.box(start - 0.05, height - 0.12, -1.26, a + 0.05, height, -0.44, 1, { bottom: true });
+        m.hedge.box(start, 0, -2.9, a, height + 0.35, -1.25, 1, { foot: 0.45 });
+      }
+      start = c;
+    });
+  };
+  const w = (b.x1 - b.x0) / 2 + 0.5;
+  const d = (b.z1 - b.z0) / 2 + 0.5;
+  const cx = (b.x0 + b.x1) / 2;
+  const cz = (b.z0 + b.z1) / 2;
+  side(cx, b.z0 - 0.3 + 0.1, 0, w);
+  side(cx, b.z1 + 0.2, Math.PI, w);
+  side(b.x0 - 0.2, cz, Math.PI / 2, d);
+  side(b.x1 + 0.2, cz, -Math.PI / 2, d);
+}
+
+// Brick halls out beyond the edge, so the horizon is not empty.
+// Each is [x, z, width, depth, height, side that faces the map].
+export function backdrop(m, y, list) {
+  const turn = {
+    N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2,
+  };
+  list.forEach(([x, z, w, d, h, side]) => {
+    const deep = side === 'E' || side === 'W';
+    const width = deep ? d : w;
+    const out = (deep ? w : d) / 2;
+    const yaw = turn[side];
+    place(m, x + Math.sin(yaw) * out, y, z + Math.cos(yaw) * out, yaw);
+    flat(m.brick, -width / 2, 0, width / 2, h);
+    const cols = Math.floor(width / 3.4);
+    for (let r = 0; r < Math.floor(h / 4); r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const cx = -width / 2 + (width / cols) * (c + 0.5);
+        flat(m.glass, cx - 0.7, r * 4 + 1.2, cx + 0.7, r * 4 + 3.2, 0.05, 0.8);
+      }
+    }
+    m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
+    gable(m, {
+      x, z, w, d,
+    }, y + h, 5, w > d ? 'x' : 'z');
+  });
+}
+
+// Pop-up canopy on four legs.
+export function tent(m, x, y, z, yaw, tint, size = 3.2) {
+  place(m, x, y, z, yaw);
+  const s = size / 2;
+  const corners = [[-s, 2.35, s], [s, 2.35, s], [s, 2.35, -s], [-s, 2.35, -s]];
+  corners.forEach((c, i) => {
+    const n = corners[(i + 1) % 4];
+    m.plaster.poly([c, n, [0, 3.3, 0]], tint);
+    m.plaster.poly([n, c, [0, 3.28, 0]], tint.map((v) => v * 0.5));
+    m.plaster.poly([[c[0], 2.05, c[2]], [n[0], 2.05, n[2]], n, c], tint);
+    m.plaster.poly([[n[0], 2.05, n[2]], [c[0], 2.05, c[2]], c, n], tint.map((v) => v * 0.6));
+    m.steel.bar([c[0], 0, c[2]], [c[0], 2.35, c[2]], 0.05, 0.05, 0.9);
+  });
+}
+
+// A bronze alligator, cast from the player's own model.
+export function bronzeGator(kit, x, y, z, yaw, scale) {
+  const statue = new Gator(kit.tex);
+  statue.update(new Skater(kit.world), 0.5);
+  statue.jaw.rotation.x = 0.42;
+  statue.boardPivot.visible = false;
+  statue.root.scale.multiplyScalar(scale);
+  statue.root.position.set(x, y - 0.1 * scale, z);
+  statue.root.rotation.y = yaw;
+  const bronze = new MeshStandardMaterial({
+    color: 0x9a6c38, metalness: 0.8, roughness: 0.38, envMapIntensity: 2.2,
+  });
+  statue.root.traverse((o) => {
+    if (o.isMesh) {
+      o.material = bronze; // eslint-disable-line no-param-reassign
+      o.castShadow = true; // eslint-disable-line no-param-reassign
+    }
+  });
+  kit.scene.add(statue.root);
+  return statue;
+}
+
+// A mesh from a one-off batch with its own material.
+export function piece(kit, batch, options, flags) {
+  return kit.add(new Mesh(batch.geometry(), new MeshStandardMaterial({ vertexColors: true, ...options })), flags);
+}
+
+// A stretch of decking, its top at the height of the solid it covers.
+export function boardwalk(m, s) {
+  // Planks run across the way you travel, on posts sunk in the mud.
+  place(m, s.x, 0, s.z, 0);
+  const across = s.w < s.d;
+  const long = across ? s.d : s.w;
+  const wide = across ? s.w : s.d;
+  for (let u = -long / 2; u < long / 2 - 0.05; u += 0.3) {
+    const k = 0.62 + ((Math.abs(u * 97) | 0) % 7) * 0.045; // eslint-disable-line no-bitwise
+    const v = Math.min(u + 0.28, long / 2);
+    if (across) m.wood.box(-wide / 2, s.top - 0.09, u, wide / 2, s.top, v, k, { foot: 0.6 });
+    else m.wood.box(u, s.top - 0.09, -wide / 2, v, s.top, wide / 2, k, { foot: 0.6 });
+  }
+  [-1, 1].forEach((k) => {
+    const e = k * (wide / 2 - 0.1);
+    if (across) m.wood.box(e - 0.07, s.top - 0.36, -long / 2, e + 0.07, s.top - 0.08, long / 2, 0.45, { bottom: true });
+    else m.wood.box(-long / 2, s.top - 0.36, e - 0.07, long / 2, s.top - 0.08, e + 0.07, 0.45, { bottom: true });
+    for (let u = -long / 2 + 0.3; u < long / 2; u += 2.6) {
+      const post = across ? [e, u] : [u, e];
+      m.wood.tube([[post[0], -1, post[1], 0.12], [post[0], s.top - 0.1, post[1], 0.12]], 7, 0.42);
+    }
+  });
+}
+
+// Timber rails, field fences and fallen trunks, wherever the world has them.
+export function timber(m, world) {
+  place(m, 0, 0, 0, 0);
+  const probe = {};
+  world.rails.forEach((r) => {
+    if (r.kind === 'log') {
+      m.wood.tube([[r.a[0] - 1.6, r.a[1] - 0.6, r.a[2] - 0.6, 0.42], [r.a[0], r.a[1] - 0.36, r.a[2], 0.38], [r.b[0], r.b[1] - 0.3, r.b[2], 0.32], [r.b[0] + 2.6, r.b[1] - 1.1, r.b[2] + 1, 0.24]], 10, 0.46);
+      m.wood.tube([[r.b[0] - 1, r.b[1] - 0.3, r.b[2] - 0.4, 0.12], [r.b[0] - 0.4, r.b[1] + 1.1, r.b[2] + 1.4, 0.04]], 6, 0.46);
+    }
+    if (r.kind !== 'timber' && r.kind !== 'fence') return;
+    const tone = r.kind === 'fence' ? 0.8 : 0.66;
+    m.wood.bar([r.a[0], r.a[1] - 0.05, r.a[2]], [r.b[0], r.b[1] - 0.05, r.b[2]], 0.16, 0.1, tone);
+    if (r.kind === 'fence') m.wood.bar([r.a[0], r.a[1] - 0.48, r.a[2]], [r.b[0], r.b[1] - 0.48, r.b[2]], 0.05, 0.14, tone);
+    const posts = Math.max(2, Math.round(r.len / 2.4) + 1);
+    for (let i = 0; i < posts; i += 1) {
+      const s = 0.08 + ((r.len - 0.16) * i) / (posts - 1);
+      const [x, y, z] = [0, 1, 2].map((k) => r.a[k] + r.dir[k] * s);
+      m.wood.box(x - 0.07, world.sample(x, z, probe).h - 0.05, z - 0.07, x + 0.07, y - 0.09, z + 0.07, tone * 0.85);
+    }
+  });
+}
+
+// A park sign on two posts.
+export function noticeBoard({ m, sign }, x, z, yaw, lines, w = 2.4) {
+  place(m, x, 0, z, yaw);
+  [-1, 1].forEach((k) => m.wood.box(k * (w / 2 - 0.15) - 0.06, 0, -0.12, k * (w / 2 - 0.15) + 0.06, 1.5, 0, 0.5));
+  m.wood.box(-w / 2, 0.8, 0, w / 2, 1.75, 0.07, 0.62, { bottom: true });
+  lines.forEach(([text, y, h]) => sign(text, 0, y, 0.09, w - 0.3, h, '#fff1cf', { font: '600 92px Georgia, serif' }));
+}

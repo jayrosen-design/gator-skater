@@ -1,0 +1,533 @@
+import {
+  ACESFilmicToneMapping, Group, PCFShadowMap, WebGLRenderer,
+} from '../vendor/three.module.min.js';
+import { MAPS } from './maps/index.js';
+import { Skater } from './skater.js';
+import { makeTextures } from './textures.js';
+import { buildScene } from './scene.js';
+import { Gator } from './gator.js';
+import { Items } from './items.js';
+import { Effects } from './effects.js';
+import { ChaseCamera } from './camera.js';
+import { Input } from './input.js';
+import { Sound } from './audio.js';
+import { Front } from './front.js';
+import { Hud } from './hud.js';
+import {
+  JOB_POINTS, Save, Session, freeSkate, nextRun,
+} from './runs.js';
+import { EARSHOT, plantCast } from './jobs.js';
+import { Cast } from './cast.js';
+import { Nav } from './nav.js';
+import { Crowd } from './crowd.js';
+import { Officer, Struggle } from './officer.js';
+import { People } from './people.js';
+import { arrival, plantWays, wayNear } from './ways.js';
+import { tagSheet, wearMap } from './wear.js';
+
+const $ = (id) => document.getElementById(id);
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = window.matchMedia('(pointer: coarse)').matches;
+const high = !phone && (navigator.hardwareConcurrency || 4) >= 4;
+
+const DUST = [0.62, 0.55, 0.44];
+const TURF = [0.3, 0.36, 0.14];
+const SPARK = [[1, 0.85, 0.45], [1, 0.62, 0.2], [1, 0.95, 0.8]];
+const PAPER = [[1, 0.97, 0.88], [1, 0.72, 0.3]];
+const CONFETTI = [[0.77, 0.34, 0.43], [0.79, 0.61, 0.25], [0.54, 0.58, 0.35], [0.92, 0.86, 0.75]];
+const WATER = [[0.55, 0.62, 0.6], [0.8, 0.85, 0.82]];
+
+// Lowers the resolution when frames run long, and restores it when they do not.
+class Quality {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.max = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
+    this.ratio = this.max;
+    this.sum = 0;
+    this.count = 0;
+    renderer.setPixelRatio(this.ratio);
+  }
+
+  frame(ms) {
+    if (ms > 200) return; // a tab switch, not a slow frame
+    this.sum += ms;
+    this.count += 1;
+    if (this.count < 45) return;
+    const mean = this.sum / this.count;
+    this.sum = 0;
+    this.count = 0;
+    let next = this.ratio;
+    if (mean > 21) next = Math.max(0.6, this.ratio * 0.85);
+    else if (mean < 17.2 && this.ratio < this.max) next = Math.min(this.max, this.ratio * 1.06);
+    if (next !== this.ratio) {
+      this.ratio = next;
+      this.renderer.setPixelRatio(next);
+    }
+  }
+}
+
+class Game {
+  constructor(renderer, tex) {
+    this.renderer = renderer;
+    this.tex = tex;
+    this.save = new Save();
+    this.gator = new Gator(tex);
+    this.items = new Items();
+    this.errand = new Items(); // what a job asks you to fetch
+    this.effects = new Effects();
+    this.sk = new Skater(MAPS.campus.build());
+    this.chase = new ChaseCamera(this.sk.world, calm);
+    this.sound = new Sound(this.save.data.settings);
+    this.input = new Input({ stick: $('stick'), pad: $('pad') });
+    this.hud = new Hud(this);
+    this.front = new Front(this);
+    this.quality = new Quality(renderer);
+    this.mode = 'title';
+    this.clock = 0;
+    this.last = performance.now();
+
+    this.input.onPause = () => this.togglePause();
+    this.input.onMenu = (action) => (this.mode === 'title' ? this.front : this.hud).act(action);
+    this.input.onTalk = () => this.talk();
+    this.input.onDevice = (d) => {
+      this.hud.setDevice(d);
+      this.front.setDevice(d);
+    };
+    this.input.onDevice(this.input.device);
+    window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (this.mode === 'run') this.togglePause();
+        if (this.sound.ctx) this.sound.ctx.suspend();
+      } else this.sound.start();
+    });
+    this.resize();
+  }
+
+  // Builds a map behind the loading screen and moves everything into it.
+  async load(id) {
+    if (this.map && this.map.id === id) return;
+    this.mode = 'loading';
+    const cover = $('loading');
+    const bar = cover.querySelector('progress');
+    this.map = MAPS[id];
+    cover.querySelector('p').textContent = this.map.loading || 'Waxing the ledges';
+    bar.value = 0.05;
+    cover.classList.remove('done');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 60); // let the cover appear first
+    });
+    if (this.stage) {
+      this.stage.scene.remove(this.gator.root, this.items.group, this.errand.group, this.effects.points);
+      this.people.dispose();
+      this.stage.dispose();
+    }
+    const world = this.map.build();
+    plantCast(world);
+    plantWays(world);
+    this.stage = await buildScene(this.map, world, this.tex, this.renderer, high, (k) => {
+      bar.value = k;
+    });
+    this.sk.world = world;
+    this.chase.world = world;
+    this.stage.scene.add(this.gator.root, this.items.group, this.errand.group, this.effects.points);
+    const { spots, count } = this.map.people;
+    this.nav = new Nav(world);
+    this.crowd = new Crowd(world, this.nav, { spots }, high ? count : Math.round(count * 0.7));
+    this.officer = new Officer(world, this.nav, this.crowd.spots);
+    this.people = new People([...this.crowd.people, this.officer], high ? 8 : 4);
+    this.cast = new Cast(world, this.tex);
+    this.actors = new Group();
+    this.actors.add(this.people.group, this.cast.group);
+    this.stage.scene.add(this.actors);
+    this.indoors = 0;
+  }
+
+  // The first frame compiles the shaders and draws the big shadow map. Anyone
+  // who moves stays out of it, or their shadow would stay behind for good.
+  reveal() {
+    this.advance(0.016);
+    const movers = [this.people.group, this.cast.marks, this.gator.root, this.items.group];
+    movers.forEach((o) => {
+      o.visible = false;
+    });
+    this.draw();
+    this.stage.freezeShadows();
+    movers.forEach((o) => {
+      o.visible = true;
+    });
+    this.draw();
+    $('loading').querySelector('progress').value = 1;
+    $('loading').classList.add('done');
+    this.last = performance.now();
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = $('game');
+    this.renderer.setSize(w, h, false);
+    this.chase.resize(w / h);
+  }
+
+  showTitle(at = 'home') {
+    this.mode = 'title';
+    this.input.playing = false;
+    this.sound.duck(true);
+    this.sk.spawn(...this.map.title);
+    this.items.load([]);
+    this.clearJob();
+    this.officer.away = true;
+    this.struggle = null;
+    this.hud.wait();
+    this.front.open(at);
+  }
+
+  async startRun(run, spawn = run.spawn) {
+    if (this.mode === 'loading') return;
+    this.sound.start();
+    this.front.close();
+    const fresh = this.map.id !== run.map;
+    if (fresh) {
+      this.hud.wait();
+      await this.load(run.map);
+    }
+    this.sound.duck(false);
+    this.run = run;
+    this.session = new Session(run, this.save);
+    this.sk.spawn(...spawn);
+    this.items.load(run.items);
+    this.clearJob();
+    this.struggle = null;
+    this.officer.away = !!run.free; // free skating is free of everything
+    this.officer.start(this.sk);
+    this.chase.snap(this.sk);
+    this.mode = 'run';
+    this.input.release();
+    this.input.playing = true;
+    this.lastTick = 11;
+    this.hud.startRun(run);
+    if (fresh) this.reveal();
+  }
+
+  togglePause() {
+    if (this.mode === 'run') {
+      this.mode = 'paused';
+      this.input.playing = false;
+      this.input.release();
+      this.sound.duck(true);
+      this.hud.pause(this.run, this.session);
+    } else if (this.mode === 'paused') {
+      this.mode = 'run';
+      this.input.playing = true;
+      this.sound.start();
+      this.sound.duck(false);
+      this.hud.resume();
+    } else if (this.mode === 'title') this.front.act('back');
+    else this.hud.act('back');
+  }
+
+  clearJob() {
+    this.errand.load([]);
+    this.cast.point(null);
+  }
+
+  // Who is near enough to talk to, and has something to say?
+  listener() {
+    const { sk, session } = this;
+    if (this.mode !== 'run' || this.struggle || session.job || sk.mode !== 'ground') return null;
+    const near = this.cast.nearest(sk.pos, EARSHOT);
+    return near && !session.helped.has(near.job.id) ? near.job : null;
+  }
+
+  // A way out of the level, close enough to take.
+  door() {
+    const { sk, session } = this;
+    if (this.mode !== 'run' || this.struggle || session.job || sk.mode !== 'ground' || this.listener()) return null;
+    return wayNear(this.map.id, sk.pos);
+  }
+
+  // Every level is a run of its own: leaving one banks it, and the next starts
+  // from the matching door.
+  async leave(way) {
+    const { run, sk, save } = this;
+    const { score } = sk;
+    save.record(run, score);
+    this.sound.play({ type: 'leave' });
+    const next = nextRun(way.to, save);
+    await this.startRun(run.free ? freeSkate(next) : next, arrival(this.map.id, way.to));
+    if (score && !run.free) this.hud.react({ type: 'left', run, score });
+  }
+
+  talk() {
+    const way = this.door();
+    if (way) this.leave(way);
+    const job = this.listener();
+    if (!job) return;
+    this.mode = 'talk';
+    this.input.playing = false;
+    this.input.release();
+    this.sound.play({ type: 'talk' });
+    const back = () => {
+      this.mode = 'run';
+      this.input.playing = true;
+      this.hud.resume();
+    };
+    this.hud.talk(job, () => {
+      this.session.accept(job);
+      this.errand.load(job.fetch || []);
+      this.cast.point(job.spot || null);
+      this.lastTick = 11;
+      back();
+    }, back);
+  }
+
+  // One pull on the snare.
+  tug() {
+    if (!this.struggle || this.mode !== 'run') return;
+    this.struggle.tap();
+    this.chase.shake = Math.min(1, this.chase.shake + 0.35);
+    this.sound.play({ type: 'tug', grip: this.struggle.grip });
+  }
+
+  wrestle(dt) {
+    const { sk, officer, input } = this;
+    ['jump', 'flip', 'grab', 'grind'].forEach((b) => {
+      if (input.edges[`${b}Down`]) this.tug();
+    });
+    const end = this.struggle.update(dt);
+    if (!end) return;
+    this.struggle = null;
+    if (end === 'lost') {
+      this.finish(true);
+      return;
+    }
+    // Off in whichever direction has the most room, away from the pole.
+    const away = Math.atan2(sk.pos.x - officer.x, sk.pos.z - officer.z);
+    const yaw = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].find((turn) => [2, 4, 6].every((far) => (
+      Math.abs(this.nav.footing(sk.pos.x + Math.sin(away + turn) * far, sk.pos.z + Math.cos(away + turn) * far) - sk.pos.y) < 0.8)));
+    sk.breakFree(away + (yaw || 0));
+    sk.score += 1000;
+    officer.lose();
+    this.react({ type: 'free' });
+  }
+
+  finish(caught = false) {
+    this.mode = 'results';
+    this.input.playing = false;
+    this.input.release();
+    this.sound.duck(true);
+    this.sound.play({ type: caught ? 'late' : 'chimes' });
+    const record = !caught && this.save.record(this.run, this.sk.score);
+    this.hud.results(this.run, this.session, this.sk, record, caught);
+  }
+
+  frame(now) {
+    const ms = Math.max(0, now - this.last); // the first frame can be stamped before boot ended
+    this.last = now;
+    const dt = Math.min(ms / 1000, 0.05);
+    this.quality.frame(ms);
+    this.input.poll();
+    if (this.mode === 'loading' || (this.mode === 'title' && this.front.covered)) return;
+    if (this.mode === 'talk') this.play(dt);
+    else if (this.mode !== 'paused') this.advance(dt);
+    this.draw();
+  }
+
+  draw() {
+    this.stage.dome.position.copy(this.chase.camera.position);
+    this.renderer.toneMappingExposure = this.stage.mood.exposure * (1 + this.indoors * 0.45);
+    this.renderer.render(this.stage.scene, this.chase.camera);
+  }
+
+  advance(dt) {
+    const { sk, session } = this;
+    this.clock += dt;
+    if (this.mode === 'run' && this.struggle) this.wrestle(dt);
+    else if (this.mode === 'run') {
+      sk.update(dt, this.input);
+      const events = sk.events.splice(0);
+      this.errand.collect(sk.pos).forEach((item) => {
+        session.jobFound += 1;
+        events.push({ type: 'collect', item, job: session.job });
+      });
+      const ended = session.errand(dt, sk);
+      if (ended) {
+        events.push(ended);
+        if (ended.type === 'helped') sk.score += JOB_POINTS;
+        this.clearJob();
+        this.lastTick = 11;
+      }
+      this.items.collect(sk.pos).forEach((item) => {
+        session.pickUp(item);
+        events.push({ type: 'collect', item });
+        sk.score += 250;
+        sk.special = Math.min(1, sk.special + 0.06);
+      });
+      session.check(sk, events).forEach((goal) => events.push({ type: 'goal', goal }));
+      events.forEach((e) => this.react(e));
+      session.tick(dt, sk);
+      this.countdown();
+      if (session.over) this.finish();
+    }
+    this.gator.root.position.copy(sk.pos);
+    this.gator.root.quaternion.copy(sk.quat);
+    this.gator.root.visible = this.mode !== 'title'; // the title screen has its own
+    this.gator.update(sk, dt);
+    if (this.struggle) this.thrash();
+    this.trail(dt);
+    this.items.update(dt);
+    this.errand.update(dt);
+    this.bystanders(dt);
+    this.effects.update(dt);
+    this.stage.update(this.clock, dt);
+    // Eyes adjust to a roof overhead.
+    const { room } = this.chase;
+    this.indoors += ((room && !room.open ? 1 : 0) - this.indoors) * (1 - Math.exp(-3 * dt));
+    this.sound.drive(sk, this.mode === 'run');
+    this.stage.followLight(this.gator.root.position);
+    if (this.mode === 'title') {
+      const swing = calm ? 0 : Math.sin(this.clock * 0.16) * 0.16;
+      const tall = this.chase.camera.aspect < 0.9;
+      this.chase.pose(sk.pos, 0.12 + swing, tall ? 9 : 5, 2.2, tall ? 2.6 : 3.4, tall ? 0 : 2.4);
+    } else {
+      this.chase.update(sk, dt);
+      this.hud.update(sk, session, this.items, this.chase.camera);
+    }
+    this.play(dt);
+  }
+
+  // Everybody on screen who is not the gator.
+  play(dt) {
+    const { sk, session, chase } = this;
+    if (this.mode === 'talk') this.clock += dt;
+    chase.camera.updateMatrixWorld();
+    this.people.update(this.clock, dt, sk.pos, chase.camera);
+    this.cast.update(this.clock, dt, sk.pos, (job) => (this.mode === 'run' || this.mode === 'talk') && !session.job && !session.helped.has(job.id));
+  }
+
+  bystanders(dt) {
+    const { sk, crowd, officer } = this;
+    const live = this.mode === 'run';
+    crowd.update(dt, sk, live);
+    crowd.said.splice(0).forEach((line) => {
+      if (line.yelp) this.sound.play({ type: 'yelp', pitch: (line.who.id * 0.37) % 1 });
+      else this.hud.say(line);
+    });
+    this.roar = (this.roar || 0) - dt;
+    if (live && this.roar <= 0) {
+      const count = crowd.cheering(sk);
+      if (count > 1) {
+        this.roar = 3.2;
+        this.sound.play({ type: 'cheer', count });
+      }
+    }
+    if (!live || officer.away) return;
+    officer.update(dt, sk);
+    officer.said.splice(0).forEach((line) => this.hud.say(line));
+    officer.events.splice(0).forEach((e) => {
+      if (e.type === 'caught') {
+        this.struggle = new Struggle(officer.round);
+        sk.seize();
+        this.chase.shake = 1.2;
+      }
+      if (e.type === 'missed') sk.score += 250;
+      this.react(e);
+    });
+  }
+
+  // On the end of a rope and not happy about it.
+  thrash() {
+    const { root, jaw } = this.gator;
+    const { grip } = this.struggle;
+    root.rotateZ(Math.sin(this.clock * 21) * (0.16 + grip * 0.4));
+    root.rotateY(Math.sin(this.clock * 13) * (0.12 + grip * 0.25));
+    jaw.rotation.x = 0.3 + Math.abs(Math.sin(this.clock * 9)) * 0.3;
+    if (Math.random() < 0.3) {
+      this.effects.emit(2, this.sk.pos, {
+        color: DUST, spread: 3, up: 1.6, size: 0.16, life: 0.5, gravity: 4, alpha: 0.5,
+      });
+    }
+  }
+
+  countdown() {
+    const { session } = this;
+    const left = Math.ceil(session.job ? session.jobLeft : session.timeLeft);
+    if (left < this.lastTick && left > 0) {
+      this.lastTick = left;
+      if (left <= 10) this.sound.play({ type: 'tick', last: left === 1 });
+    }
+  }
+
+  react(e) {
+    const { sk, effects, chase } = this;
+    this.sound.play(e);
+    this.hud.react(e);
+    if (e.type === 'bank') this.crowd.applaud(e.points);
+    if (e.type === 'land') {
+      chase.shake = Math.min(1, e.impact * 0.06);
+      effects.emit(6, sk.pos, {
+        color: sk.onGrass ? TURF : DUST, spread: 2.4, up: 1, size: 0.14, life: 0.4, gravity: 3, alpha: 0.5,
+      });
+    } else if (e.type === 'bail') {
+      chase.shake = 1.4;
+      effects.emit(16, sk.pos, {
+        color: DUST, spread: 4, up: 2.4, size: 0.2, life: 0.7, gravity: 4, alpha: 0.6,
+      });
+    } else if (e.type === 'splash') {
+      effects.emit(40, sk.pos, {
+        color: WATER, spread: 4, up: 5.5, size: 0.16, life: 0.9, gravity: 11, alpha: 0.8,
+      });
+    } else if (e.type === 'collect') {
+      effects.emit(18, e.item, {
+        color: e.item.kind === 'letter' ? CONFETTI : PAPER, spread: 4, up: 3.4, size: 0.12, life: 0.8, gravity: 5,
+      });
+    } else if (['goal', 'helped', 'free'].includes(e.type)) {
+      effects.emit(60, sk.pos, {
+        color: CONFETTI, spread: 7, up: 8, size: 0.12, life: 1.4, gravity: 8,
+      });
+    }
+  }
+
+  trail(dt) {
+    const { sk, effects } = this;
+    if (this.mode !== 'run') return;
+    if (sk.mode === 'grind' && Math.random() < dt * 70) {
+      const metal = ['rail', 'coping', 'beam'].includes(sk.grind.rail.kind);
+      effects.emit(metal ? 3 : 1, sk.pos, metal ? {
+        color: SPARK, spread: 2.2, up: 2, size: 0.05, life: 0.35, gravity: 9, along: sk.fwd.clone().multiplyScalar(-2),
+      } : {
+        color: DUST, spread: 1, up: 0.8, size: 0.09, life: 0.35, gravity: 3, alpha: 0.6,
+      });
+    } else if (sk.mode === 'ground' && (sk.onGrass || sk.braking) && sk.speed > 4 && Math.random() < dt * 24) {
+      effects.emit(1, sk.pos, {
+        color: sk.onGrass ? TURF : DUST, spread: 1.2, up: 1.6, size: 0.08, life: 0.4, gravity: 6, alpha: 0.7,
+      });
+    }
+  }
+}
+
+async function boot() {
+  const bar = $('loading').querySelector('progress');
+  let renderer;
+  try {
+    renderer = new WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  } catch {
+    $('loading').querySelector('p').textContent = 'This browser could not start WebGL, which the game needs. Try another browser, or turn on hardware acceleration.';
+    return;
+  }
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const tex = await makeTextures((k) => {
+    bar.value = k * 0.6;
+  });
+  tex.wear = wearMap(high ? 1024 : 512);
+  tex.tags = await tagSheet(high ? 2048 : 1024);
+  const game = new Game(renderer, tex);
+  await game.load('campus');
+  game.showTitle();
+  game.reveal();
+  renderer.setAnimationLoop((now) => game.frame(now));
+  window.gatorSkater = game; // handy in the console
+}
+
+boot();

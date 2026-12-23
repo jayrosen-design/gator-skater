@@ -1,0 +1,307 @@
+// Years of skating, weather and neglect. One wear map scuffs every built
+// surface, a film-like fade mutes the whole picture, and the skate spots get
+// covered in spray paint and flyers.
+import {
+  CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, SRGBColorSpace,
+} from '../vendor/three.module.min.js';
+import { Batch } from './batch.js';
+import { mulberry, noiseField } from './textures.js';
+
+const canvasOf = (w, h) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return [canvas, canvas.getContext('2d', { willReadFrequently: true })];
+};
+
+// Red: where paint flakes. Green: wheel marks and scratches. Blue: grime.
+export function wearMap(size) {
+  const rand = mulberry(1999);
+  const [, g] = canvasOf(size, size);
+  g.lineCap = 'round';
+  for (let i = 0; i < 150; i += 1) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const a = rand() * 6.283;
+    const len = size * (0.03 + rand() ** 2 * 0.5);
+    const bend = (rand() - 0.5) * 1.4;
+    const twin = rand() < 0.45 ? size * 0.028 : 0; // both wheels of a truck
+    g.strokeStyle = `rgba(255,255,255,${0.15 + rand() * 0.75})`;
+    g.lineWidth = 0.5 + rand() ** 3 * size * 0.009;
+    [0, twin].forEach((off, k) => {
+      if (k && !twin) return;
+      for (let n = 0; n < 9; n += 1) {
+        const ox = x + ((n % 3) - 1) * size - Math.sin(a) * off;
+        const oy = y + (Math.floor(n / 3) - 1) * size + Math.cos(a) * off;
+        g.beginPath();
+        g.moveTo(ox, oy);
+        g.quadraticCurveTo(ox + Math.cos(a) * len * 0.5, oy + Math.sin(a) * len * 0.5, ox + Math.cos(a + bend) * len, oy + Math.sin(a + bend) * len);
+        g.stroke();
+      }
+    });
+  }
+  const marks = g.getImageData(0, 0, size, size).data;
+  const flakes = noiseField(size, 9, 5, 611);
+  const grime = noiseField(size, 3, 5, 733);
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i += 1) {
+    data[i * 4] = flakes[i] * 255;
+    data[i * 4 + 1] = marks[i * 4 + 3];
+    data[i * 4 + 2] = grime[i] * 255;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat);
+  Object.assign(tex, {
+    wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true,
+  });
+  return tex;
+}
+
+// What the years did to each material. `near` and `far` are the wear map at
+// two scales; `bare` ends up as how much of the finish has gone.
+const YEARS = {
+  brick: `c *= 0.6 + 0.72 * far.b;
+    c *= 1.0 - 0.55 * smoothstep(0.5, 0.72, drip) * upright;
+    c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.05, 0.98, 0.9), 0.24);`,
+  stone: `c *= 0.6 + 0.7 * far.b;
+    c *= 1.0 - 0.5 * smoothstep(0.48, 0.7, drip) * upright;
+    c *= 1.0 - 0.6 * near.g;`,
+  concrete: `c *= 0.6 + 0.7 * far.b;
+    c *= 1.0 - 0.62 * near.g;
+    c = mix(c, c * vec3(0.5, 0.46, 0.42), smoothstep(0.6, 0.66, near.r) * 0.6);`,
+  wood: `c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.04, 0.98, 0.88), 0.45);
+    c *= 0.5 + 0.86 * far.b;
+    c *= 1.0 - 0.72 * near.g;
+    c = mix(c, vec3(0.2, 0.155, 0.11), smoothstep(0.63, 0.67, near.r) * 0.8);`,
+  paint: `bare = smoothstep(0.55, 0.585, near.r * 0.72 + far.r * 0.28);
+    c *= (0.66 + 0.6 * far.b) * (1.0 - 0.5 * near.g);
+    c = mix(c, vec3(0.17, 0.125, 0.1) * (0.5 + near.b), bare);`,
+  plaster: `c *= 0.76 + 0.42 * far.b;
+    c *= 1.0 - 0.26 * near.g * upright;
+    c *= 1.0 - 0.13 * smoothstep(0.52, 0.75, drip) * upright;`,
+  steel: `bare = smoothstep(0.5, 0.62, near.r * 0.5 + far.r * 0.5);
+    c *= 1.0 - 0.4 * near.g;
+    c = mix(c, vec3(0.2, 0.085, 0.04) * (0.6 + near.b), bare * 0.85);`,
+};
+
+// Wears a material down. `tile` is how many metres one repeat of its map covers.
+export function weather(material, kind, wear, tile = 0) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { tWear: { value: wear } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvUpright = 1.0 - step(0.6, abs(normal.y));');
+    const at = tile ? `vMapUv * ${(tile / 5.2).toFixed(4)}` : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), step(0.5, vUpright)) / 3.4';
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nuniform sampler2D tWear;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float bare = 0.0;
+        {
+          vec2 at = ${at};
+          float upright = step(0.5, vUpright);
+          vec3 near = texture2D(tWear, at).rgb;
+          vec3 far = texture2D(tWear, at * 0.21 + 0.37).rgb;
+          float drip = texture2D(tWear, at * vec2(1.6, 0.1)).b;
+          vec3 c = diffuseColor.rgb;
+          ${YEARS[kind]}
+          diffuseColor.rgb = c;
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, bare);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bare * 0.9;');
+  };
+  // Materials with the same patch text would otherwise share one program.
+  material.customProgramCacheKey = () => `worn-${kind}-${tile}`;
+  return material;
+}
+
+// Old film: loud colours fade most, black turns to charcoal, white to bone.
+export function fadeFilm() {
+  if (ShaderChunk.tonemapping_fragment.includes('loud')) return;
+  ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
+    gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+    {
+      vec3 g = sqrt(clamp(gl_FragColor.rgb, 0.0, 1.0));
+      float loud = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
+      g = mix(vec3(dot(g, vec3(0.33, 0.55, 0.12))), g, 0.92 - 0.42 * smoothstep(0.14, 0.62, loud));
+      g = vec3(0.088, 0.076, 0.08) + g * vec3(0.875, 0.85, 0.785);
+      gl_FragColor.rgb = g * g;
+    }
+  #endif`;
+}
+
+// ------------------------------------------------------- spray and paper
+const HAND = '"Permanent Marker", "Marker Felt", Impact, sans-serif';
+const HEAVY = '"Rubik Distressed", Impact, sans-serif';
+const PINK = '#c4566d';
+const MUSTARD = '#c99c40';
+const MOSS = '#8a955a';
+const BONE = '#e6dac0';
+const INK = '#1c1817';
+
+// The gator skull the interface uses, from the page's own SVG.
+export const skullPaths = () => ['skull-bone', 'skull-mark'].map((id) => new Path2D(document.getElementById(id).getAttribute('d')));
+
+function skull(g, x, y, height, bone, ink) {
+  const [shape, marks] = skullPaths();
+  g.save();
+  g.translate(x, y);
+  g.scale(height / 120, height / 120);
+  g.translate(-50, -60);
+  g.fillStyle = bone;
+  g.fill(shape);
+  g.strokeStyle = ink;
+  g.lineWidth = 4.5;
+  g.lineCap = 'round';
+  g.stroke(shape);
+  g.stroke(marks);
+  g.restore();
+}
+
+// Sprayed letters: a soft edge, an outline, and paint that ran.
+function spray(g, text, x, y, size, color, edge, { font = HAND, tilt = -0.05, width = 470 } = {}) {
+  const rand = mulberry(text.length * 77 + size);
+  g.save();
+  g.translate(x, y);
+  g.rotate(tilt);
+  g.font = `${size}px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const fit = Math.min(1, width / g.measureText(text).width);
+  g.scale(fit, fit);
+  g.lineJoin = 'round';
+  if (edge) {
+    g.strokeStyle = edge;
+    g.lineWidth = size * 0.2;
+    g.strokeText(text, 0, 0);
+  }
+  g.shadowColor = color;
+  g.shadowBlur = size * 0.09;
+  g.fillStyle = color;
+  g.fillText(text, 0, 0);
+  g.shadowBlur = 0;
+  const w = g.measureText(text).width;
+  for (let i = 0; i < 6; i += 1) g.fillRect((rand() - 0.5) * w * 0.86, size * 0.1, 2.5 + rand() * 3, size * (0.3 + rand() * 0.55));
+  g.restore();
+}
+
+function flyer(g, x, paper, ink, lines) {
+  g.save();
+  g.translate(x + 128, 896);
+  g.rotate((x % 3) * 0.03 - 0.04);
+  g.fillStyle = paper;
+  g.fillRect(-88, -120, 176, 240);
+  skull(g, 0, -38, 112, paper, ink);
+  g.fillStyle = ink;
+  g.fillRect(-88, 26, 176, 46);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = paper;
+  g.font = `30px ${HEAVY}`;
+  g.fillText(lines[0], 0, 50, 166);
+  g.fillStyle = ink;
+  g.font = `17px ${HAND}`;
+  g.fillText(lines[1], 0, 88, 166);
+  g.fillText(lines[2], 0, 108, 166);
+  g.restore();
+}
+
+// Four wide tags and eight square ones on a 1024 sheet: [u, v, width, height].
+const WIDE = [0, 1, 2, 3].map((i) => [(i % 2) * 512, Math.floor(i / 2) * 256, 512, 256]);
+const SQUARE = Array.from({ length: 8 }, (_, i) => [(i % 4) * 256, 512 + Math.floor(i / 4) * 256, 256, 256]);
+
+// The interface's fonts letter the graffiti too, but nobody waits long for them.
+const fontsReady = () => Promise.race([
+  Promise.all(['Permanent Marker', 'Rubik Distressed'].map((f) => document.fonts.load(`40px "${f}"`))).catch(() => {}),
+  new Promise((resolve) => {
+    setTimeout(resolve, 3000);
+  }),
+]);
+
+export async function tagSheet(size) {
+  await fontsReady();
+  const [canvas, g] = canvasOf(size, size);
+  g.scale(size / 1024, size / 1024);
+  spray(g, 'CHOMP', 256, 118, 150, PINK, INK, { font: HEAVY });
+  spray(g, 'belly first', 768, 122, 104, BONE, '');
+  spray(g, 'SEE YA LATER', 256, 374, 92, MUSTARD, INK);
+  spray(g, 'NO BRAKES', 768, 374, 108, INK, MOSS, { font: HEAVY, tilt: 0.03 });
+  skull(g, 128, 640, 210, BONE, INK);
+  spray(g, 'G.S.', 384, 630, 130, PINK, '', { width: 220 });
+  // A heart with crossed bones for eyes, a star, and a scribbled arrow.
+  g.strokeStyle = PINK;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.lineWidth = 17;
+  g.stroke(new Path2D('M640 726C566 664 546 616 572 582c22-26 54-16 68 16 14-32 46-42 68-16 26 34 6 82-68 144z'));
+  g.lineWidth = 10;
+  g.stroke(new Path2D('M604 616l22 24M626 616l-22 24M656 616l22 24M678 616l-22 24'));
+  g.strokeStyle = MUSTARD;
+  g.lineWidth = 15;
+  g.stroke(new Path2D('M896 540 936 724 790 606 1004 604 854 722Z'));
+  flyer(g, 0, '#d9ccb0', INK, ['SNAPPERS', 'live at the bat house', 'dusk. bring earplugs']);
+  flyer(g, 256, '#b7788a', INK, ['LOST EGG', 'large. speckled. mine.', 'ask for the crane']);
+  flyer(g, 512, '#a9ad84', INK, ['WANTED', 'one gator on a board', 'last seen: everywhere']);
+  spray(g, '13', 896, 890, 170, BONE, INK, { font: HEAVY, width: 220 });
+  // Weather it: eat holes in everything.
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const holes = noiseField(512, 26, 5, 88);
+  const [cut, c] = canvasOf(512, 512);
+  const img = c.createImageData(512, 512);
+  for (let i = 0; i < holes.length; i += 1) img.data[i * 4 + 3] = Math.max(0, Math.min(1, (holes[i] - 0.57) * 16)) * 225;
+  c.putImageData(img, 0, 0);
+  g.globalCompositeOperation = 'destination-out';
+  g.drawImage(cut, 0, 0, size, size);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Slaps tags on anything built to be skated: ramp backs, tarps and big ledges.
+export function drawTags(world, sheet, skip) {
+  const rand = mulberry(world.id.length * 131 + 5);
+  const b = new Batch();
+  // A face `w` wide, from y0 to y1, on the plane local z = `z` turned by `turn`.
+  const slap = (s, turn, z, w, y0, y1) => {
+    const h = Math.min(2.4, (y1 - y0) * 0.92);
+    let left = w * 0.94;
+    let x = -w * 0.47;
+    while (left > h * 0.9) {
+      const wide = left > h * 2 && rand() < 0.6;
+      const [u, v, uw, uh] = (wide ? WIDE : SQUARE)[Math.floor(rand() * (wide ? WIDE : SQUARE).length)];
+      const across = h * (wide ? 2 : 1);
+      if (rand() < 0.62) {
+        b.at(s.x, 0, s.z, s.yaw + turn);
+        const y = y0 + (y1 - y0 - h) * rand();
+        b.poly(
+          [[x, y, z], [x + across, y, z], [x + across, y + h, z], [x, y + h, z]],
+          1,
+          [[u, v + uh], [u + uw, v + uh], [u + uw, v], [u, v]].map(([p, q]) => [p / 1024, 1 - q / 1024]),
+        );
+      }
+      const step = across * (1.05 + rand() * 0.9);
+      x += step;
+      left -= step;
+    }
+  };
+  world.solids.forEach((s) => {
+    if (skip.has(s.look) || s.look === 'hedge' || s.look === 'rock' || s.look === 'bench' || s.look === 'stairs') return;
+    const built = s.type === 'quarter' || s.type === 'ramp' || s.look === 'scaffold' || s.deck;
+    if (!built && (world.roomAt(s.x, s.z) || !['wall', 'planter', 'concrete', 'wood', 'terrace'].includes(s.mat))) return;
+    const foot = s.look === 'scaffold' || s.type === 'quarter' ? s.base : Math.max(0, s.base === s.top ? 0 : s.base);
+    const low = s.type === 'ramp' ? 0 : foot;
+    if (s.top - low < 0.5 || s.top - low > 6) return;
+    if (s.type === 'ramp') {
+      slap(s, 0, s.d / 2 + 0.012, s.w, low, s.top);
+      return;
+    }
+    if (s.type !== 'box') return;
+    const inset = s.look === 'scaffold' ? -0.066 : 0.012;
+    [[0, s.d / 2, s.w], [Math.PI, s.d / 2, s.w], [Math.PI / 2, s.w / 2, s.d], [-Math.PI / 2, s.w / 2, s.d]].forEach(([turn, z, w]) => slap(s, turn, z + inset, w, low + 0.05, s.top - 0.12));
+  });
+  if (!b.index.length) return null;
+  const mesh = b.mesh(new MeshStandardMaterial({
+    map: sheet, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true,
+  }));
+  return mesh;
+}

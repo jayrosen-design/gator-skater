@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Skater } from '../js/skater.js';
+import { RUNS, inReach } from '../js/runs.js';
+import { JOBS, reached } from '../js/jobs.js';
+import {
+  build, masher, play, rng,
+} from './helpers.js';
+
+const { PI } = Math;
+
+// The way up to each hard spot: where to start, which way to face, and the
+// edges to jump from. `prize` is a job item kept up there instead of a spot.
+const ROUTES = {
+  campus: [
+    { job: 'crane', from: [-3, 0, 68.2, -PI / 2], edges: [[-22, 68.2]] },
+    {
+      job: 'raccoon', from: [-56.5, 0, 35, PI], edges: [[-56.5, 15.5]], prize: [-56.5, 4.7, 7.4],
+    },
+  ],
+  stadium: [{ job: 'elder', from: [-62, 4, 24, 0], edges: [[-62, 44.6]] }],
+  norman: [{ job: 'hawk', from: [47, 0, -30.3, -PI / 2], edges: [[27.2, -30.3]] }],
+  lake: [{ job: 'turtle', from: [15.5, 0, 27, -PI / 2], edges: [[2.6, 27], [-7.8, 27]] }],
+  museum: [{ job: 'tortoise', from: [-59.4, 0, 27, 0], edges: [[-59.4, 47]] }],
+  sewers: [{ job: 'pale', from: [51.9, 0, 26, PI], edges: [[51.9, 12.6]] }],
+};
+
+// Half an hour of play in half-minute runs, some mashing, some just skating.
+const fuzz = (id) => test(`${id}: button mashing never escapes, sinks, sticks or explodes`, () => {
+  const world = build(id);
+  const random = rng(99);
+  const { bounds: b } = world;
+  const seen = {};
+  const under = {};
+  const somewhere = () => [b.x0 + random() * (b.x1 - b.x0), b.z0 + random() * (b.z1 - b.z0)];
+  const starts = RUNS.filter((r) => r.map === id).map((r) => r.spawn);
+  for (let run = 0; run < 60; run += 1) {
+    const sk = new Skater(world, random);
+    const [x, y, z, yaw] = starts[run % starts.length];
+    sk.spawn(x, y, z, yaw + random() - 0.5);
+    let goal = somewhere();
+    let still = 0;
+    let anchor = [x, z];
+    const mash = masher(random, run % 2 ? 0.05 : 0.008, () => goal);
+    play(sk, 30, (s) => {
+      const p = s.pos;
+      const at = `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`;
+      assert.ok(Number.isFinite(p.x + p.y + p.z + s.speed + s.quat.x), 'finite state');
+      assert.ok(p.x > b.x0 - 1 && p.x < b.x1 + 1 && p.z > b.z0 - 1 && p.z < b.z1 + 1, `inside the map: ${at}`);
+      world.sample(p.x, p.z, under);
+      if (s.mode !== 'grind' && !world.isWater(p.x, p.z)) assert.ok(p.y >= under.h - 0.35, `above ground: ${at} over ${under.h}`);
+      assert.ok(Math.abs(s.fwd.length() - 1) < 1e-3 && Math.abs(s.fwd.dot(s.up)) < 1e-3, 'orthonormal');
+      const want = mash(s);
+      const moved = Math.hypot(p.x - anchor[0], p.z - anchor[1]) > 0.5 || s.mode !== 'ground' || want.y < -0.5;
+      if (moved) anchor = [p.x, p.z];
+      still = moved ? 0 : still + 1;
+      assert.ok(still < 180, `stuck at ${at}`);
+      if (random() < 0.003) goal = somewhere();
+      return want;
+    }).forEach((e) => {
+      seen[e.type] = (seen[e.type] || 0) + 1;
+    });
+  }
+  ['push', 'ollie', 'grind', 'bank', 'bail', 'recover'].forEach((k) => assert.ok(seen[k] > 0, `${k} happened`));
+});
+
+// Rolls at an item from all round, jumping at different moments. It is fair when
+// several plain approaches touch it.
+const approaches = (world, item) => {
+  const { bounds: b } = world;
+  let hits = 0;
+  for (let k = 0; k < 16 * 4 * 4 && hits < 4; k += 1) {
+    const angle = ((k * 7) % 16) * (PI / 8);
+    const away = [6, 9, 13, 18][Math.floor(k / 16) % 4];
+    const release = [Infinity, 1.5, 3, 5][Math.floor(k / 64)]; // metres short of the item
+    const x = item.x - Math.sin(angle) * away;
+    const z = item.z - Math.cos(angle) * away;
+    const s = world.sample(x, z, {});
+    if (s.ny > 0.97 && s.h < item.y + 0.7 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) {
+      const sk = new Skater(world, rng(k + 1));
+      sk.spawn(x, s.h, z, angle);
+      sk.speed = 9;
+      let hit = false;
+      play(sk, 2.4, (r) => {
+        hit = hit || inReach(item, r.pos);
+        const left = Math.hypot(item.x - r.pos.x, item.z - r.pos.z);
+        return { y: 1, jump: release < Infinity && r.mode === 'ground' && left > release };
+      });
+      if (hit) hits += 1;
+    }
+  }
+  return hits;
+};
+
+// Items that hang over water sit on a rail: hop on at either end and ride it.
+const grinds = (world, item) => {
+  const on = world.rails.filter(({ a, dir, len }) => {
+    const along = (item.x - a[0]) * dir[0] + (item.z - a[2]) * dir[2];
+    return along > 0 && along < len && Math.hypot(a[0] + dir[0] * along - item.x, a[2] + dir[2] * along - item.z) < 1;
+  });
+  let hits = 0;
+  on.forEach(({ a, b, dir }) => [[a, 1], [b, -1]].forEach(([end, k]) => [7, 9, 11].forEach((away) => [2.5, 4, 5, 6].forEach((release) => {
+    const [x, z] = [end[0] - dir[0] * k * away, end[2] - dir[2] * k * away];
+    const start = world.sample(x, z, {});
+    if (world.isWater(x, z) && !start.solid) return;
+    const sk = new Skater(world, rng(5));
+    sk.spawn(x, start.h, z, Math.atan2(dir[0] * k, dir[2] * k));
+    sk.speed = 9;
+    let hit = false;
+    play(sk, 4, (s) => {
+      hit = hit || inReach(item, s.pos);
+      const left = Math.hypot(end[0] - s.pos.x, end[2] - s.pos.z);
+      return {
+        y: 1, jump: s.mode === 'ground' && left > release, grind: s.mode !== 'ground', x: s.mode === 'grind' ? Math.max(-1, Math.min(1, -s.balance * 4)) : 0,
+      };
+    });
+    if (hit) hits += 1;
+  }))));
+  return hits;
+};
+
+const reach = (id) => {
+  const jobs = JOBS[id].filter((j) => j.fetch).map((j) => ({ name: j.name, items: j.fetch }));
+  [...RUNS.filter((r) => r.map === id && r.items.length), ...jobs].forEach(({ name, items }) => {
+    test(`${id}: every item of ${name} can be reached`, () => {
+      const world = build(id);
+      const hard = items.map((item) => [`${item.char || item.kind} at ${item.x}, ${item.y}, ${item.z}`, (world.isWater(item.x, item.z) && grinds(world, item)) || approaches(world, item)]);
+      assert.deepEqual(hard.filter(([, hits]) => hits < 4), []);
+    });
+  });
+};
+
+const climbs = (id) => ROUTES[id].forEach(({
+  job: who, from, edges, prize,
+}) => {
+  test(`${id}: the ${who} spot takes a jump, and a fair one`, () => {
+    const world = build(id);
+    const job = JOBS[id].find((j) => j.id === who);
+    const attempt = (speed, early) => {
+      const sk = new Skater(world, rng(3));
+      const [x, , z, yaw] = from;
+      sk.spawn(x, world.sample(x, z, {}).h, z, yaw);
+      sk.speed = speed;
+      let made = false;
+      play(sk, 6, (s) => {
+        made = made || (prize ? inReach({ x: prize[0], y: prize[1], z: prize[2] }, s.pos) : reached(job, s));
+        const left = edges.map(([ex, ez]) => (ex - s.pos.x) * Math.sin(yaw) + (ez - s.pos.z) * Math.cos(yaw)).find((d) => d > early);
+        return { y: 1, jump: early < Infinity && s.mode === 'ground' && left < 9 };
+      });
+      return made;
+    };
+    let made = 0;
+    [6, 9, 12].forEach((speed) => [0.3, 0.9, 1.6, 2.4].forEach((early) => {
+      if (attempt(speed, early)) made += 1;
+    }));
+    assert.ok(made >= 6, `${made} of 12 tries made it`);
+    assert.ok(!attempt(6, Infinity), 'rolling off the edge is not enough');
+  });
+});
+
+export default (id) => {
+  fuzz(id);
+  reach(id);
+  climbs(id);
+};
