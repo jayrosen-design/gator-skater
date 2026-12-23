@@ -355,7 +355,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   #front[data-at=home] { background: linear-gradient(0deg, rgb(33 29 28 / .96) 0 38%, rgb(33 29 28 / .45) 62%, rgb(33 29 28 / .55)); }
   .home { align-content: stretch; grid-template-rows: auto auto 1fr; }
   .home h1 { font-size: min(18cqw, 13cqh); margin-top: .1em; }
-  .home .hero { right: -6cqw; bottom: auto; top: 45%; translate: 0 -50%; width: min(92cqw, 44cqh); }
+  .home .hero { right: -6cqw; bottom: auto; top: 48%; translate: 0 -50%; width: min(88cqw, 42cqh); }
   .home .list { align-self: end; }
   .item span { font-size: min(6cqh, 9.6cqw); }
   .spots { grid-template: 22cqh minmax(0, 1fr) auto auto / minmax(0, 1fr); }
@@ -407,6 +407,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .crew figure img { max-height: 21cqh; }
 }
 @container game (height < 350px) {
+  .pin img, #front .pin small { display: none; }
   .list { grid-template-columns: auto auto; column-gap: 14px; }
   .list .item small { display: none; }
 }

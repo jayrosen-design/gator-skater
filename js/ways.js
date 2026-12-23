@@ -68,8 +68,12 @@ export const WAYS = {
   ],
 };
 
-const REACH = { manhole: 2.6, fence: 3.8, shaft: 2.6, pipe: 4 };
-const SAY = { manhole: 'Drop into', fence: 'Through to', shaft: 'Climb up to', pipe: 'Out to' };
+const REACH = {
+  manhole: 2.6, fence: 3.8, shaft: 2.6, pipe: 4,
+};
+const SAY = {
+  manhole: 'Drop into', fence: 'Through to', shaft: 'Climb up to', pipe: 'Out to',
+};
 
 export const wayLabel = (way) => `${SAY[way.kind]} ${PLACES[way.to].the}`;
 

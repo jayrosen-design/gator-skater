@@ -7,7 +7,7 @@ import { makeTextures } from './textures.js';
 import { buildScene } from './scene.js';
 import { Gator } from './gator.js';
 import { Items } from './items.js';
-import { Effects } from './effects.js';
+import { Effects, Motes } from './effects.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -24,6 +24,7 @@ import { Crowd } from './crowd.js';
 import { Officer, Struggle } from './officer.js';
 import { People } from './people.js';
 import { Riders } from './riders.js';
+import { Post } from './post.js';
 import { Rides } from './rides.js';
 import { arrival, plantWays, wayNear } from './ways.js';
 import { tagSheet, wearMap } from './wear.js';
@@ -41,6 +42,7 @@ const CONFETTI = [[0.77, 0.34, 0.43], [0.79, 0.61, 0.25], [0.54, 0.58, 0.35], [0
 const WATER = [[0.55, 0.62, 0.6], [0.8, 0.85, 0.82]];
 
 // Lowers the resolution when frames run long, and restores it when they do not.
+// The film look goes first, and does not come back until the page is reloaded.
 class Quality {
   constructor(renderer) {
     this.renderer = renderer;
@@ -48,6 +50,7 @@ class Quality {
     this.ratio = this.max;
     this.sum = 0;
     this.count = 0;
+    this.fancy = high;
     renderer.setPixelRatio(this.ratio);
   }
 
@@ -60,6 +63,10 @@ class Quality {
     this.sum = 0;
     this.count = 0;
     let next = this.ratio;
+    if (mean > 24 && this.fancy) {
+      this.fancy = false;
+      return;
+    }
     if (mean > 21) next = Math.max(0.6, this.ratio * 0.85);
     else if (mean < 17.2 && this.ratio < this.max) next = Math.min(this.max, this.ratio * 1.06);
     if (next !== this.ratio) {
@@ -78,6 +85,7 @@ class Game {
     this.items = new Items();
     this.errand = new Items(); // what a job asks you to fetch
     this.effects = new Effects();
+    this.motes = new Motes(high ? 260 : 110);
     this.sk = new Skater(MAPS.campus.build());
     this.chase = new ChaseCamera(this.sk.world, calm);
     this.sound = new Sound(this.save.data.settings);
@@ -85,6 +93,7 @@ class Game {
     this.hud = new Hud(this);
     this.front = new Front(this);
     this.quality = new Quality(renderer);
+    if (high) this.post = new Post(renderer);
     this.mode = 'title';
     this.clock = 0;
     this.last = performance.now();
@@ -121,7 +130,7 @@ class Game {
       setTimeout(resolve, 60); // let the cover appear first
     });
     if (this.stage) {
-      this.stage.scene.remove(this.gator.root, this.items.group, this.errand.group, this.effects.points);
+      this.stage.scene.remove(this.gator.root, this.items.group, this.errand.group, this.effects.points, this.motes.points);
       this.people.dispose();
       this.stage.dispose();
     }
@@ -133,18 +142,19 @@ class Game {
     });
     this.sk.world = world;
     this.chase.world = world;
-    this.stage.scene.add(this.gator.root, this.items.group, this.errand.group, this.effects.points);
+    this.stage.scene.add(this.gator.root, this.items.group, this.errand.group, this.effects.points, this.motes.points);
+    this.motes.suit(this.stage.mood.air || 'dust');
     const { spots, count } = this.map.people;
     this.nav = new Nav(world);
     this.crowd = new Crowd(world, this.nav, { spots }, high ? count : Math.round(count * 0.7));
     this.officer = new Officer(world, this.nav, this.crowd.spots);
     this.people = new People([...this.crowd.people, this.officer], high ? 8 : 4);
-    this.cast = new Cast(world, this.tex);
+    this.cast = new Cast(world, this.tex, high);
     this.actors = new Group();
     // Other skaters, fewer of them on small machines.
     const locals = this.map.riders || [];
     this.riders = new Riders(world, high ? locals : locals.filter((r, i) => r.rival || i % 3 < 2));
-    this.rides = new Rides(this.riders.list, this.tex);
+    this.rides = new Rides(this.riders.list, this.tex, high);
     this.actors.add(this.people.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
     this.indoors = 0;
@@ -344,7 +354,14 @@ class Game {
   draw() {
     this.stage.dome.position.copy(this.chase.camera.position);
     this.renderer.toneMappingExposure = this.stage.mood.exposure * (1 + this.indoors * 0.45);
-    this.renderer.render(this.stage.scene, this.chase.camera);
+    if (!this.post || !this.quality.fancy) {
+      this.renderer.render(this.stage.scene, this.chase.camera);
+      return;
+    }
+    const { sun, glow, shafts = 0.5 } = this.stage.mood;
+    this.post.render(this.stage.scene, this.chase.camera, {
+      sun, beam: glow.map((v) => v * shafts), time: this.clock, rush: calm || this.mode === 'title' ? 0 : Math.max(0, Math.min(1, (this.sk.speed - 9) / 9)),
+    });
   }
 
   advance(dt) {
@@ -388,6 +405,7 @@ class Game {
     this.errand.update(dt);
     this.bystanders(dt);
     this.effects.update(dt);
+    this.motes.update(this.clock, this.renderer.domElement.height);
     this.stage.update(this.clock, dt);
     // Eyes adjust to a roof overhead.
     const { room } = this.chase;

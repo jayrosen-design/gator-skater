@@ -126,7 +126,7 @@ export class Rider {
   }
 
   // One trick per jump, let go in good time.
-  air(dt) {
+  air() {
     const { sk, state } = this;
     if (!this.wasAir) {
       this.wasAir = true;

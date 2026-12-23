@@ -34,7 +34,7 @@ const PROPS = {
 };
 
 export class Cast {
-  constructor(world, tex) {
+  constructor(world, tex, high) {
     this.group = new Group();
     this.marks = new Group(); // floats above it all, and throws no shade
     this.group.add(this.marks);
@@ -46,7 +46,7 @@ export class Cast {
       color: 0xe0486c, emissive: 0xc42a50, emissiveIntensity: 0.7, roughness: 0.3,
     });
     this.members = JOBS[world.id].map((job) => {
-      const animal = new Animal(job.id, tex, world);
+      const animal = new Animal(job.id, tex, world, high);
       const [x, y, z, yaw] = job.at;
       animal.root.position.set(x, y, z);
       animal.root.rotation.y = yaw;

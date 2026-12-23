@@ -366,7 +366,7 @@ function batStream(kit) {
 }
 
 function dress(kit, world) {
-  const { m, sign } = kit;
+  const { m } = kit;
   HOUSES.forEach(([x, z, kind]) => batHouse(m, x, z, kind));
   world.solids.forEach((s) => {
     if (s.look === 'chapel') chapel(m, s);
@@ -436,6 +436,7 @@ export const lake = {
     high: [0.1, 0.11, 0.34],
     glow: [1, 0.62, 0.3],
     clouds: [[0.42, 0.3, 0.42], [1.3, 0.66, 0.42]],
-    exposure: 1.06,
+    exposure: 1.16,
+    air: 'firefly',
   },
 };

@@ -484,6 +484,7 @@ export const depot = {
     high: [0.3, 0.46, 0.52],
     glow: [1, 0.9, 0.66],
     clouds: [[0.62, 0.68, 0.68], [1.16, 1.14, 1.02]],
-    exposure: 0.94,
+    exposure: 1.02,
+    air: 'mist',
   },
 };

@@ -567,7 +567,7 @@ export const norman = {
   paint,
   dress,
   landmarks: ['shelf', 'lowShelf', 'stage', 'counter', 'cafeTable', 'readingTable', 'desk', 'trophies'],
-  mood: { sun: [-0.62, 0.62, -0.4], below: 0x8a7763 },
+  mood: { sun: [-0.62, 0.62, -0.4], below: 0x8a7763, air: 'leaf' },
   loading: 'Regrowing the oak',
   title: [2, 0, -40, Math.PI],
   treeline: [90, 92],

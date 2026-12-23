@@ -12,7 +12,7 @@ import { PLACES, WAYS } from './ways.js';
 
 const TABS = [['map', 'Map'], ['spots', 'Spots'], ['crew', 'Crew'], ['skills', 'How to']];
 const TINTS = {
-  library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', possum: 'pink',
+  library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', jam: 'pink',
 };
 const DEVICES = [['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']];
 const PROMPTS = {

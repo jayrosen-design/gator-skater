@@ -381,6 +381,14 @@ export class Gator {
     });
     if (glow) material.emissive.setRGB(...glow);
     material.normalScale.set(0.85, 0.85);
+    // Wet back: the sky catches every edge of it, so the gator always stands out.
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2);
+        float upward = saturate((vec4(normal, 0.0) * viewMatrix).y * 0.7 + 0.45);
+        outgoingLight += (diffuseColor.rgb * 1.3 + vec3(0.05, 0.045, 0.03)) * rim * upward * (ambientLightColor + 1.1);
+        #include <opaque_fragment>`);
+    };
     let geometry = HIDES[key];
     if (tone) {
       geometry = geometry.clone();

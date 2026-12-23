@@ -415,7 +415,7 @@ export const RUNS = [
     ],
   },
   {
-    id: 'possum',
+    id: 'jam',
     map: 'possum',
     name: 'Possum Creek',
     place: 'Possum Creek Skatepark, jam night',

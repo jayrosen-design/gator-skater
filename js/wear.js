@@ -114,6 +114,22 @@ export function weather(material, kind, wear, tile = 0) {
   return material;
 }
 
+// Haze that glows round the sun, on every lit surface.
+export function sunHaze() {
+  if (ShaderChunk.fog_fragment.includes('toSun')) return;
+  ShaderChunk.fog_fragment = ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
+    vec3 haze = fogColor;
+    #if defined( LAMBERT ) || defined( STANDARD )
+    #if NUM_DIR_LIGHTS > 0
+      float toSun = max( 0.0, dot( normalize( - vViewPosition ), directionalLights[ 0 ].direction ) );
+      haze += directionalLights[ 0 ].color * ( 0.05 * pow( toSun, 3.0 ) + 0.09 * pow( toSun, 16.0 ) );
+      fogFactor = min( 1.0, fogFactor * ( 1.0 + 0.6 * pow( toSun, 4.0 ) ) );
+    #endif
+    #endif
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, haze, fogFactor );`);
+  if (!ShaderChunk.fog_fragment.includes('toSun')) throw new Error('Unexpected three.js fog shader');
+}
+
 // Old film: loud colours fade most, black turns to charcoal, white to bone.
 export function fadeFilm() {
   if (ShaderChunk.tonemapping_fragment.includes('loud')) return;

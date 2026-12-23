@@ -10,7 +10,9 @@ import { Batch } from './batch.js';
 import { place } from './buildings.js';
 import { drawCeilings, drawWalls } from './interiors.js';
 import { mulberry, signTexture } from './textures.js';
-import { drawTags, fadeFilm, weather } from './wear.js';
+import {
+  drawTags, fadeFilm, sunHaze, weather,
+} from './wear.js';
 import { drawWays } from './ways.js';
 import { LIP_ANGLE } from './world.js';
 
@@ -28,7 +30,7 @@ const DAY = {
   high: [0.2, 0.32, 0.45], // sky overhead
   glow: [1, 0.86, 0.66],
   clouds: [[0.52, 0.57, 0.66], [1.22, 1.14, 1.02]],
-  exposure: 0.92,
+  exposure: 1.02,
 };
 const FIELD = 150; // metres covered by the ground mask
 const FLUSH = new Set(['none', 'ground', 'bleachers']); // no contact shadow
@@ -137,12 +139,26 @@ function buildSky(renderer, scene, mood) {
 }
 
 // Cards are lit by their stored normals on both sides, or half would go black.
-const twoSided = (material) => {
+// `sway` is how far, in metres, a breeze moves the tips.
+const breeze = { value: 0 };
+const twoSided = (material, sway = 0) => {
   material.side = DoubleSide;
   material.onBeforeCompile = (shader) => {
+    if (sway) {
+      shader.uniforms.breeze = breeze;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float breeze;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          {
+            vec3 root = (instanceMatrix * vec4(position, 1.0)).xyz;
+            float gust = 0.6 + 0.4 * sin(breeze * 0.37 + root.x * 0.05);
+            transformed.xz += ${sway.toFixed(3)} * gust * vec2(sin(breeze * 1.7 + root.x * 0.9 + root.y * 1.3), cos(breeze * 1.3 + root.z * 0.8 + root.y)) * ${sway < 0.04 ? 'position.y * 9.0' : '1.0'};
+          }`);
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
+  material.customProgramCacheKey = () => `leafy-${sway}`;
   return material;
 };
 
@@ -701,7 +717,9 @@ function plantTrees(map, world, tex, scene, high) {
     statics.push(mesh);
     return mesh;
   };
-  const leafy = (map, color) => twoSided(new MeshLambertMaterial({ map, color, alphaTest: 0.42 }));
+  const leafy = (map, color, sway = 0.045) => twoSided(new MeshLambertMaterial({
+    map, color, alphaTest: 0.42, alphaToCoverage: true,
+  }), sway);
   const rand = mulberry(9);
   const far = [];
   const count = map.treeline === null ? 0 : (high && 46) || 26;
@@ -722,7 +740,7 @@ function plantTrees(map, world, tex, scene, high) {
     }), all);
     spread(oak.leaves, leafy(tex.leaves, 0xffffff), all);
   }
-  if (oaks.length) spread(oak.moss, leafy(tex.moss, 0xc9cbb6), oaks).receiveShadow = false;
+  if (oaks.length) spread(oak.moss, leafy(tex.moss, 0xc9cbb6, 0.1), oaks).receiveShadow = false;
   const swamp = world.props.filter((p) => p.kind === 'cypress');
   if (swamp.length) {
     const cypress = cypressGeometry(high ? 170 : 100);
@@ -730,7 +748,7 @@ function plantTrees(map, world, tex, scene, high) {
       map: tex.bark.map, normalMap: tex.bark.normalMap, roughness: 1, vertexColors: true, color: 0xd8cdbd,
     }), swamp);
     spread(cypress.leaves, leafy(tex.leaves, 0xc8d8a0), swamp);
-    spread(cypress.moss, leafy(tex.moss, 0xc9cbb6), swamp).receiveShadow = false;
+    spread(cypress.moss, leafy(tex.moss, 0xc9cbb6, 0.1), swamp).receiveShadow = false;
   }
   const palms = world.props.filter((p) => p.kind === 'palm');
   if (!palms.length) return statics;
@@ -764,8 +782,8 @@ function plantGrass(world, scene) {
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3));
-  const count = 9000;
-  const mesh = new InstancedMesh(g, twoSided(new MeshLambertMaterial({ vertexColors: true })), count);
+  const count = 20000;
+  const mesh = new InstancedMesh(g, twoSided(new MeshLambertMaterial({ vertexColors: true }), 0.03), count);
   const spot = new Object3D();
   const { lawn } = world;
   let n = 0;
@@ -865,6 +883,7 @@ const pause = () => new Promise((resolve) => {
 export async function buildScene(map, world, tex, renderer, high, onProgress = () => {}) {
   patchSunShadows();
   fadeFilm();
+  sunHaze();
   const mood = { ...DAY, ...map.mood };
   mood.sun = new Vector3(...mood.sun).normalize();
   const scene = new Scene();
@@ -967,6 +986,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
     dome,
     mood,
     update(time, dt) {
+      breeze.value = time;
       ticks.forEach((fn) => fn(time, dt));
     },
     // The big shadow map is drawn on the first frame, then never again.

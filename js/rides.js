@@ -1,11 +1,12 @@
 // The bodies of everybody else on a skateboard: light alligators, and small
 // animals whose head, tail and board move as separate pieces.
 import {
-  Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Sphere, Vector3,
+  Frustum, Group, Matrix4, Mesh, Sphere, Vector3,
 } from '../vendor/three.module.min.js';
 import { MODELS } from './animals.js';
 import { Gator, plainBoard } from './gator.js';
-import { mix } from './sculpt.js';
+import { pelt } from './pelt.js';
+import { DETAIL, mix } from './sculpt.js';
 
 const TAU = Math.PI * 2;
 const FAR = 75;
@@ -31,11 +32,10 @@ const PAINT = {
 const DECK = 0.15;
 
 const shapes = {};
-const material = (rough) => new MeshStandardMaterial({ vertexColors: true, roughness: rough });
 
 // Moves like the player's gator does, with fewer joints.
 class Critter {
-  constructor(kind, size = 1) {
+  constructor(kind, size, high) {
     this.root = new Group();
     this.root.scale.setScalar(1.2 * size);
     this.tilt = new Group();
@@ -45,24 +45,27 @@ class Critter {
     this.board.add(plainBoard(PAINT[kind]));
     this.body = new Group();
     this.tilt.add(this.board, this.body);
+    DETAIL.fine = true;
     if (!shapes[kind]) shapes[kind] = MODELS[kind][0]();
     const model = shapes[kind];
     const [scale, lift] = SEAT[kind];
     this.seat = DECK + lift;
-    const skin = material(kind === 'possum' ? 0.95 : 0.5);
+    const coat = pelt(kind, high);
     const add = (sculpt, pivot = [0, 0, 0]) => {
-      const part = new Mesh(sculpt.geometry().translate(...pivot.map((v) => -v)), skin);
+      const part = new Mesh(sculpt.geometry().translate(...pivot.map((v) => -v)), coat.skin);
       part.position.set(...pivot).multiplyScalar(scale);
       part.scale.setScalar(scale);
       part.castShadow = true;
       part.receiveShadow = true;
       part.frustumCulled = false;
+      coat.grow(part);
       this.body.add(part);
       return part;
     };
     add(model.body);
     this.head = add(model.head, model.pivot);
     if (model.tail) this.tail = add(model.tail, model.tailPivot);
+    DETAIL.fine = false;
     this.time = size * 7;
     this.pose = {
       roll: 0, pitch: 0, crouch: 0, lift: 0, push: 0, look: 0, boardPitch: 0,
@@ -119,11 +122,11 @@ const m1 = new Matrix4();
 const ball = new Sphere(new Vector3(), 2);
 
 export class Rides {
-  constructor(list, tex) {
+  constructor(list, tex, high) {
     this.group = new Group();
     this.list = list.map((rider) => {
       const { kind, look, size = 1 } = rider;
-      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: true }) : new Critter(kind, size);
+      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: true }) : new Critter(kind, size, high);
       if (kind === 'gator') model.root.scale.multiplyScalar(size);
       this.group.add(model.root);
       return { rider, model };

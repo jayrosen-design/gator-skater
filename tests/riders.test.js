@@ -13,7 +13,9 @@ Object.values(MAPS).filter((m) => m.riders).forEach((map) => {
     const player = new Skater(world, rng(5));
     player.spawn(...map.title);
     const riders = new Riders(world, map.riders, rng(11));
-    const tally = riders.list.map(() => ({ tricks: 0, laps: 0, still: 0, bails: 0, grinds: 0 }));
+    const tally = riders.list.map(() => ({
+      tricks: 0, laps: 0, still: 0, bails: 0, grinds: 0,
+    }));
     const under = {};
     for (let i = 0; i < 90 / DT; i += 1) {
       riders.update(DT, player);

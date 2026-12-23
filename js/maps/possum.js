@@ -130,11 +130,24 @@ function paint({
   text('SKATE JAM', 23.4, -12.6, 1.6, 0, 'rgba(230,218,192,0.6)', HAND);
   for (let i = 0; i < 9; i += 1) line([[-30 + i * 7.5, -36.4], [-26 + i * 7.5, -36.4]], 0.16, 'rgba(199,155,67,0.8)');
   // Pools of light under the lamps, darkness between them.
-  const lit = g.createRadialGradient(X(0), X(-6), L(18), X(0), X(-6), L(62));
-  lit.addColorStop(0, 'rgba(8,10,20,0)');
-  lit.addColorStop(1, 'rgba(8,10,20,0.62)');
-  g.fillStyle = lit;
-  g.fillRect(0, 0, L(150), L(150));
+  const night = document.createElement('canvas');
+  night.width = 512;
+  night.height = 512;
+  const n = night.getContext('2d');
+  const k = 512 / 150;
+  n.fillStyle = 'rgba(12,13,30,0.66)';
+  n.fillRect(0, 0, 512, 512);
+  n.globalCompositeOperation = 'destination-out';
+  [[-26, -20, 15], [0, -14, 13], [24, -20, 16], [0, 22, 15], [0, 4, 10], [44, -2, 11], [-20, -39, 13], [20, -39, 13], [-44, 22, 9]].forEach(([x, z, r]) => {
+    const [cx, cz] = [(x + 75) * k, (z + 75) * k];
+    const pool = n.createRadialGradient(cx, cz, 0, cx, cz, r * k);
+    pool.addColorStop(0, 'rgba(0,0,0,0.95)');
+    pool.addColorStop(0.55, 'rgba(0,0,0,0.6)');
+    pool.addColorStop(1, 'rgba(0,0,0,0)');
+    n.fillStyle = pool;
+    n.fillRect(0, 0, 512, 512);
+  });
+  g.drawImage(night, 0, 0, L(150), L(150));
 }
 
 // Rows of planks on a steel frame, going up and back.
@@ -338,8 +351,8 @@ export const possum = {
   mood: {
     sun: [0.34, 0.86, 0.38],
     light: 0xfff0d6,
-    strength: 3.4,
-    above: 0x44588c,
+    strength: 3,
+    above: 0x5468a4,
     below: 0x3a3630,
     ambient: 0.62,
     haze: 0x0c1120,

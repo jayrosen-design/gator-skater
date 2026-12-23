@@ -351,11 +351,39 @@ class Poser {
 }
 
 // ------------------------------------------------------------------ shaders
+// Folds and a weave on anything worn, and a soft edge of light on everybody.
+const weave = (shader) => {
+  const s = shader;
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', `#include <common>
+      varying vec3 vPlace;
+      varying float vCloth;
+      float folds(vec3 p) {
+        float a = sin(p.y * 31.0 + sin(p.x * 17.0 + p.z * 9.0) * 1.9);
+        float b = sin(p.y * 13.0 - p.x * 22.0 + sin(p.z * 21.0) * 1.4);
+        return a * 0.55 + b * 0.45;
+      }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float fold = folds(vPlace);
+      diffuseColor.rgb *= 1.0 + vCloth * (fold * 0.1 + sin(vPlace.x * 900.0) * sin(vPlace.y * 900.0) * 0.05);`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        vec2 e = vec2(0.004, 0.0);
+        vec3 slope = vec3(folds(vPlace + e.xyy), folds(vPlace + e.yxy), folds(vPlace + e.yyx)) - fold;
+        normal = normalize(normal - (viewMatrix * vec4(slope, 0.0)).xyz * vCloth * 1.5);
+      }`)
+    .replace('#include <opaque_fragment>', `
+      float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+      outgoingLight += (diffuseColor.rgb + 0.02) * rim * (0.35 + vCloth * 0.45);
+      #include <opaque_fragment>`);
+};
+
 const patch = (material, uniforms) => {
   const m = material;
   m.onBeforeCompile = (shader) => {
     const s = shader;
     Object.assign(s.uniforms, uniforms);
+    if (m.isMeshStandardMaterial) weave(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         uniform highp sampler2D troupe;
@@ -378,7 +406,10 @@ const patch = (material, uniforms) => {
         vec4 at = vec4(position, 1.0);
         vec3 transformed = worn() ? vec3(dot(rows[0], at), dot(rows[1], at), dot(rows[2], at)) : vec3(0.0, -90.0, 0.0);`)
       .replace('#include <color_vertex>', `#include <color_vertex>
-        if (rig.w < ${TINTS}.0 - 0.5) vColor.rgb *= bodyTexel(int(rig.w)).rgb;`);
+        if (rig.w < ${TINTS}.0 - 0.5) vColor.rgb *= bodyTexel(int(rig.w)).rgb;
+        ${m.isMeshStandardMaterial ? `vPlace = position;
+        vCloth = abs(rig.w - 1.5) < 0.6 || (rig.w > 5.5 && rig.w < 7.5) ? 1.0 : 0.0;` : ''}`)
+      .replace('#include <common>', m.isMeshStandardMaterial ? '#include <common>\nvarying vec3 vPlace;\nvarying float vCloth;' : '#include <common>');
   };
   return m;
 };

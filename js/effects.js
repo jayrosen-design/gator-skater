@@ -1,6 +1,6 @@
 // One pooled particle system for dust, sparks, pages and confetti.
 import {
-  BufferAttribute, BufferGeometry, Points, ShaderMaterial,
+  AdditiveBlending, BufferAttribute, BufferGeometry, NormalBlending, Points, ShaderMaterial,
 } from '../vendor/three.module.min.js';
 
 const MAX = 360;
@@ -81,5 +81,69 @@ export class Effects {
     a.position.needsUpdate = true;
     a.color.needsUpdate = true;
     a.size.needsUpdate = true;
+  }
+}
+
+// What hangs in the air: [colour, size, opacity, fall, glows].
+const AIR = {
+  dust: [[1, 0.92, 0.74], 0.028, 0.5, 0.02, true],
+  leaf: [[0.42, 0.33, 0.14], 0.075, 0.9, 0.35, false],
+  firefly: [[1.5, 1.7, 0.5], 0.06, 1, 0, true],
+  mist: [[0.86, 0.92, 0.88], 0.05, 0.4, 0.05, true],
+};
+const ROOM = 18; // metres of air around the camera that hold any
+
+// Specks that drift past the camera. They live in a box that wraps round it,
+// so there is always the same handful, and only the graphics card moves them.
+export class Motes {
+  constructor(count) {
+    const g = new BufferGeometry();
+    const at = Float32Array.from({ length: count * 3 }, () => Math.random());
+    g.setAttribute('position', new BufferAttribute(at, 3));
+    this.uniforms = {
+      time: { value: 0 }, tint: { value: AIR.dust[0] }, look: { value: [0.03, 0.5, 0.02, 0] }, tall: { value: 600 },
+    };
+    this.material = new ShaderMaterial({
+      uniforms: this.uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        uniform float time, tall;
+        uniform vec4 look; // size, opacity, fall, blink
+        varying float lit;
+        void main() {
+          vec3 seed = position;
+          vec3 p = position * ${ROOM}.0;
+          p += vec3(sin(time * 0.31 + seed.y * 40.0) * 0.8 + time * 0.12, sin(time * 0.43 + seed.x * 40.0) * 0.3 - time * look.z, cos(time * 0.27 + seed.z * 40.0) * 0.8);
+          p = mod(p - cameraPosition, ${ROOM}.0) - ${(ROOM / 2).toFixed(1)} + cameraPosition;
+          vec4 eye = viewMatrix * vec4(p, 1.0);
+          float d = length(eye.xyz);
+          lit = look.y * smoothstep(${(ROOM / 2).toFixed(1)}, ${(ROOM / 4).toFixed(1)}, d) * smoothstep(0.4, 1.4, d);
+          lit *= mix(0.55 + 0.45 * sin(time * 1.3 + seed.x * 60.0), smoothstep(0.2, 0.9, sin(time * 1.6 + seed.x * 60.0)), look.w);
+          gl_PointSize = look.x * tall / max(0.3, -eye.z);
+          gl_Position = projectionMatrix * eye;
+        }`,
+      fragmentShader: `
+        uniform vec3 tint;
+        varying float lit;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          gl_FragColor = vec4(tint, lit * smoothstep(1.0, 0.1, d));
+        }`,
+    });
+    this.points = new Points(g, this.material);
+    this.points.frustumCulled = false;
+  }
+
+  suit(kind) {
+    const [tint, size, opacity, fall, glows] = AIR[kind];
+    this.uniforms.tint.value = tint;
+    this.uniforms.look.value = [size, opacity, fall, kind === 'firefly' ? 1 : 0];
+    this.material.blending = glows ? AdditiveBlending : NormalBlending;
+  }
+
+  update(time, tall) {
+    this.uniforms.time.value = time;
+    this.uniforms.tall.value = tall;
   }
 }

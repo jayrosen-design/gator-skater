@@ -1,10 +1,11 @@
 // The animals who hand out jobs. Each is a group facing +z with its feet at
 // y = 0, and `parts` for whatever moves.
-import { Group, Mesh, MeshStandardMaterial } from '../vendor/three.module.min.js';
+import { Group, Mesh } from '../vendor/three.module.min.js';
 import { Gator } from './gator.js';
 import { MORE } from './critters.js';
+import { pelt } from './pelt.js';
 import {
-  BLACK, Sculpt, eye, mix,
+  BLACK, DETAIL, Sculpt, eye, mix,
 } from './sculpt.js';
 import { Skater } from './skater.js';
 
@@ -28,10 +29,10 @@ function wader(o) {
       body.loft([[x * 0.6, 0.96, -0.3, 0.03, 0.02], [x, 0.93, -0.45, 0.028, 0.016], [x * 1.4, 0.76, -0.58, 0.008, 0.008]], mix(o.wing, o.flight, i % 2 ? 0.2 : 0.6), { sides: 6 });
     }
   } else {
-    for (let i = 0; i < 7; i += 1) body.loft([[(i - 3) * 0.022, 0.98, 0.24, 0.014], [(i - 3) * 0.028, 0.84, 0.27, 0.008], [(i - 3) * 0.03, 0.72, 0.24, 0.002]], i % 2 ? [0.75, 0.76, 0.76] : [0.3, 0.33, 0.38], { sides: 5 });
+    for (let i = 0; i < 7; i += 1) body.loft([[(i - 3) * 0.022, 0.98, 0.24, 0.014], [(i - 3) * 0.028, 0.84, 0.27, 0.008], [(i - 3) * 0.03, 0.72, 0.24, 0.002]], mix(o.plumes, o.flight, i % 2 ? 0 : 0.6), { sides: 5 });
   }
   // Head and neck turn as one, from the base of the neck.
-  head.loft(o.neck, (b, s, u) => (b < -0.55 && Math.floor(u * 22) % 2 && !o.bustle ? [0.09, 0.09, 0.1] : mix(o.throat, o.neckTone, b * 0.7 + 0.5)), { sides: 11 });
+  head.loft(o.neck, (b, s, u) => (b < -0.55 && Math.floor(u * 22) % 2 && o.striped ? [0.09, 0.09, 0.1] : mix(o.throat, o.neckTone, b * 0.7 + 0.5)), { sides: 11 });
   const [, hy, hz] = o.neck[o.neck.length - 1];
   head.loft([[0, hy + 0.01, hz - 0.08, 0.02], [0, hy + 0.02, hz - 0.03, 0.046, 0.05], [0, hy + 0.02, hz + 0.04, 0.045, 0.048], [0, hy, hz + 0.1, 0.024, 0.026]], (b) => (b > 0.35 ? o.crown : o.face), { sides: 12 });
   head.loft([[0, hy + 0.002, hz + 0.09, 0.02, 0.022], [0, hy - 0.004, hz + 0.18, 0.013, 0.015], ...(o.spoon ? [
@@ -61,6 +62,8 @@ const heron = () => wader({
   iris: [0.95, 0.75, 0.1],
   bill: 0.27,
   plume: true,
+  striped: true,
+  plumes: [0.75, 0.76, 0.76],
   neck: [[0, 0.98, 0.18, 0.075], [0, 1.08, 0.3, 0.052], [0, 1.2, 0.3, 0.038], [0, 1.32, 0.19, 0.034], [0, 1.45, 0.17, 0.034], [0, 1.55, 0.25, 0.034]],
 });
 
@@ -79,6 +82,7 @@ const spoonbill = () => wader({
   billTone: [0.44, 0.45, 0.39],
   iris: [0.7, 0.05, 0.04],
   spoon: true,
+  plumes: [0.85, 0.5, 0.53],
   neck: [[0, 0.98, 0.18, 0.075], [0, 1.07, 0.3, 0.054], [0, 1.17, 0.33, 0.04], [0, 1.28, 0.26, 0.036], [0, 1.38, 0.24, 0.036], [0, 1.45, 0.3, 0.036]],
 });
 
@@ -202,7 +206,7 @@ function squirrel() {
   head.ball(0, 0.472, 0.183, 0.012, [0.2, 0.08, 0.07]);
   // An acorn, held close.
   body.ball(0, 0.265, 0.175, 0.034, [0.42, 0.2, 0.07], 1.25);
-  body.loft([[0, 0.285, 0.175, 0.04], [0, 0.305, 0.175, 0.034], [0, 0.32, 0.175, 0.006]], [0.17, 0.1, 0.05], { sides: 8 });
+  body.loft([[0, 0.285, 0.175, 0.04], [0, 0.305, 0.175, 0.034], [0, 0.32, 0.175, 0.006]], [0.17, 0.1, 0.05], { sides: 8, bald: true });
   const plume = [[0, 0.05, -0.14, 0.04], [0, 0.07, -0.25, 0.09, 0.06], [0, 0.2, -0.33, 0.13, 0.08], [0, 0.4, -0.32, 0.15, 0.09], [0, 0.58, -0.27, 0.15, 0.09], [0, 0.71, -0.29, 0.13, 0.08], [0, 0.75, -0.39, 0.09, 0.06], [0, 0.69, -0.45, 0.02]];
   tail.loft(plume, (b, s) => mix(FUR, [0.75, 0.72, 0.68], (Math.abs(s) - 0.55) * 2.6), { sides: 14 });
   return {
@@ -217,9 +221,9 @@ function bat() {
   const FUR = [0.13, 0.085, 0.06];
   const SKIN = [0.045, 0.034, 0.034];
   const WOOD = [0.24, 0.15, 0.085];
-  body.loft([[0.42, 0, 0, 0.055], [0.42, 1.95, 0, 0.05]], WOOD, { sides: 8 });
-  body.loft([[0.5, 1.82, 0, 0.045], [-0.3, 1.82, 0, 0.04]], WOOD, { sides: 8, flat: true });
-  body.loft([[0.42, 1.5, 0, 0.03], [0.2, 1.8, 0, 0.03]], WOOD, { sides: 6, flat: true });
+  body.loft([[0.42, 0, 0, 0.055], [0.42, 1.95, 0, 0.05]], WOOD, { sides: 8, bald: true });
+  body.loft([[0.5, 1.82, 0, 0.045], [-0.3, 1.82, 0, 0.04]], WOOD, { sides: 8, flat: true, bald: true });
+  body.loft([[0.42, 1.5, 0, 0.03], [0.2, 1.8, 0, 0.03]], WOOD, { sides: 6, flat: true, bald: true });
   body.loft([[0, 1.62, 0, 0.03], [0, 1.52, 0, 0.09, 0.08], [0, 1.36, 0.01, 0.12, 0.105], [0, 1.2, 0.015, 0.105, 0.095], [0, 1.1, 0.02, 0.06]], (b) => mix([0.24, 0.17, 0.12], FUR, b + 0.6), { sides: 12 });
   [-1, 1].forEach((k) => {
     body.loft([[k * 0.03, 1.6, 0, 0.016], [k * 0.035, 1.76, 0, 0.012], [k * 0.035, 1.855, 0.01, 0.014]], SKIN, { sides: 6 });
@@ -241,6 +245,7 @@ function shelled(o) {
   const rows = 7;
   const cols = 20;
   // A dome of scutes, darker along the seams.
+  body.pile = 0.01;
   const ids = [];
   for (let i = 0; i <= rows; i += 1) {
     ids.push([]);
@@ -323,7 +328,7 @@ const KIN = {
 };
 
 export class Animal {
-  constructor(id, tex, world) {
+  constructor(id, tex, world, high) {
     this.root = new Group();
     this.look = 0;
     this.nod = 0;
@@ -337,7 +342,8 @@ export class Animal {
       this.root.add(this.gator.root);
       return;
     }
-    this.material = new MeshStandardMaterial({ vertexColors: true, roughness: id === 'crows' ? 0.38 : 0.82 });
+    this.coat = pelt(id, high);
+    DETAIL.fine = true;
     if (id === 'crows') {
       const flock = crow();
       this.assemble(flock, 1.05, 0, 0, 0.1);
@@ -347,6 +353,7 @@ export class Animal {
       const [model, scale] = MODELS[id];
       this.assemble(model(), scale, 0, 0, 0);
     }
+    DETAIL.fine = false;
   }
 
   assemble(model, scale, x, z, yaw) {
@@ -355,10 +362,11 @@ export class Animal {
     group.rotation.y = yaw;
     group.scale.setScalar(scale);
     const add = (sculpt, pivot = [0, 0, 0]) => {
-      const mesh = new Mesh(sculpt.geometry().translate(...pivot.map((v) => -v)), this.material);
+      const mesh = new Mesh(sculpt.geometry().translate(...pivot.map((v) => -v)), this.coat.skin);
       mesh.position.set(...pivot);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      this.coat.grow(mesh);
       group.add(mesh);
       return mesh;
     };

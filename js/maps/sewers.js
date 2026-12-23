@@ -8,7 +8,7 @@ import { place } from '../buildings.js';
 import { mulberry } from '../textures.js';
 import { surface } from '../water.js';
 import {
-  World, N, S, E, W,
+  World, N, S, W,
 } from '../world.js';
 
 const LEVEL = -0.32;
@@ -133,8 +133,7 @@ function paint({
     for (let i = 0; i < 46; i += 1) {
       const t = rand();
       const side = Math.floor(rand() * 4);
-      const x = side < 2 ? a + (c - a) * t : (side === 2 ? a : c);
-      const z = side < 2 ? (side ? b : d) : b + (d - b) * t;
+      const [x, z] = [[a + (c - a) * t, d], [a + (c - a) * t, b], [a, b + (d - b) * t], [c, b + (d - b) * t]][side];
       pool(x, z, 0.7 + rand() * 1.8, `rgba(64,92,26,${0.3 + rand() * 0.4})`);
     }
   });
@@ -177,17 +176,17 @@ function vault(b, [x0, z0, x1, z1, axis, spring, crown]) {
   for (let i = 0; i < steps; i += 1) {
     const [xa, ya] = at(i);
     const [xb, yb] = at(i + 1);
-    const k = 0.4 + 0.2 * Math.abs(i + 0.5 - steps / 2) / (steps / 2);
-    b.poly([[xa, ya, -half], [xa, ya, half], [xb, yb, half], [xb, yb, -half]], [k, k * 0.96, k * 0.82]);
+    const k = 0.4 + 0.2 * Math.abs((2 * i + 1) / steps - 1);
+    b.poly([[xb, yb, -half], [xb, yb, half], [xa, ya, half], [xa, ya, -half]], [k, k * 0.96, k * 0.82]);
     // Ribs, every six metres or so.
     const ribs = Math.max(2, Math.round(along / 6));
     for (let r = 0; r <= ribs; r += 1) {
       const z = -half + 0.35 + ((along - 0.7) * r) / ribs;
       const [ia, ja] = at(i, 0.34);
       const [ib, jb] = at(i + 1, 0.34);
-      b.poly([[ia, ja, z - 0.3], [ia, ja, z + 0.3], [ib, jb, z + 0.3], [ib, jb, z - 0.3]], 0.72);
-      b.poly([[ia, ja, z + 0.3], [xa, ya, z + 0.3], [xb, yb, z + 0.3], [ib, jb, z + 0.3]], 0.5);
-      b.poly([[xa, ya, z - 0.3], [ia, ja, z - 0.3], [ib, jb, z - 0.3], [xb, yb, z - 0.3]], 0.5);
+      b.poly([[ib, jb, z - 0.3], [ib, jb, z + 0.3], [ia, ja, z + 0.3], [ia, ja, z - 0.3]], 0.72);
+      b.poly([[ib, jb, z + 0.3], [xb, yb, z + 0.3], [xa, ya, z + 0.3], [ia, ja, z + 0.3]], 0.5);
+      b.poly([[xb, yb, z - 0.3], [ib, jb, z - 0.3], [ia, ja, z - 0.3], [xa, ya, z - 0.3]], 0.5);
     }
     // Over the mouths, up to whatever is next door.
     [1, -1].forEach((k2) => {
@@ -476,13 +475,14 @@ export const sewers = {
   treeline: null,
   mood: {
     sun: [0.22, 1, 0.3],
-    light: 0xd8dcae,
-    strength: 1.5,
-    above: 0x9fb48a,
-    below: 0x3a4028,
-    ambient: 1.5,
-    haze: 0x20281a,
-    fog: [10, 92],
+    light: 0xffd694,
+    strength: 2.1,
+    above: 0xa2ceb2,
+    below: 0x7c4a70,
+    ambient: 1.9,
+    haze: 0x1c3a30,
+    fog: [14, 110],
+    air: 'firefly',
     low: [0.16, 0.2, 0.11],
     high: [0.05, 0.07, 0.04],
     glow: [0.3, 0.32, 0.16],
