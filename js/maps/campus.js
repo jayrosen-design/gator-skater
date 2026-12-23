@@ -1,6 +1,7 @@
 // The central campus: Library West, the Plaza of the Americas, Century Tower
 // and Turlington Plaza.
 import { buildLandmarks, place } from '../buildings.js';
+import { bluePhone, planting } from '../scenery.js';
 import {
   World, N, S, E, W,
 } from '../world.js';
@@ -266,9 +267,17 @@ export const campus = {
   },
   build,
   mask,
-  dress({ m, sign }, world) {
+  plants: () => [
+    ...planting('azalea', [12.5, -53.7], [30.5, -53.7], 1.1),
+    ...planting('azalea', [43.5, -53.7], [61.5, -53.7], 1.1),
+    ...planting('azalea', [10.5, 45.7], [20.6, 45.7], 1.1),
+    ...planting('azalea', [35.6, 45.7], [41.6, 45.7], 1.1),
+  ],
+  dress(kit, world) {
+    const { m, sign } = kit;
     buildLandmarks(m, world, sign);
     drawSculpture(m, world);
+    bluePhone(kit, 57, 0, 46.15, Math.PI);
   },
   landmarks: ['libraryWest', 'smathers', 'auditorium', 'tower', 'marston', 'turlington', 'hallEast', 'hallWest'],
   title: [-22.6, 0, -34, 0.62],

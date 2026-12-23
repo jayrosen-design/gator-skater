@@ -6,7 +6,7 @@ import {
 import { Batch } from '../batch.js';
 import { flat, place } from '../buildings.js';
 import {
-  backdrop, boardwalk, noticeBoard, perimeter, timber,
+  backdrop, boardwalk, noticeBoard, perimeter, thicket, timber,
 } from '../scenery.js';
 import { mulberry } from '../textures.js';
 import {
@@ -169,7 +169,7 @@ function mask({
 function paint({
   rect, line, g, L, X,
 }) {
-  const DIRT = 'rgba(122,96,62,0.94)';
+  const DIRT = 'rgba(156,134,98,0.94)';
   // Trails of packed sand, then the road.
   rect(-62, -62, -48, -37, DIRT);
   rect(48, -62, 62, -37, DIRT);
@@ -179,7 +179,7 @@ function paint({
   rect(-62, 42, 62, 49, DIRT);
   rect(-48, -45.8, 48, -42.2, DIRT);
   HOUSES.forEach(([x, z]) => {
-    rect(x - 6, z - 5, x + 6, z + 5, 'rgba(94,78,58,0.96)');
+    rect(x - 6, z - 5, x + 6, z + 5, 'rgba(118,100,74,0.96)');
     g.fillStyle = 'rgba(30,22,14,0.55)'; // guano has its price
     g.beginPath();
     g.ellipse(X(x), X(z), L(3), L(2.1), 0, 0, 7);
@@ -197,7 +197,7 @@ function batHouse(m, x, z, kind) {
   const TIN = [0.55, 0.57, 0.58];
   const wide = kind === 1 ? 3.6 : 3.1;
   const tall = kind === 1 ? 3.4 : 2.7;
-  const wood = [0.52, 0.6, 0.48][kind];
+  const wood = [0.66, 0.86, 0.74][kind];
   [[-2.3, -1.4], [2.3, -1.4], [2.3, 1.4], [-2.3, 1.4]].forEach(([i, j]) => {
     m.wood.tube([[i, -0.2, j, 0.17], [i, 5.4, j, 0.15]], 8, 0.45);
     m.steel.tube([[i, 2.4, j, 0.19], [i, 3.1, j, 0.19]], 8, 0.8); // keeps snakes off
@@ -208,8 +208,20 @@ function batHouse(m, x, z, kind) {
   // Hundreds of narrow baffles, open underneath.
   const y0 = 5.2;
   const y1 = y0 + tall;
-  m.wood.box(-wide, y0, -2, wide, y1, 2, [wood, wood * 0.82, wood * 0.6], { top: false, foot: 0.7 });
-  for (let u = -wide + 0.2; u < wide; u += 0.42) m.wood.box(u - 0.03, y0, 2, u + 0.03, y1, 2.05, 0.4);
+  const grey = [wood, wood * 0.88, wood * 0.72];
+  m.wood.box(-wide, y0, -2, wide, y1, 2, grey, { top: false, foot: 0.7 });
+  for (let y = y0 + 0.24; y < y1 - 0.5; y += 0.26) {
+    [-1, 1].forEach((k) => {
+      m.wood.bar([-wide - 0.02, y, k * 2.02], [wide + 0.02, y, k * 2.02], 0.05, 0.05, wood * 0.7);
+      m.wood.bar([k * (wide + 0.02), y, -2.02], [k * (wide + 0.02), y, 2.02], 0.05, 0.05, wood * 0.7);
+    });
+  }
+  [-1, 0, 1].forEach((u) => [-1, 1].forEach((k) => m.wood.box(u * (wide - 0.08) - 0.1, y0 - 0.1, k * 2.04 - 0.05, u * (wide - 0.08) + 0.1, y1, k * 2.04 + 0.05, wood * 1.15)));
+  // A louvred slot under the eaves, to let the heat of all those bats out.
+  [-1, 1].forEach((k) => {
+    m.dark.box(-wide + 0.3, y1 - 0.46, k * 2.03 - 0.02, wide - 0.3, y1 - 0.12, k * 2.03 + 0.02, 0.4);
+    for (let y = y1 - 0.42; y < y1 - 0.14; y += 0.1) m.wood.bar([-wide + 0.3, y, k * 2.07], [wide - 0.3, y, k * 2.07], 0.06, 0.025, wood);
+  });
   for (let u = -1.8; u < 1.9; u += 0.3) {
     m.dark.box(-wide + 0.05, y0 - 0.05, u - 0.05, wide - 0.05, y0 + 0.02, u + 0.05, 0.5, { bottom: true });
   }
@@ -226,7 +238,7 @@ function batHouse(m, x, z, kind) {
   roof(-1);
   [-1, 1].forEach((k) => {
     const tri = [[k * wide, y1, 2], [k * wide, y1, -2], [k * wide, y1 + rise * 0.86, 0]];
-    m.wood.poly(k > 0 ? tri : tri.reverse(), wood);
+    m.wood.poly(k > 0 ? tri : tri.reverse(), grey);
     m.dark.box(k * wide - 0.03, y1 + 0.3, -0.35, k * wide + 0.03, y1 + 0.75, 0.35, 0.5);
   });
 }
@@ -239,40 +251,49 @@ function chapel(m, s) {
   const eave = 7;
   const top = 13.4;
   m.stone.box(-half - 1.4, 0, -w - 1.4, half + 1.4, 0.3, w + 1.4, 0.9);
-  const WARM = [0.75, 0.34, 0.09];
-  for (let i = 0; i <= 6; i += 1) {
-    const x = -half + i * 3;
-    [-1, 1].forEach((k) => {
-      m.wood.box(x - 0.2, 0.3, k * w - 0.24, x + 0.2, eave, k * w + 0.24, 0.62);
-      m.wood.bar([x, eave - 0.2, k * w], [x, top - 0.5, 0], 0.3, 0.4, 0.62);
-      m.wood.bar([x, eave - 1.6, k * w], [x, eave + 1.7, k * 1.4], 0.16, 0.2, 0.55);
-    });
-  }
+  const CYPRESS = [0.92, 0.78, 0.58];
+  const bays = 6;
+  // Boards of cypress with a tall pointed window in every bay.
   [-1, 1].forEach((k) => {
-    const wall = [[-half, 0.3, k * (w - 0.1)], [half, 0.3, k * (w - 0.1)], [half, eave, k * (w - 0.1)], [-half, eave, k * (w - 0.1)]];
-    m.glass.poly(k > 0 ? wall : wall.reverse(), 1.1);
-    // Lamplight showing through the lower panes.
-    for (let i = 0; i < 6; i += 1) {
-      const x = -half + i * 3 + 0.34;
-      const z = k * (w - 0.04);
-      const pane = [[x, 0.6, z], [x + 2.32, 0.6, z], [x + 2.32, 3, z], [x, 3, z]];
-      m.glow.poly(k > 0 ? pane : pane.reverse(), [0.5, 0.21, 0.05]);
-      for (let y = 1.4; y < eave; y += 0.95) m.wood.box(x - 0.1, y, z - 0.03, x + 2.44, y + 0.07, z + 0.05, 0.6, { bottom: true });
-      m.wood.box(x + 1.1, 0.3, z - 0.03, x + 1.2, eave, z + 0.06, 0.6);
+    place(m, s.x + k * w, 0, s.z, E * k);
+    for (let i = 0; i < bays; i += 1) {
+      const x = -half + 3 * (i + 0.5);
+      flat(m.wood, x - 1.5, 0.3, x + 1.5, eave, 0, CYPRESS);
+      for (let u = x - 1.35; u < x + 1.5; u += 0.3) m.wood.box(u - 0.02, 0.3, 0, u + 0.02, eave, 0.035, [0.6, 0.5, 0.38]);
+      const pane = [[-0.62, 1.1], [0.62, 1.1], [0.62, 4.5], [0.42, 5.3], [0, 6.1], [-0.42, 5.3], [-0.62, 4.5]];
+      m.wood.poly(pane.map(([u, y]) => [x + u * 1.28, 3.6 + (y - 3.6) * 1.07, 0.05]), 0.55);
+      m.glass.poly(pane.map(([u, y]) => [x + u, y, 0.07]), 0.9);
+      flat(m.glow, x - 0.62, 1.1, x + 0.62, 3.6, 0.075, [0.24, 0.1, 0.025]);
+      m.wood.box(x - 0.03, 1.1, 0.07, x + 0.03, 6, 0.12, 0.5);
+      for (let y = 1.9; y < 5.3; y += 0.85) m.wood.box(x - 0.6, y - 0.025, 0.07, x + 0.6, y + 0.025, 0.11, 0.5, { bottom: true });
     }
-    const slope = [[-half - 0.7, eave - 0.5, k * (w + 0.8)], [half + 0.7, eave - 0.5, k * (w + 0.8)], [half + 0.7, top, 0], [-half - 0.7, top, 0]];
-    m.steel.poly(k > 0 ? slope : [...slope].reverse(), [0.36, 0.42, 0.42]);
+    for (let i = 0; i <= bays; i += 1) m.wood.box(-half + i * 3 - 0.18, 0.3, 0, -half + i * 3 + 0.18, eave, 0.3, 0.62);
+    m.stone.box(-half - 0.1, 0.3, 0, half + 0.1, 0.95, 0.34, 0.85);
+  });
+  // The ends: a gable almost all of glass, its bars rising to a point.
+  [0, Math.PI].forEach((turn) => {
+    place(m, s.x, 0, s.z + Math.cos(turn) * half, turn);
+    const roofline = (u) => eave + (1 - Math.abs(u) / w) * (top - eave) - 0.35;
+    m.wood.poly([[-w, 0.3, 0], [w, 0.3, 0], [w, eave, 0], [0, top - 0.3, 0], [-w, eave, 0]], CYPRESS);
+    const inner = [[-2.6, 0.4], [2.6, 0.4], [2.6, 7], [1.5, 9.4], [0, 11.4], [-1.5, 9.4], [-2.6, 7]];
+    m.glass.poly(inner.map(([u, y]) => [u, y, 0.02]), 0.9);
+    flat(m.glow, -2.6, 0.4, 2.6, 5, 0.03, [0.3, 0.12, 0.03]);
+    for (let i = -3; i <= 3; i += 1) m.wood.box(i * 0.86 - 0.05, 0.4, 0.03, i * 0.86 + 0.05, 11.4 - Math.abs(i * 0.86) ** 1.25 * 1.32, 0.14, 0.45);
+    [2.9, 5, 7, 8.9].forEach((y) => m.wood.box(-Math.min(2.6, (11.4 - y) * 0.72), y - 0.05, 0.03, Math.min(2.6, (11.4 - y) * 0.72), y + 0.05, 0.12, 0.45, { bottom: true }));
+    // Arched struts carry the porch roof forward.
+    [-1, 1].forEach((k) => {
+      m.wood.bar([k * w, 0.3, 0.9], [k * w, eave, 0.9], 0.28, 0.28, 0.6);
+      m.wood.bar([k * w, eave - 2.4, 0.9], [k * w * 0.42, roofline(w * 0.42), 0.9], 0.2, 0.24, 0.6);
+      m.wood.bar([k * (w + 0.7), eave - 0.4, 0.95], [0, top - 0.1, 0.95], 0.24, 0.4, 0.55);
+    });
+    m.wood.bar([-w * 0.55, roofline(w * 0.55) - 0.1, 0.9], [w * 0.55, roofline(w * 0.55) - 0.1, 0.9], 0.2, 0.24, 0.6);
+  });
+  place(m, s.x, 0, s.z, E);
+  [-1, 1].forEach((k) => {
+    const slope = [[-half - 1.1, eave - 0.5, k * (w + 0.8)], [half + 1.1, eave - 0.5, k * (w + 0.8)], [half + 1.1, top, 0], [-half - 1.1, top, 0]];
+    m.dark.poly(k > 0 ? slope : [...slope].reverse(), [3.6, 4, 3.7]);
     m.wood.poly((k > 0 ? [...slope].reverse() : slope).map(([a, b, c]) => [a, b - 0.05, c]), 0.5);
-    for (let x = -half; x <= half; x += 0.9) m.steel.bar([x, eave - 0.48, k * (w + 0.8)], [x, top + 0.03, 0], 0.05, 0.06, [0.3, 0.35, 0.35]);
-    // Gable end with a pointed window.
-    const end = k * (half + 0.02);
-    const gable = [[end, 0.3, k * -w], [end, 0.3, k * w], [end, eave, k * w], [end, top - 0.4, 0], [end, eave, k * -w]].reverse();
-    m.glass.poly(gable, [0.9, 0.9, 0.9]);
-    for (let z = -w + 0.9; z < w; z += 1.1) {
-      m.wood.box(end - 0.06, 0.3, z - 0.05, end + 0.06, eave + (1 - Math.abs(z) / w) * (top - eave - 0.6), z + 0.05, 0.6);
-    }
-    const glow = [[end + k * 0.02, 0.4, k * -1], [end + k * 0.02, 0.4, k], [end + k * 0.02, 3.4, k * 0.9], [end + k * 0.02, 4.8, 0], [end + k * 0.02, 3.4, k * -0.9]].reverse();
-    m.glow.poly(glow, WARM);
+    for (let x = -half - 0.9; x <= half + 1; x += 0.9) m.dark.bar([x, eave - 0.48, k * (w + 0.8)], [x, top + 0.03, 0], 0.05, 0.06, [3, 3.4, 3.1]);
   });
   m.wood.tube([[0, top - 0.2, 0, 0.2], [0, top + 3.6, 0, 0.02]], 6, 0.6);
 }
@@ -385,16 +406,16 @@ function dress(kit, world) {
   banks(kit, SHORE, [-4, 10]);
   // Dark and green looking down, the violet of the upper sky looking across.
   surface(kit, {
-    x: -3, z: 10, w: 112, d: 76, y: LEVEL, down: [0.02, 0.07, 0.07], across: [0.19, 0.17, 0.26],
+    x: -3, z: 10, w: 112, d: 76, y: LEVEL, down: [0.022, 0.035, 0.026], across: [0.34, 0.25, 0.25],
   });
   shallows(kit, SHORE, [-4, 10], LEVEL);
   swimmers(kit);
   batStream(kit);
-  // Brickwork at the edge of the map, far lights on the horizon.
-  perimeter(m, world, { gaps: [{ yaw: Math.PI / 2, at: 31.5, width: 12 }, { yaw: -Math.PI / 2, at: -31.5, width: 12 }] });
-  backdrop(m, 0, [[-84, -72, 34, 18, 11, 'S'], [-6, -98, 46, 18, 13, 'S'], [80, -76, 36, 18, 11, 'S'], [100, 30, 20, 44, 14, 'W'], [30, 104, 54, 20, 12, 'N']]);
+  // Woods at the edge of the map, and across the road two halls of residence.
+  perimeter(m, world, { rustic: true, gaps: [{ yaw: Math.PI / 2, at: 31.5, width: 12 }, { yaw: -Math.PI / 2, at: -31.5, width: 12 }] });
+  backdrop(m, 0, [[-84, -72, 34, 18, 11, 'S'], [80, -76, 36, 18, 11, 'S']]);
   // Someone is still working late.
-  [[-84, -63, 0], [-6, -89, 0], [80, -67, 0], [90, 30, W], [30, 94, N]].forEach(([x, z, yaw], i) => {
+  [[-84, -63, 0], [80, -67, 0]].forEach(([x, z, yaw], i) => {
     place(m, x, 0, z, yaw);
     for (let k = 0; k < 5; k += 1) {
       const c = -13 + k * 6.6 + (i % 2);
@@ -425,6 +446,7 @@ export const lake = {
   build,
   mask,
   paint,
+  plants: thicket,
   dress,
   landmarks: ['boards', 'chapel', 'log'],
   loading: 'Waiting for sunset',
@@ -432,17 +454,17 @@ export const lake = {
   treeline: [80, 82],
   mood: {
     sun: [-0.86, 0.3, 0.36],
-    light: 0xffa566,
-    strength: 3.6,
-    above: 0x8f93c8,
-    below: 0x5a4640,
-    ambient: 1.15,
-    haze: 0xc98468,
+    light: 0xffbd80,
+    strength: 3.7,
+    above: 0x93a7be,
+    below: 0x55493a,
+    ambient: 1.2,
+    haze: 0xb59878,
     fog: [60, 330],
-    low: [0.92, 0.4, 0.2],
-    high: [0.1, 0.11, 0.34],
-    glow: [1, 0.62, 0.3],
-    clouds: [[0.42, 0.3, 0.42], [1.3, 0.66, 0.42]],
+    low: [0.84, 0.54, 0.31],
+    high: [0.07, 0.13, 0.32],
+    glow: [1, 0.66, 0.32],
+    clouds: [[0.36, 0.31, 0.42], [1.34, 0.78, 0.5]],
     exposure: 1.16,
     air: 'firefly',
   },

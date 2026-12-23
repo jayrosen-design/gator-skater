@@ -9,7 +9,7 @@ import {
 import { Batch } from './batch.js';
 import { place } from './buildings.js';
 import { drawCeilings, drawWalls } from './interiors.js';
-import { mulberry, signTexture } from './textures.js';
+import { mulberry, signTexture, STRIP } from './textures.js';
 import {
   drawTags, fadeFilm, sunHaze, weather,
 } from './wear.js';
@@ -26,11 +26,11 @@ const DAY = {
   ambient: 1.05,
   haze: 0xcdc6b4,
   fog: [70, 420],
-  low: [0.78, 0.74, 0.64], // sky at the horizon
-  high: [0.2, 0.32, 0.45], // sky overhead
+  low: [0.68, 0.72, 0.7], // sky at the horizon
+  high: [0.07, 0.21, 0.46], // sky overhead
   glow: [1, 0.86, 0.66],
-  clouds: [[0.52, 0.57, 0.66], [1.22, 1.14, 1.02]],
-  exposure: 1.02,
+  clouds: [[0.5, 0.54, 0.62], [1.3, 1.22, 1.08]],
+  exposure: 1.06,
 };
 const FIELD = 150; // metres covered by the ground mask
 const FLUSH = new Set(['none', 'ground', 'bleachers']); // no contact shadow
@@ -72,7 +72,28 @@ const SKY_FRAGMENT = `
     for (int i = 0; i < 6; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
     return s;
   }
-  float cloud(vec2 p) { return smoothstep(0.5, 0.74, fbm(p) + 0.12 * noise(p * 0.35)); }
+  float cloud(vec2 p) { return smoothstep(0.54, 0.8, fbm(p) + 0.12 * noise(p * 0.35)); }
+  float hash3(vec3 p) { p = fract(p * vec3(123.34, 456.21, 311.7)); p += dot(p, p.yzx + 45.32); return fract((p.x + p.y) * p.z); }
+  float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 o = vec2(0.0, 1.0);
+    vec4 a = mix(vec4(hash3(i), hash3(i + o.xyx), hash3(i + o.xxy), hash3(i + o.xyy)), vec4(hash3(i + o.yxx), hash3(i + o.yyx), hash3(i + o.yxy), hash3(i + o.yyy)), f.x);
+    vec2 b = mix(a.xz, a.yw, f.y);
+    return mix(b.x, b.y, f.z);
+  }
+  // Round heads piled on round heads, as a cauliflower is.
+  float heap(vec3 p) {
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(noise3(p) * 2.0 - 1.0)); p = p * 2.13 + 5.1; a *= 0.5; }
+    return s;
+  }
+  // How far inside an afternoon thunderhead a direction points.
+  float tower(vec3 d) {
+    vec3 way = vec3(normalize(d.xz) * 1.7, 3.0);
+    float top = 0.07 + 0.3 * smoothstep(0.42, 0.78, noise3(way)) + 0.05 * noise3(way * 3.0);
+    return top + (0.62 - heap(d * 7.0)) * 0.26 - d.y;
+  }
   void main() {
     float phi = vUv.x * 6.2831853, theta = (1.0 - vUv.y) * 3.14159265;
     vec3 d = vec3(-cos(phi) * sin(theta), cos(theta), sin(phi) * sin(theta));
@@ -86,7 +107,14 @@ const SKY_FRAGMENT = `
       float c = cloud(p);
       float lit = clamp(c - cloud(p + sun.xz * 0.16) + 0.62, 0.0, 1.0);
       vec3 body = mix(cloudDark, cloudLit, lit);
-      col = mix(col, body, c * smoothstep(0.015, 0.16, d.y) * 0.92);
+      col = mix(col, body, c * smoothstep(0.015, 0.16, d.y) * 0.85);
+      float t = tower(d);
+      float inside = smoothstep(0.0, 0.018, t);
+      if (inside > 0.0) {
+        float shade = clamp(0.5 + (tower(d) - tower(normalize(d + sun * 0.05)) + 0.02) * 7.0 + d.y * 1.1, 0.0, 1.0);
+        vec3 pile = mix(cloudDark, cloudLit, shade);
+        col = mix(col, mix(low, pile, smoothstep(0.0, 0.13, d.y) * 0.9), inside * smoothstep(0.02, 0.09, d.y));
+      }
     }
     col = mix(col, low * vec3(0.45, 0.45, 0.31), smoothstep(0.0, -0.08, d.y));
     gl_FragColor = vec4(col, 1.0);
@@ -152,7 +180,7 @@ const twoSided = (material, sway = 0) => {
           {
             vec3 root = (instanceMatrix * vec4(position, 1.0)).xyz;
             float gust = 0.6 + 0.4 * sin(breeze * 0.37 + root.x * 0.05);
-            transformed.xz += ${sway.toFixed(3)} * gust * vec2(sin(breeze * 1.7 + root.x * 0.9 + root.y * 1.3), cos(breeze * 1.3 + root.z * 0.8 + root.y)) * ${sway < 0.04 ? 'position.y * 9.0' : '1.0'};
+            transformed.xz += ${sway.toFixed(3)} * gust * vec2(sin(breeze * 1.7 + root.x * 0.9 + root.y * 1.3), cos(breeze * 1.3 + root.z * 0.8 + root.y)) * ${sway < 0.04 ? 'position.y * 9.0' : 'min(1.0, abs(position.y) * 0.3)'};
           }`);
     }
     shader.fragmentShader = shader.fragmentShader
@@ -211,7 +239,8 @@ function brush(g, size) {
 }
 
 // Red = grass, green = brick pavers, rest = concrete; blue holds the ambient
-// occlusion and alpha is clear where there is water instead of ground.
+// occlusion. Alpha is clear where there is water instead of ground, and a
+// little less than full under a roof, where no leaves fall.
 function paintMask(map, world, size) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -222,6 +251,11 @@ function paintMask(map, world, size) {
     ...brush(g, size), GRASS: '#ff0000', BRICK: '#00ff00', CONC: '#000000', WATER: '#0000ff',
   });
   const color = g.getImageData(0, 0, size, size).data;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, size, size);
+  g.fillStyle = '#fff';
+  world.rooms.forEach((r) => !r.open && g.fillRect(X(r.x0), X(r.z0), L(r.x1 - r.x0), L(r.z1 - r.z0)));
+  const roofed = g.getImageData(0, 0, size, size).data;
 
   // Soft contact darkening round everything that stands on the ground.
   g.fillStyle = '#fff';
@@ -255,7 +289,7 @@ function paintMask(map, world, size) {
     data[i] = color[i];
     data[i + 1] = color[i + 1];
     data[i + 2] = ao[i];
-    data[i + 3] = 255 - color[i + 2];
+    data[i + 3] = 255 - color[i + 2] - (color[i + 2] < 128 && roofed[i] > 128 ? 64 : 0);
   }
   const tex = new DataTexture(data, size, size, RGBAFormat);
   tex.minFilter = LinearFilter;
@@ -288,8 +322,12 @@ function buildGround(map, world, tex, scene, high) {
       tDecals: { value: decals },
       tGrass: { value: tex.grass },
       tBrick: { value: tex.pavers.map },
+      tRelief: { value: tex.pavers.normalMap },
       tConcrete: { value: tex.concrete },
+      tStone: { value: tex.stone },
       tWear: { value: tex.wear },
+      tLitter: { value: tex.litter },
+      shed: { value: map.litter ?? 1 },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
@@ -297,32 +335,55 @@ function buildGround(map, world, tex, scene, high) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vGround;
-        uniform sampler2D tMask, tGrass, tBrick, tConcrete, tDecals, tWear;`)
+        uniform sampler2D tMask, tGrass, tBrick, tRelief, tConcrete, tStone, tDecals, tWear, tLitter;
+        uniform float shed;`)
       .replace('#include <map_fragment>', `
         vec2 w = vGround;
-        vec4 mask = texture2D(tMask, w / ${FIELD.toFixed(1)} + 0.5);
-        if (max(abs(w.x), abs(w.y)) > ${(FIELD / 2 - 0.2).toFixed(1)}) mask = vec4(1.0, 0.0, 1.0, 1.0);
-        if (mask.a < 0.5) discard;
-        float macro = texture2D(tGrass, w / 47.0).g * 1.6 + texture2D(tConcrete, w / 61.0).g * 0.5;
-        vec3 turf = texture2D(tGrass, w / 2.9).rgb * mix(vec3(1.0, 0.9, 0.72), vec3(1.1, 1.14, 0.98), clamp(macro * 1.6 - 0.25, 0.0, 1.0)) * 1.25;
-        vec3 paving = texture2D(tConcrete, w / 4.0).rgb;
-        paving = mix(paving, texture2D(tBrick, w / 2.0).rgb, smoothstep(0.35, 0.65, mask.g));
-        paving *= 0.82 + macro * 0.32;
-        // Skated grey, stained, and worn through to the dirt.
         vec3 near = texture2D(tWear, w / 5.3).rgb;
         vec3 far = texture2D(tWear, w / 27.0).rgb;
-        paving *= (0.62 + 0.66 * far.b) * (1.0 - 0.66 * near.g);
-        paving = mix(paving, paving * vec3(0.42, 0.39, 0.37), smoothstep(0.6, 0.65, near.r * 0.7 + far.r * 0.3) * 0.75);
+        vec4 mask = texture2D(tMask, w / ${FIELD.toFixed(1)} + 0.5);
+        vec3 blades = texture2D(tGrass, w / 2.9).rgb;
+        // Grass creeps over the edge of a path, and gets trodden back again.
+        float lawn = texture2D(tMask, (w + (near.br - 0.5) * 0.3 + (blades.rg - 0.12) * 1.1) / ${FIELD.toFixed(1)} + 0.5).r;
+        if (max(abs(w.x), abs(w.y)) > ${(FIELD / 2 - 1).toFixed(1)}) { mask = vec4(1.0, 0.0, 1.0, 1.0); lawn = 1.0; }
+        if (mask.a < 0.5) discard;
+        float open = smoothstep(0.8, 0.95, mask.a);
+        lawn = mix(mask.r, lawn, open);
+        float fray = abs(lawn - mask.r);
+        float macro = texture2D(tGrass, w / 47.0).g * 1.6 + texture2D(tStone, w / 61.0).g * 0.5;
+        vec3 turf = blades * mix(vec3(1.06, 0.92, 0.66), vec3(1.02, 1.12, 0.9), clamp(macro * 1.6 - 0.25, 0.0, 1.0)) * (0.95 + 0.6 * far.b);
+        vec3 paving = texture2D(tConcrete, w / 4.0).rgb;
+        float bricks = smoothstep(0.35, 0.65, mask.g);
+        paving = mix(paving, texture2D(tBrick, w / 2.0).rgb, bricks);
+        paving *= 0.86 + macro * 0.3;
+        // Skated grey, stained, cracked, and worn through to the dirt.
+        paving *= (0.66 + 0.62 * far.b) * (1.0 - 0.56 * near.g);
+        paving = mix(paving, paving * vec3(0.5, 0.47, 0.43), smoothstep(0.57, 0.7, near.r * 0.7 + far.r * 0.3) * 0.75);
+        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.5, 0.62, far.b);
+        paving *= 1.0 - 0.5 * crack * (1.0 - bricks);
         float bald = smoothstep(0.5, 0.62, far.r * 0.7 + near.b * 0.3);
-        turf = mix(turf, vec3(0.3, 0.235, 0.155) * (0.55 + near.b * 0.9), bald * 0.85);
-        vec3 ground = mix(paving, turf, smoothstep(0.35, 0.65, mask.r));
+        vec3 sand = vec3(0.33, 0.275, 0.195) * (0.5 + near.b * 0.55 + texture2D(tStone, w / 1.9).g * 0.5);
+        turf = mix(turf, sand, max(bald * 0.85, fray * 0.6 * near.r));
+        vec3 ground = mix(paving, turf, smoothstep(0.35, 0.65, lawn));
         ${decals ? `vec4 decal = texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5);
         // Thin painted lines flake off; whole painted floors only get grubby.
         float laid = smoothstep(0.55, 0.95, texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5, 5.0).a);
+        // Dark grey floors are asphalt: stones in tar, and the cracks they patch.
+        float tar = laid * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
+        float stones = texture2D(tStone, w / 0.83).g;
+        decal.rgb *= mix(1.0, 0.5 + stones * 1.1 + 0.5 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
         decal *= 1.0 - (1.0 - laid) * (1.0 - (1.0 - 0.85 * smoothstep(0.52, 0.6, near.r)) * (1.0 - 0.5 * near.g));
         decal.rgb *= mix(1.0, (0.66 + 0.6 * far.b) * (1.0 - 0.45 * near.g), laid);
-        ground = ground * (1.0 - decal.a) + decal.rgb * (0.8 + texture2D(tConcrete, w / 1.7).g * 0.36);` : ''}
-        diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`);
+        decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
+        ground = ground * (1.0 - decal.a) + decal.rgb * (0.8 + texture2D(tStone, w / 1.7).g * 0.36);` : ''}
+        // Leaves lie thickest under the trees and along the foot of a wall.
+        vec4 fallen = texture2D(tLitter, w / 1.9);
+        fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
+        ground = ground * (1.0 - fallen.a) + fallen.rgb;
+        diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`)
+      .replace('#include <normal_fragment_maps>', `
+        vec2 lean = (texture2D(tRelief, w / 2.0).xy * 2.0 - 1.0) * bricks * (1.0 - smoothstep(0.35, 0.65, lawn)) + (blades.gr - blades.rg) * lawn * 3.0;
+        normal = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);`);
   };
   // One sheet for the whole world, or several at the heights a map asks for.
   const sheets = new Batch();
@@ -403,27 +464,30 @@ function drawPyramid(m, s) {
   b.poly([[-iw, t, id], [iw, t, id], [iw, t, -id], [-iw, t, -id]]);
 }
 
+// A lump of Florida chert: all hollows and shoulders, rubbed smooth on top.
 function drawRock(m, s, base) {
-  const rand = mulberry(77);
-  const bumps = Array.from({ length: 7 }, () => new Vector3(rand() - 0.5, rand() - 0.2, rand() - 0.5).normalize());
+  const rand = mulberry(77 + Math.round(s.x));
+  const bumps = Array.from({ length: 16 }, (_, i) => [new Vector3(rand() - 0.5, rand() - 0.25, rand() - 0.5).normalize(), i < 8 ? 0.4 : -0.55, 0.55 + rand() * 0.3]);
   place(m, s.x, base, s.z, s.yaw);
-  const rows = 9;
-  const cols = 14;
+  const rows = 12;
+  const cols = 22;
   const at = (i, j) => {
     const th = (i / rows) * Math.PI * 0.62;
-    const ph = (j / cols) * Math.PI * 2;
+    const ph = ((j % cols) / cols) * Math.PI * 2;
     const v = new Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
     let r = 1;
-    bumps.forEach((b) => {
-      r += Math.max(0, v.dot(b) - 0.55) * 0.42;
+    bumps.forEach(([b, push, near]) => {
+      r += Math.max(0, v.dot(b) - near) * push;
     });
-    return [v.x * r * s.w * 0.58, Math.max(-0.1, v.y * r * s.top * 0.92 + 0.25), v.z * r * s.d * 0.6];
+    r += Math.sin(ph * 7 + th * 9) * 0.012 + Math.sin(ph * 13 - th * 17) * 0.008;
+    return [v.x * r * s.w * 0.56, Math.max(-0.1, v.y * r * s.top * 0.92 + 0.25), v.z * r * s.d * 0.58];
   };
   for (let i = 0; i < rows; i += 1) {
     for (let j = 0; j < cols; j += 1) {
-      const k = 0.5 + ((i * 5 + j * 3) % 7) * 0.025;
-      if (i > 0) m.concrete.poly([at(i, j), at(i, j + 1), at(i + 1, j + 1)], [k, k * 0.96, k * 0.88]);
-      m.concrete.poly([at(i, j), at(i + 1, j + 1), at(i + 1, j)], [k, k * 0.96, k * 0.88]);
+      const k = 0.62 - (i / rows) * 0.2 + ((i * 5 + j * 3) % 7) * 0.012;
+      const tint = [k, k * 0.86, k * 0.66];
+      if (i > 0) m.stone.poly([at(i, j), at(i, j + 1), at(i + 1, j + 1)], tint);
+      m.stone.poly([at(i, j), at(i + 1, j + 1), at(i + 1, j)], tint);
     }
   }
 }
@@ -504,19 +568,19 @@ function drawRails(m, world) {
   });
 }
 
+// Black fluted posts with an acorn of frosted glass, as all over town.
 function drawLamps(m, world) {
   world.props.filter((p) => p.kind === 'lamp').forEach((p) => {
     place(m, p.x, p.y || 0, p.z, 0);
-    m.dark.tube([[0, 0, 0, 0.13], [0, 0.5, 0, 0.12], [0, 0.55, 0, 0.065], [0, 4.4, 0, 0.05]], 8, 1);
-    m.dark.box(-0.17, 4.95, -0.17, 0.17, 5.05, 0.17, 1, { bottom: true });
-    m.dark.box(-0.12, 4.36, -0.12, 0.12, 4.45, 0.12, 1, { bottom: true });
-    m[p.lit ? 'glow' : 'paint'].box(-0.12, 4.45, -0.12, 0.12, 4.95, 0.12, p.lit ? [2.6, 1.8, 0.9] : [1.5, 1.35, 1.05]);
-    m.dark.bar([0, 4.15, 0], [0.85, 4.15, 0], 0.035, 0.035);
-    m.dark.bar([0, 2.55, 0], [0.85, 2.55, 0], 0.035, 0.035);
-    const tone = p.tone ? [0.46, 0.12, 0.05] : [0.06, 0.1, 0.13];
-    m.paint.box(0.12, 2.6, -0.012, 0.8, 4.1, 0.012, tone, { bottom: true });
-    const stripe = p.tone ? [0.06, 0.055, 0.05] : [0.6, 0.38, 0.08];
-    m.paint.box(0.12, 2.85, -0.016, 0.8, 3.02, 0.016, stripe);
+    m.dark.tube([[0, 0, 0, 0.17], [0, 0.12, 0, 0.17], [0, 0.18, 0, 0.12], [0, 0.62, 0, 0.1], [0, 0.7, 0, 0.13], [0, 0.78, 0, 0.065], [0, 4.1, 0, 0.05], [0, 4.2, 0, 0.1], [0, 4.3, 0, 0.07], [0, 4.42, 0, 0.17]], 8, 1, { cap: false });
+    m[p.lit ? 'glow' : 'paint'].tube([[0, 4.42, 0, 0.14], [0, 4.56, 0, 0.2], [0, 4.78, 0, 0.21], [0, 4.98, 0, 0.13], [0, 5.06, 0, 0.04]], 9, p.lit ? [2.4, 1.75, 0.95] : [1.35, 1.24, 1.02], { cap: false });
+    m.dark.tube([[0, 5.02, 0, 0.1], [0, 5.08, 0, 0.05], [0, 5.2, 0, 0.012]], 7, 1, { cap: false });
+    if (p.lit) return;
+    m.dark.bar([0, 3.95, 0], [0.8, 3.95, 0], 0.03, 0.03);
+    m.dark.bar([0, 2.5, 0], [0.8, 2.5, 0], 0.03, 0.03);
+    const tone = p.tone ? [0.46, 0.14, 0.06] : [0.07, 0.12, 0.17];
+    m.paint.box(0.12, 2.55, -0.012, 0.76, 3.9, 0.012, tone, { bottom: true });
+    m.paint.box(0.12, 2.78, -0.016, 0.76, 2.94, 0.016, p.tone ? [0.07, 0.1, 0.14] : [0.6, 0.4, 0.14]);
   });
 }
 
@@ -527,13 +591,15 @@ function cards(list) {
   const normal = [];
   const uv = [];
   const index = [];
-  list.forEach(({ corners, normals, flip }) => {
+  list.forEach(({
+    corners, normals, flip, sheet,
+  }) => {
     const base = position.length / 3;
     corners.forEach((c, i) => {
       position.push(...c);
       normal.push(...normals[i]);
     });
-    uv.push(...(flip ? [1, 0, 0, 0, 0, 1, 1, 1] : [0, 0, 1, 0, 1, 1, 0, 1]));
+    uv.push(...(sheet || (flip ? [1, 0, 0, 0, 0, 1, 1, 1] : [0, 0, 1, 0, 1, 1, 0, 1])));
     index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   });
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
@@ -659,58 +725,164 @@ function cypressGeometry(leafCount) {
   return { wood: wood.geometry(), leaves: cards(leaves), moss: cards(moss) };
 }
 
+// Trunk and leaves in one mesh. A sheet keeps its bark in a strip at the foot.
+function onSheet(trunk, metres, list) {
+  const g = trunk.geometry();
+  const uv = g.attributes.uv.array;
+  for (let i = 0; i < uv.length; i += 2) [uv[i], uv[i + 1]] = [uv[i + 1] / metres, 0.01 + uv[i] * (STRIP - 0.02)];
+  const leaves = cards(list);
+  const join = (key, Kind) => new BufferAttribute(new Kind([...g.attributes[key].array, ...leaves.attributes[key].array]), g.attributes[key].itemSize);
+  const all = new BufferGeometry();
+  ['position', 'normal', 'uv'].forEach((key) => all.setAttribute(key, join(key, Float32Array)));
+  const base = g.attributes.position.count;
+  all.setIndex([...g.index.array, ...Array.from(leaves.index.array, (i) => i + base)]);
+  return all;
+}
+
+// A fan leaf on its stalk, in two lengths so that it arches over. `at` gives
+// the point a fraction of the way out and to one side.
+const fan = (at, n) => [[0, 0.5], [0.5, 1]].map(([a, b]) => ({
+  corners: [at(a, -1), at(b, -1), at(b, 1), at(a, 1)],
+  normals: [n, n, n, n],
+  sheet: [a, STRIP, b, STRIP, b, 1, a, 1],
+}));
+
+// Cabbage palm: a stout grey trunk and a round head of fans.
 function palmGeometry() {
   const rand = mulberry(321);
-  const trunk = new Batch(0.8);
+  const trunk = new Batch();
   const path = [];
-  for (let i = 0; i <= 8; i += 1) {
-    const t = i / 8;
-    path.push([Math.sin(t * 1.4) * 0.35, t * 6.2, 0, 0.21 - t * 0.05 + (i === 0 ? 0.08 : 0)]);
+  for (let i = 0; i <= 11; i += 1) {
+    const t = i / 11;
+    path.push([Math.sin(t * 1.4) * 0.2, t * 5.9, 0, 0.19 + (i % 2) * 0.03 + (i === 0 ? 0.09 : 0) + Math.max(0, t - 0.7) * 0.2]);
   }
-  trunk.tube(path, 9, 0.95, { cap: false });
-  const top = path[8];
+  trunk.tube(path, 8, 0.95, { cap: false });
+  const top = path[11];
   const list = [];
-  for (let i = 0; i < 34; i += 1) {
+  for (let i = 0; i < 32; i += 1) {
     const a = i * 2.4;
-    const lift = 1.05 - (i / 34) * 1.6;
-    const len = 2.3 + rand() * 0.5;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
+    const lift = 1.35 - (i / 32) * 2.35;
+    const len = 1.95 + rand() * 0.45;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
     const at = (t, side) => {
       const r = t * len;
-      const y = Math.sin(lift) * r - t * t * 1.15;
-      const w = side * 0.62;
-      return [top[0] + c * r * Math.cos(lift * 0.7) - s * w, top[1] + y - Math.abs(side) * 0.12, top[2] + s * r * Math.cos(lift * 0.7) + c * w];
+      const out = r * Math.cos(lift) + 0.1;
+      const w = side * 0.78 * (0.55 + t * 0.45);
+      return [top[0] + c * out - s * w, top[1] + 0.15 + Math.sin(lift) * r - t * t * t * 0.75, top[2] + s * out + c * w];
     };
-    const n = [c * 0.35, 0.92, s * 0.35];
-    // Two segments so fronds arch over; the texture runs along both.
+    list.push(...fan(at, new Vector3(c * 0.55, 0.45 + lift * 0.4, s * 0.55).normalize().toArray()));
+  }
+  return onSheet(trunk, 2.4, list);
+}
+
+// Slash pine: a long bare trunk with tufts of needles at the very top.
+function pineGeometry(tufts) {
+  const rand = mulberry(88);
+  const trunk = new Batch();
+  trunk.tube([[0, -0.3, 0, 0.36], [0.02, 0.5, 0, 0.26], [0.1, 6, 0.05, 0.21], [-0.05, 11.5, 0.1, 0.15], [0.1, 16.6, 0, 0.04]], 7, 1, { cap: false });
+  const list = [];
+  for (let i = 0; i < 13; i += 1) {
+    const y = 8.4 + i * 0.62;
+    const a = i * 2.4 + rand();
+    const reach = (i < 2 ? 1.5 : 2.9 - i * 0.16) * (0.8 + rand() * 0.4);
+    const tip = [Math.cos(a) * reach, y + 0.7 + rand() * 0.5, Math.sin(a) * reach];
+    if (i % 2) trunk.tube([[0, y, 0, 0.07], [...tip, 0.02]], 4, 1, { cap: false });
+    for (let k = 0; k < tufts; k += 1) {
+      const p = tip.map((v, j) => v * (j === 1 ? 1 : 1 - (k / tufts) * 0.62) + (rand() - 0.5) * 0.7);
+      const size = 0.72 + rand() * 0.35;
+      const u = new Vector3(rand() - 0.5, (rand() - 0.5) * 0.4, rand() - 0.5).normalize();
+      const v = new Vector3(rand() - 0.5, rand() * 0.6 + 0.4, rand() - 0.5).cross(u).normalize();
+      const n = new Vector3(p[0], 1.6, p[2]).normalize().toArray();
+      list.push({
+        corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([o, q]) => [p[0] + (u.x * o + v.x * q) * size, p[1] + (u.y * o + v.y * q) * size, p[2] + (u.z * o + v.z * q) * size]),
+        normals: [n, n, n, n],
+        sheet: [0, STRIP, 1, STRIP, 1, 1, 0, 1],
+      });
+    }
+  }
+  return onSheet(trunk, 3, list);
+}
+
+// Saw palmetto: the same fans, straight out of the ground.
+function palmettoGeometry() {
+  const rand = mulberry(41);
+  const list = [];
+  for (let i = 0; i < 11; i += 1) {
+    const a = i * 2.4 + rand();
+    const lift = 0.45 + rand() * 0.75;
+    const len = 0.95 + rand() * 0.4;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (t, side) => {
+      const w = side * 0.46 * (0.4 + t * 0.6);
+      return [c * Math.cos(lift) * t * len - s * w, Math.sin(lift) * t * len - t * t * 0.12, s * Math.cos(lift) * t * len + c * w];
+    };
+    list.push(...fan(at, new Vector3(c * 0.3, 0.9, s * 0.3).toArray()));
+  }
+  return cards(list);
+}
+
+// A mound of leaf and flower, about a metre across.
+function shrubGeometry() {
+  const rand = mulberry(52);
+  const list = [];
+  for (let i = 0; i < 9; i += 1) {
+    const a = i * 2.4;
+    const r = i ? 0.42 : 0;
+    const p = [Math.cos(a) * r, 0.3 + rand() * 0.22, Math.sin(a) * r];
+    const turn = rand() * 3.14;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const size = 0.42 + rand() * 0.14;
+    const tilt = (rand() - 0.5) * 0.9;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [p[0] + (c * u - s * tilt * v) * size, p[1] + v * size * 0.8, p[2] + (s * u + c * tilt * v) * size]);
+    list.push({ corners, normals: corners.map(([x, y, z]) => new Vector3(x, y * 0.8 + 0.35, z).normalize().toArray()), flip: rand() < 0.5 });
+  }
+  return cards(list);
+}
+
+// The edge of the woods, painted on a ring beyond the last trees.
+function woodsGeometry(rx, rz, y) {
+  const list = [];
+  const n = 28;
+  for (let i = 0; i < n; i += 1) {
+    const [a, b] = [i, i + 1].map((k) => (k / n) * Math.PI * 2);
+    const at = (t, h) => [Math.cos(t) * rx * (1 + 0.05 * Math.sin(t * 5)), h, Math.sin(t) * rz * (1 + 0.05 * Math.sin(t * 5))];
+    const up = (t) => new Vector3(-Math.cos(t) * 0.5, 0.85, -Math.sin(t) * 0.5).normalize().toArray();
+    const [u, v] = [(i / n) * 7, ((i + 1) / n) * 7];
     list.push({
-      corners: [at(0, -1), at(0.55, -1), at(0.55, 1), at(0, 1)], normals: [n, n, n, n], half: 0,
-    }, {
-      corners: [at(0.55, -1), at(1, -1), at(1, 1), at(0.55, 1)], normals: [n, n, n, n], half: 1,
+      corners: [at(a, y - 0.5), at(b, y - 0.5), at(b, y + 17), at(a, y + 17)], normals: [up(a), up(b), up(b), up(a)], sheet: [u, 0, v, 0, v, 1, u, 1],
     });
   }
-  const fronds = cards(list);
-  const uv = fronds.attributes.uv.array;
-  list.forEach((f, i) => {
-    for (let k = 0; k < 4; k += 1) uv[i * 8 + k * 2] = f.half ? 0.55 + uv[i * 8 + k * 2] * 0.45 : uv[i * 8 + k * 2] * 0.55;
-  });
-  return { trunk: trunk.geometry(), fronds };
+  return cards(list);
 }
+
+// Ferns grow along the top of old limbs, wherever the light and the rain land.
+const mossy = (material) => {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFern;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvFern = vec2(objectNormal.y, position.y);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFern;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float fern = smoothstep(0.25, 0.75, vFern.x + diffuseColor.g * 1.6 - 0.35) * smoothstep(1.6, 2.6, vFern.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.21, 0.07) * (0.5 + diffuseColor.g * 3.0), fern * 0.85);`);
+  };
+  return material;
+};
 
 function plantTrees(map, world, tex, scene, high) {
   const statics = [];
   const spot = new Object3D();
-  const spread = (geometry, material, list, scale = 1) => {
+  const spread = (geometry, material, list, { shadow = true } = {}) => {
     const mesh = new InstancedMesh(geometry, material, list.length);
     list.forEach((p, i) => {
       spot.position.set(p.x, p.y || 0, p.z);
       spot.rotation.set(0, p.yaw, 0);
-      spot.scale.setScalar(p.s * scale);
+      spot.scale.setScalar(p.s);
       spot.updateMatrix();
       mesh.setMatrixAt(i, spot.matrix);
     });
-    mesh.castShadow = true;
+    mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     scene.add(mesh);
@@ -721,47 +893,80 @@ function plantTrees(map, world, tex, scene, high) {
     map, color, alphaTest: 0.42, alphaToCoverage: true,
   }), sway);
   const rand = mulberry(9);
-  const far = [];
-  const count = map.treeline === null ? 0 : (high && 46) || 26;
+  // Azaleas have got into every hedge.
+  const bushes = world.solids.filter((h) => h.look === 'hedge').flatMap((h) => {
+    const long = Math.max(h.w, h.d);
+    const n = Math.floor(long / 0.9);
+    return Array.from({ length: n * 2 }, (_, i) => {
+      const along = ((i + 0.5) / (n * 2) - 0.5) * long;
+      const side = (i % 2 ? 1 : -1) * (Math.min(h.w, h.d) / 2 - 0.25 - rand() * 0.3);
+      const [x, z] = h.w > h.d ? [along, side] : [side, along];
+      return {
+        kind: 'azalea', x: h.x + x, y: h.top * (i % 3 ? 0.62 : 0.35 + rand() * 0.2), z: h.z + z, s: 0.9 + rand() * 0.5, yaw: rand() * 6,
+      };
+    });
+  });
+  world.solids.filter((b) => b.mat === 'planter').forEach((b) => {
+    const n = Math.floor((b.w * b.d) / 1.6);
+    for (let i = 0; i < n; i += 1) {
+      const [x, z] = [(rand() - 0.5) * (b.w - 0.9), (rand() - 0.5) * (b.d - 0.9)];
+      bushes.push({
+        kind: 'azalea', x: b.x + x * b.cos + z * b.sin, y: b.top + 0.02, z: b.z - x * b.sin + z * b.cos, s: 0.6 + rand() * 0.3, yaw: rand() * 6,
+      });
+    }
+  });
+  const planted = [...world.props, ...bushes, ...(map.plants ? map.plants(world, high) : [])];
+  const grown = (kind) => planted.filter((p) => p.kind === kind);
+  const far = { oak: [], pine: [], palm: [] };
+  const count = map.treeline === null ? 0 : (high && 58) || 38;
   const [rx, rz] = map.treeline || [88, 96];
   for (let i = 0; i < count; i += 1) {
     const a = (i / count) * 6.283;
-    const r = 1 + rand() * 0.28;
-    far.push({
-      kind: 'oak', x: Math.cos(a) * rx * r, y: world.grade, z: Math.sin(a) * rz * r, s: 1.15 + rand() * 0.6, yaw: rand() * 6,
+    const kind = ['oak', 'pine', 'oak', 'pine', 'palm'][i % 5];
+    const r = 1 + rand() * 0.26 + (kind === 'pine' ? 0.05 : 0);
+    far[kind].push({
+      kind, x: Math.cos(a) * rx * r, y: world.grade, z: Math.sin(a) * rz * r, s: (kind === 'oak' ? 1.2 : 1) + rand() * 0.5, yaw: rand() * 6,
     });
   }
-  const oaks = world.props.filter((p) => p.kind === 'oak');
-  const all = oaks.concat(far);
+  if (count) {
+    const edge = twoSided(new MeshLambertMaterial({ map: tex.woods, alphaTest: 0.4, alphaToCoverage: true }));
+    const ring = new Mesh(woodsGeometry(rx * 1.38, rz * 1.36, world.grade), edge);
+    scene.add(ring);
+    statics.push(ring);
+  }
+  const oaks = grown('oak');
+  const all = oaks.concat(far.oak);
   const oak = all.length && oakGeometry(high ? 230 : 140);
   if (oak) {
-    spread(oak.wood, new MeshStandardMaterial({
+    spread(oak.wood, mossy(new MeshStandardMaterial({
       map: tex.bark.map, normalMap: tex.bark.normalMap, roughness: 1, vertexColors: true,
-    }), all);
+    })), all);
     spread(oak.leaves, leafy(tex.leaves, 0xffffff), all);
   }
-  if (oaks.length) spread(oak.moss, leafy(tex.moss, 0xc9cbb6, 0.1), oaks).receiveShadow = false;
-  const swamp = world.props.filter((p) => p.kind === 'cypress');
+  if (oaks.length) spread(oak.moss, leafy(tex.moss, 0xb4b8a6, 0.1), oaks).receiveShadow = false;
+  const swamp = grown('cypress');
   if (swamp.length) {
     const cypress = cypressGeometry(high ? 170 : 100);
     spread(cypress.wood, new MeshStandardMaterial({
       map: tex.bark.map, normalMap: tex.bark.normalMap, roughness: 1, vertexColors: true, color: 0xd8cdbd,
     }), swamp);
     spread(cypress.leaves, leafy(tex.leaves, 0xc8d8a0), swamp);
-    spread(cypress.moss, leafy(tex.moss, 0xc9cbb6, 0.1), swamp).receiveShadow = false;
+    spread(cypress.moss, leafy(tex.moss, 0xb4b8a6, 0.1), swamp).receiveShadow = false;
   }
-  const palms = world.props.filter((p) => p.kind === 'palm');
-  if (!palms.length) return statics;
-  const palm = palmGeometry();
-  spread(palm.trunk, new MeshStandardMaterial({
-    map: tex.bark.map, roughness: 1, vertexColors: true, color: 0xcfc4b0,
-  }), palms);
-  spread(palm.fronds, leafy(tex.frond, 0xffffff), palms);
+  const pines = grown('pine').concat(far.pine);
+  if (pines.length) spread(pineGeometry(high ? 6 : 4), leafy(tex.needles, 0xffffff), pines);
+  const palms = grown('palm').concat(far.palm);
+  if (palms.length) spread(palmGeometry(), leafy(tex.frond, 0xffffff), palms);
+  const scrub = grown('palmetto');
+  if (scrub.length) spread(palmettoGeometry(), leafy(tex.frond, 0xe4ecd0), scrub);
+  const shrubs = grown('azalea');
+  if (shrubs.length) spread(shrubGeometry(), leafy(tex.azalea, 0xffffff), shrubs);
   return statics;
 }
 
-// Blades standing up along the lawn, desktop only.
-function plantGrass(world, scene) {
+// Blades standing up in the lawn, and thickest along its edges. Phones get
+// the edges alone.
+function plantGrass(world, scene, high) {
   const rand = mulberry(55);
   const position = [];
   const normal = [];
@@ -776,29 +981,39 @@ function plantGrass(world, scene) {
     const s = Math.sin(a) * 0.012;
     position.push(ox - c, 0, oz - s, ox + c, 0, oz + s, ox - s * 4 * lean * 20, h, oz + c * 4 * lean * 20);
     normal.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-    color.push(0.12, 0.15, 0.045, 0.12, 0.15, 0.045, 0.32, 0.38, 0.13);
+    const t = rand() * 0.06;
+    color.push(0.1, 0.13, 0.04, 0.1, 0.13, 0.04, 0.27 + t * 2, 0.35, 0.12 + t);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3));
-  const count = 20000;
-  const mesh = new InstancedMesh(g, twoSided(new MeshLambertMaterial({ vertexColors: true }), 0.03), count);
-  const spot = new Object3D();
   const { lawn } = world;
-  let n = 0;
-  while (n < count) {
-    const x = lawn.x0 + rand() * (lawn.x1 - lawn.x0);
-    const z = lawn.z0 + rand() * (lawn.z1 - lawn.z0);
-    if (world.isGrass(x, z)) {
-      spot.position.set(x, 0, z);
-      spot.rotation.y = rand() * 6.283;
-      spot.scale.setScalar(0.7 + rand() * 0.8);
-      spot.updateMatrix();
-      mesh.setMatrixAt(n, spot.matrix);
-      n += 1;
+  const edges = [];
+  for (let x = lawn.x0; x < lawn.x1; x += 0.5) {
+    for (let z = lawn.z0; z < lawn.z1; z += 0.5) {
+      if (world.isGrass(x, z) && [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([i, j]) => !world.isGrass(x + i, z + j))) edges.push([x, z]);
     }
   }
+  const open = high ? 15000 : 0;
+  const fringe = edges.length ? (high && 6000) || 1500 : 0;
+  const mesh = new InstancedMesh(g, twoSided(new MeshLambertMaterial({ vertexColors: true }), 0.03), open + fringe);
+  const spot = new Object3D();
+  let n = 0;
+  const grow = (x, z, size) => {
+    if (!world.isGrass(x, z)) return;
+    spot.position.set(x, world.lawn.y || 0, z);
+    spot.rotation.y = rand() * 6.283;
+    spot.scale.setScalar(size);
+    spot.updateMatrix();
+    mesh.setMatrixAt(n, spot.matrix);
+    n += 1;
+  };
+  while (n < fringe) {
+    const [x, z] = edges[Math.floor(rand() * edges.length)];
+    grow(x + (rand() - 0.5) * 0.7, z + (rand() - 0.5) * 0.7, (high ? 0.8 : 1.1) + rand() * 0.9);
+  }
+  while (n < open + fringe) grow(lawn.x0 + rand() * (lawn.x1 - lawn.x0), lawn.z0 + rand() * (lawn.z1 - lawn.z0), 0.7 + rand() * 0.8);
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -863,7 +1078,7 @@ const materials = (tex) => {
     paint: worn('paint', { roughness: 0.55 }),
     plaster: worn('plaster', { roughness: 0.95, envMapIntensity: 0.4 }),
     glass: std({
-      color: 0x33424c, metalness: 0.92, roughness: 0.07, envMapIntensity: 1.6,
+      color: 0x4b5c66, metalness: 0.92, roughness: 0.09, envMapIntensity: 1.7,
     }),
     pane: std({
       color: 0xa9c4cc, metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide,
@@ -971,7 +1186,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
   const tags = drawTags(world, tex.tags, skip);
   if (tags) kit.add(tags, { shadow: false }).receiveShadow = true;
   statics.push(...plantTrees(map, world, tex, scene, high));
-  if (high && world.lawn) plantGrass(world, scene);
+  if (world.lawn) plantGrass(world, scene, high);
   statics.forEach((o) => {
     o.matrixAutoUpdate = false;
     o.updateMatrix();
