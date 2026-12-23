@@ -26,6 +26,17 @@ const PAD = {
 };
 const BUTTONS = ['jump', 'flip', 'grab', 'grind', 'special'];
 const STICK_RADIUS = 52;
+const FULL_LOCK = 38; // pixels of thumb for the hardest turn
+
+// What a thumb asks for, `dx` and `dy` pixels from the middle of its stick.
+// Sideways steers, gently at first, and counts in full wherever the thumb is up
+// or down. Speeding up or braking takes a clear push, clearer still in a bend.
+export const thumb = (dx, dy) => {
+  const over = Math.max(0, Math.abs(dx) - 4) / (FULL_LOCK - 4);
+  const x = Math.sign(dx) * Math.min(1, over) ** 1.25;
+  const y = Math.abs(dy) < 22 + 10 * Math.abs(x) ? 0 : Math.max(-1, Math.min(1, -dy / 42));
+  return { x, y };
+};
 
 export class Input {
   constructor({ stick, pad }) {
@@ -120,20 +131,15 @@ export class Input {
     });
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId === s.id) {
-        let dx = (e.clientX - s.ox) / STICK_RADIUS;
-        let dy = (e.clientY - s.oy) / STICK_RADIUS;
-        const len = Math.hypot(dx, dy);
-        if (len > 1) {
-          // Let the base trail the thumb so it never runs out of travel.
-          s.ox += dx * STICK_RADIUS * (1 - 1 / len);
-          s.oy += dy * STICK_RADIUS * (1 - 1 / len);
-          dx /= len;
-          dy /= len;
-          s.el.style.transform = `translate(${s.ox}px, ${s.oy}px)`;
-        }
-        s.x = Math.abs(dx) < 0.14 ? 0 : dx;
-        s.y = Math.abs(dy) < 0.4 ? 0 : -dy;
-        s.knob.style.transform = `translate(${dx * STICK_RADIUS}px, ${dy * STICK_RADIUS}px)`;
+        // The base trails the thumb, so turning back never takes long.
+        const trail = (now, base, limit) => Math.max(now - limit, Math.min(now + limit, base));
+        s.ox = trail(e.clientX, s.ox, FULL_LOCK + 4);
+        s.oy = trail(e.clientY, s.oy, STICK_RADIUS);
+        s.el.style.transform = `translate(${s.ox}px, ${s.oy}px)`;
+        const dx = e.clientX - s.ox;
+        const dy = e.clientY - s.oy;
+        Object.assign(s, thumb(dx, dy));
+        s.knob.style.transform = `translate(${dx}px, ${dy}px)`;
       } else if (pad.pointers.has(e.pointerId)) this.pressPad(e);
     });
     const up = (e) => {

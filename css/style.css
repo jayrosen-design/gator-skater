@@ -87,9 +87,9 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 #board .you { background: var(--mustard); color: var(--ink); text-shadow: none; }
 #task { max-width: min(34cqw, 11.5em); margin-top: 9px; font: 400 17px/1.15 var(--hand); color: #f0c877; text-wrap: balance; }
 /* Caution tape */
-#patrol { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding: 7px 14px 6px 11px; background: linear-gradient(var(--mustard), var(--mustard)) center / 100% calc(100% - 8px) no-repeat, repeating-linear-gradient(120deg, var(--ink) 0 9px, var(--mustard) 9px 18px); color: var(--ink); font: 400 16px/1.2 var(--hand); text-shadow: none; transform: rotate(1deg); }
-#patrol svg { width: 17px; height: 17px; fill: var(--ink); }
-#patrol.close { background-image: linear-gradient(var(--red), var(--red)), repeating-linear-gradient(120deg, var(--ink) 0 9px, var(--bone) 9px 18px); color: var(--bone); }
+#patrol { display: flex; align-items: center; gap: .4em; margin-top: 2px; padding: .32em .7em .22em .55em; background: linear-gradient(var(--mustard), var(--mustard)) center / 100% calc(100% - .4em) no-repeat, repeating-linear-gradient(120deg, var(--ink) 0 .45em, var(--mustard) .45em .9em); color: var(--ink); font: 400 clamp(12px, 2.4cqmin, 15px)/1.15 var(--hand); white-space: nowrap; text-shadow: none; transform: rotate(1deg); }
+#patrol svg { width: 1em; height: 1em; fill: var(--ink); }
+#patrol.close { background-image: linear-gradient(var(--red), var(--red)), repeating-linear-gradient(120deg, var(--ink) 0 .45em, var(--bone) .45em .9em); color: var(--bone); }
 #patrol.close svg { fill: var(--bone); }
 #pause { pointer-events: auto; width: 48px; height: 48px; padding: 0; background: var(--ink); display: grid; place-items: center; clip-path: polygon(6% 4%, 97% 0, 100% 93%, 3% 100%); }
 #pause svg { width: 24px; fill: var(--bone); }

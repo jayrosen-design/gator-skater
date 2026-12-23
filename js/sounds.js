@@ -415,13 +415,13 @@ const LINES = {
 // the board is on, and `folk`, how many people are close.
 export const SOUNDS = {
   // The skater ---------------------------------------------------------------
-  push: (v, { under }) => {
+  push: (v, { under, hard = 1 }) => {
     const soft = under === 'grass' || under === 'dirt';
-    [0, 0.02, 0.045].forEach((at) => v.noise(0.06, soft ? 0.4 : 0.55, soft ? 1300 : 3000, {
+    [0, 0.02, 0.045].forEach((at) => v.noise(0.06, hard * (soft ? 0.4 : 0.55), soft ? 1300 : 3000, {
       at, to: soft ? 800 : 1900, q: 1.5, rise: 0.012,
     }));
-    v.tone(170, 0.07, 0.6, { at: 0.05, to: 85 });
-    v.noise(0.05, 0.5, 600, { at: 0.05, type: 'lowpass' });
+    v.tone(170, 0.07, 0.6 * hard, { at: 0.05, to: 85 });
+    v.noise(0.05, 0.5 * hard, 600, { at: 0.05, type: 'lowpass' });
   },
   ollie: (v, { under = 'concrete', power = 7 }) => {
     const [knock, ring, crack, low] = UNDER[under];

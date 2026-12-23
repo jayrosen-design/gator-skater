@@ -523,7 +523,7 @@ export class Hud {
     if (after) {
       this.aim(el.patrol.querySelector('svg'), officer, sk, camera);
       el.patrol.classList.toggle('close', officer.distance < 7);
-      this.text('patrol', el.patrol.querySelector('span'), officer.state === 'lunge' ? 'Jump!' : `Gator catcher, ${Math.round(officer.distance)} m`);
+      this.text('patrol', el.patrol.querySelector('span'), officer.state === 'lunge' ? 'Jump!' : `Catcher, ${Math.round(officer.distance)} m`);
     }
     el.mash.hidden = !struggle;
     el.game.classList.toggle('snared', !!struggle);

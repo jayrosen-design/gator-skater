@@ -107,6 +107,45 @@ test('steering eases off with speed, and brake plus steer slides round fast', ()
   assert.ok(sk.speed > 2 && sk.mode === 'ground', `keeps rolling through it at ${sk.speed}`);
 });
 
+test('it keeps kicking to stay up to speed, one or two feet at a time', () => {
+  const sk = lawnless();
+  let most = 0;
+  let feet = new Set();
+  const speeds = [];
+  const kicks = types(play(sk, 4, (s) => {
+    const down = s.kicks.filter((k) => k < 1).length;
+    most = Math.max(most, down);
+    s.kicks.forEach((k, i) => k < 1 && feet.add(i));
+    speeds.push(s.speed);
+  })).filter((k) => k === 'push').length;
+  assert.ok(kicks >= 4 && kicks <= 7, `${kicks} kicks in four seconds`);
+  assert.equal(most, 2);
+  assert.equal(feet.size, 4, 'every foot gets a turn');
+  assert.ok(Math.min(...speeds) > 8.5 && Math.max(...speeds) < 10, `${Math.min(...speeds)} to ${Math.max(...speeds)}`);
+  // Round a right-hand bend it is the two on the left that push.
+  const bend = lawnless();
+  play(bend, 0.6, () => ({ x: 1 }));
+  feet = new Set();
+  play(bend, 1.6, (s) => {
+    s.kicks.forEach((k, i) => k < 0.5 && feet.add(i));
+    return { x: 1 };
+  });
+  assert.deepEqual([...feet].sort(), [0, 2]);
+  bend.jump();
+  assert.ok(bend.kicks.every((k) => k === 1), 'feet up in the air');
+});
+
+test('the tail tightens a hard turn and leaves a gentle one alone', () => {
+  const rate = (x) => {
+    const sk = lawnless();
+    play(sk, 0.4, () => ({ x }));
+    const from = heading(sk);
+    play(sk, 0.3, () => ({ x }));
+    return (from - heading(sk)) / 0.3 / x;
+  };
+  assert.ok(rate(1) > rate(0.35) * 1.2, `${rate(1)} against ${rate(0.35)}`);
+});
+
 test('a jump pressed a touch early pops on landing', () => {
   const pops = (gap) => {
     const sk = lawnless();

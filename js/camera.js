@@ -58,11 +58,14 @@ export class ChaseCamera {
     let heading = null;
     let rate = 5.2;
     if (sk.mode === 'ground' && sk.speed > 0.6) {
+      rate = 7;
       if (sk.up.y > 0.8) heading = Math.atan2(sk.fwd.x, sk.fwd.z);
       else heading = Math.atan2(sk.fwd.x + sk.up.x * 0.001, sk.fwd.z);
     } else if (sk.mode === 'grind') heading = Math.atan2(sk.grind.heading.x, sk.grind.heading.z);
     else if (sk.mode === 'air' && !vert && Math.hypot(sk.vel.x, sk.vel.z) > 1.5) heading = Math.atan2(sk.vel.x, sk.vel.z);
     if (heading !== null) {
+      // In a bend, look where it is going: a tall screen sees so little either side.
+      if (sk.mode === 'ground') heading -= sk.steer * (camera.aspect < 0.8 ? 0.26 : 0.16);
       const turn = wrap(heading - this.yaw);
       if (Math.abs(turn) > 1.9) rate = 3;
       this.yaw += turn * (1 - Math.exp(-rate * dt));

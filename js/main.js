@@ -593,7 +593,11 @@ class Game {
       this.riders.applaud(e.points, sk.pos);
       this.rouse(e.points * 1.5);
     }
-    if (e.type === 'land') {
+    if (e.type === 'push') {
+      effects.emit(sk.onGrass ? 4 : 2, sk.pos, {
+        color: sk.onGrass ? TURF : DUST, spread: 1.6, up: 0.9, size: 0.09, life: 0.35, gravity: 4, alpha: 0.4,
+      });
+    } else if (e.type === 'land') {
       chase.shake = Math.min(1, e.impact * 0.06);
       effects.emit(e.clean ? 16 : 6, sk.pos, {
         color: sk.onGrass ? TURF : DUST, spread: 2.4, up: 1, size: 0.14, life: 0.4, gravity: 3, alpha: 0.5,

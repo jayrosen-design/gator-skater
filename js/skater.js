@@ -10,6 +10,10 @@ const HEADROOM = 0.9;
 const NOSE = 0.75; // how far the snout and the shoulders are from the middle
 const SHOULDER = 0.42;
 const UP = new Vector3(0, 1, 0);
+// Feet are numbered front left, front right, back left, back right.
+const HURRY = [[0, 3], [1, 2]];
+const CRUISE = [[0, 3], [3], [1, 2], [2]];
+export const KICK = { plant: 0.3, lift: 0.64 }; // when, in a kick, the foot is on the ground
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
@@ -80,8 +84,13 @@ export class Skater {
     this.edge = {};
     this.steer = 0;
     this.crouch = 0;
-    this.pushing = false;
+    this.kicks = [1, 1, 1, 1]; // how far through its kick each foot is
+    this.kickCount = 0;
+    this.kickTime = 0.4;
+    this.kickWait = 0;
+    this.stopKicking();
     this.sliding = false;
+    this.rudder = 0;
     this.pushPhase = 0;
     this.airTime = 0;
     this.spin = 0;
@@ -140,7 +149,7 @@ export class Skater {
     this.airTricks = [];
     this.manual = null;
     this.trick = null;
-    this.pushing = false;
+    this.stopKicking();
     this.speed = 0;
     this.crouch = 0;
   }
@@ -179,7 +188,8 @@ export class Skater {
     this.manualBuffer -= dt;
     this.popBuffer -= dt;
     this.railLockTime -= dt;
-    this.steer = damp(this.steer, this.input.x, 11, dt);
+    // Quicker to straighten up or turn back than to lean in.
+    this.steer = damp(this.steer, this.input.x, this.input.x * this.steer <= 0 ? 20 : 13, dt);
     this.readFlick(dt);
     if (this.mode === 'ground') this.stepGround(dt);
     else if (this.mode === 'air') this.stepAir(dt);
@@ -222,7 +232,11 @@ export class Skater {
     this.sliding = braking && flat && Math.abs(this.steer) > 0.3 && this.speed > 1.5;
     let grip = clamp(4.03 - 0.14 * this.speed, 1.9, 3.2);
     if (this.manual) grip *= 0.6;
-    if (this.sliding) grip *= 1.8;
+    // Past a lean, the tail goes down on the inside of the bend and pulls it tighter.
+    const dig = flat && !this.manual ? Math.max(0, Math.abs(this.steer) - 0.4) / 0.6 : 0;
+    this.rudder = damp(this.rudder, Math.sign(this.steer) * dig, 9, dt);
+    if (this.sliding) grip *= 2.1;
+    else grip *= 1 + Math.abs(this.rudder) * 0.3;
     this.fwd.applyAxisAngle(up, -this.steer * grip * dt);
 
     const { solid } = this.surface;
@@ -233,22 +247,15 @@ export class Skater {
     if (braking && flat) {
       if (!this.sliding) this.speed = Math.max(0, this.speed - 17 * dt);
       else if (this.speed > 4) this.speed -= 8 * dt;
-      this.pushing = false;
+      this.stopKicking();
     } else if (this.manual) {
-      this.pushing = false;
+      this.stopKicking();
       this.speed -= 0.35 * dt;
     } else {
-      if (this.pushing && (this.speed >= target || !flat || crouching)) this.pushing = false;
-      if (!this.pushing && flat && !crouching && this.speed < target - 1) this.pushing = true;
-      if (this.pushing) {
-        const before = this.pushPhase;
-        this.pushPhase += dt * (this.speed < 5 ? 2.3 : 1.7);
-        const stroke = (this.pushPhase * 2) % 1;
-        if (stroke < 0.55) this.speed += 13 * dt * (this.speed < 6 ? 1.35 : 0.8);
-        if (Math.floor(before * 2) !== Math.floor(this.pushPhase * 2)) this.emit('push');
-      }
+      if (flat) this.stepKicks(dt, target, !crouching);
+      else this.stopKicking();
       if (this.speed > target) this.speed -= (this.speed - target) * (this.onGrass ? 1.6 : 0.3) * dt;
-      this.speed -= 0.35 * dt;
+      this.speed -= (flat && !crouching ? 0.7 : 0.35) * dt;
     }
 
     const slopeAccel = -GRAVITY * this.fwd.y;
@@ -324,6 +331,47 @@ export class Skater {
     this.setUp(v2, true);
     this.swapSurface();
     if (up.y > 0.97 && s.h < this.world.grade + 3 && !this.nearWater()) this.safe.copy(this.pos);
+  }
+
+  // The gator keeps itself rolling: one or two feet at a time reach forward,
+  // plant and shove. Flat out they hardly stop; up to speed there is a glide
+  // between. With `more` false, the kick under way is the last.
+  stepKicks(dt, target, more) {
+    const { kicks } = this;
+    const short = target - this.speed;
+    this.kickWait -= dt;
+    if (more && this.kickWait <= 0 && short > -1.2) {
+      let feet = this.speed < 5 ? HURRY[this.kickCount % 2] : CRUISE[this.kickCount % 4];
+      // Leaning into a bend, the two on the outside do the work.
+      if (this.speed > 6 && Math.abs(this.steer) > 0.45) feet = this.steer > 0 ? [0, 2] : [1, 3];
+      feet.forEach((i) => {
+        kicks[i] = 0;
+      });
+      this.kickCount += 1;
+      this.kickAt = 0;
+      this.kickTime = 0.36 + 0.14 * clamp(this.speed / 9, 0, 1);
+      this.shove = clamp(short + 0.2, 0, this.speed < 5 ? 3.4 : 2.6);
+      if (short > 2) this.kickWait = this.speed < 5 ? 0.24 : 0.4;
+      else this.kickWait = this.onGrass || this.input.y > 0.5 ? 0.55 : 0.78;
+    }
+    const step = dt / this.kickTime;
+    const was = this.kickAt;
+    this.kickAt = Math.min(1, was + step);
+    this.pushPhase += (this.kickAt - was) / 2;
+    if (was < KICK.plant && this.kickAt >= KICK.plant) this.emit('push', { hard: this.shove > 1 ? 1 : 0.6 });
+    if (this.kickAt >= KICK.plant && this.kickAt < KICK.lift) this.speed += (this.shove * step) / (KICK.lift - KICK.plant);
+    kicks.forEach((k, i) => {
+      kicks[i] = Math.min(1, k + step);
+    });
+    this.pushing = kicks.some((k) => k < 1);
+  }
+
+  stopKicking() {
+    this.kicks.fill(1);
+    this.kickAt = 1;
+    this.shove = 0;
+    this.kickWait = 0.06;
+    this.pushing = false;
   }
 
   swapSurface() {
@@ -407,7 +455,8 @@ export class Skater {
       const x = nx * cos + nz * sin;
       const z = nz * cos - nx * sin;
       const lean = input.x * (z * fwd.x - x * fwd.z);
-      const score = this.clear(x, z) + 3 * (x * fwd.x + z * fwd.z) + 3 * lean;
+      const room = this.clear(x, z);
+      const score = room - (room < 1.5 ? 6 : 0) + 3 * (x * fwd.x + z * fwd.z) + 3 * lean;
       if (score > best.score) Object.assign(best, { x, z, score });
     }
     return best;
@@ -462,7 +511,8 @@ export class Skater {
     this.spinVel = 0;
     this.airTricks = [];
     this.manual = null;
-    this.pushing = false;
+    this.stopKicking();
+    this.rudder = 0;
     this.takeoff.copy(this.pos);
     this.peak = this.pos.y;
     this.vert = null;
@@ -748,7 +798,6 @@ export class Skater {
     if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14));
     else if (Math.abs(align) < 0.8 && speed > 3.5) this.speed *= 0.75;
     this.mode = 'ground';
-    this.pushPhase = Math.ceil(this.pushPhase);
     this.emit('land', { impact, clean });
     this.settleAir();
     if (this.wantsManual(false)) this.startManual();
@@ -995,6 +1044,7 @@ export class Skater {
     this.trickQueue = null;
     this.vert = null;
     this.crouch = 0;
+    this.stopKicking();
     this.emit('bail', { reason, lost: Math.round(this.comboBase * this.combo.length) });
     this.combo = [];
     this.airTricks = [];

@@ -10,12 +10,22 @@ import {
   EYE, buildHide, clamp, ease, hideMaterial, lerp,
 } from './hide.js';
 import { JOBS } from './jobs.js';
+import { KICK } from './skater.js';
 
 export { plainBoard };
 
 const SCALE = 1.2;
 const FLOOR = -DECK + 0.018;
 const TAU = Math.PI * 2;
+
+// How far forward, from 1 to -1, a foot is at each point of a kick.
+const reach = (k) => {
+  if (k < KICK.plant) return ease(k / KICK.plant);
+  if (k < KICK.lift) return 1 - (2 * (k - KICK.plant)) / (KICK.lift - KICK.plant);
+  return ease((k - KICK.lift) / (1 - KICK.lift)) - 1;
+};
+// And how much of its weight is on it.
+const weight = (k) => Math.sin(Math.PI * clamp((k - 0.12) / 0.7, 0, 1));
 
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -35,16 +45,16 @@ const aim = (dir, up, out) => {
 
 const LEGS = [
   {
-    name: 'fl', side: 1, front: true, pair: 0,
+    name: 'fl', side: 1, front: true,
   },
   {
-    name: 'fr', side: -1, front: true, pair: 0.5,
+    name: 'fr', side: -1, front: true,
   },
   {
-    name: 'bl', side: 1, front: false, pair: 0.5,
+    name: 'bl', side: 1, front: false,
   },
   {
-    name: 'br', side: -1, front: false, pair: 0,
+    name: 'br', side: -1, front: false,
   },
 ];
 
@@ -67,6 +77,11 @@ export class Gator {
     this.pose = {
       lift: 0,
       push: 0,
+      lean: 0,
+      twist: 0,
+      wring: 0,
+      rudder: 0,
+      dab: 0,
       tuck: 0,
       plant: 0,
       wide: 0,
@@ -268,23 +283,23 @@ export class Gator {
     const { pose } = this;
     const { side, front } = leg;
     const z0 = leg.home.z;
-    // Coasting: legs draped over the deck, toes just off the ground.
-    out.set(side * 0.31, -0.045 + Math.sin(this.time * 3 + i) * 0.006, z0 + (front ? 0.02 : -0.1));
+    // Coasting: paws up on the edge of the deck, out of the way of the next kick.
+    out.set(side * 0.255, 0.004 + Math.sin(this.time * 3 + i) * 0.005, z0 + (front ? 0.07 : -0.09));
 
-    if (pose.push > 0.01) {
-      const phase = (sk.pushPhase + leg.pair) % 1;
-      let z;
-      let y = FLOOR;
-      let x = 0.36;
-      if (phase < 0.5) z = lerp(0.17, -0.19, phase * 2);
-      else {
-        const u = (phase - 0.5) * 2;
-        z = lerp(-0.19, 0.17, ease(u));
-        y += Math.sin(u * Math.PI) * 0.115;
-        x -= Math.sin(u * Math.PI) * 0.05;
-      }
-      Gator.v7.set(side * x, y, z0 + z);
-      out.lerp(Gator.v7, pose.push);
+    // In a hard bend the hand on the inside comes down to feel for the ground.
+    const dab = front ? Math.max(0, -side * pose.dab) : 0;
+    if (dab > 0.01) {
+      Gator.v7.set(side * 0.4, FLOOR + 0.012 + Math.sin(this.time * 23) * 0.006, z0 + 0.1);
+      out.lerp(Gator.v7, dab);
+    }
+    // A kick: up and forward, down, a long shove back, and home with a flick.
+    const k = sk.kicks[i];
+    if (k < 1) {
+      const going = clamp(k / KICK.plant, 0, 1);
+      const home = clamp((k - KICK.lift) / (1 - KICK.lift), 0, 1);
+      Gator.v7.set(side * 0.37, FLOOR, z0 + reach(k) * 0.23 + (front ? 0.02 : -0.03));
+      out.lerp(Gator.v7, ease(going) - ease(home));
+      out.add(Gator.v7.set(0, (Math.sin(going * Math.PI) + Math.sin(home * Math.PI)) * 0.1, 0));
     }
     if (pose.plant > 0.01) {
       Gator.v7.set(side * 0.35, FLOOR, z0 + (front ? 0.06 : -0.02));
@@ -333,7 +348,16 @@ export class Gator {
     const set = (key, value, rate = 14) => {
       pose[key] = damp(pose[key], value, rate, dt);
     };
-    set('push', sk.pushing && !crouch ? 1 : 0, 10);
+    set('push', sk.pushing ? 1 : 0, 10);
+    // The body goes with the kick: down over the foot, shoulders and hips
+    // drawn forward and then thrown back with it.
+    const [fl, fr, bl, br] = sk.kicks;
+    set('lean', weight(fl) + weight(bl) - weight(fr) - weight(br), 26);
+    set('twist', reach(fr) - reach(fl), 26);
+    set('wring', reach(br) - reach(bl), 26);
+    const heft = weight(Math.min(fl, fr, bl, br));
+    set('rudder', sk.sliding ? Math.sign(sk.steer) * 1.3 : sk.rudder, 9);
+    set('dab', mode === 'ground' && sk.speed > 4 ? sk.rudder * 0.95 : 0, 9);
     set('plant', crouch, 16);
     set('brake', sk.braking && mode === 'ground' ? 1 : 0, 12);
     set('tuck', air && !flipping ? 1 : 0, 14);
@@ -355,13 +379,13 @@ export class Gator {
     set('jaw', (grabbing === 'chomp' && trick.t < 0.16) || rolling || bail ? 0.72
       : Math.max(0, Math.sin(time * 0.9) - 0.93) * 2 + (sk.speed > 12 ? 0.1 : 0.012) + pant + yawn, 16);
     this.notice(sk, dt, sights);
-    set('head', -sk.steer * 0.34 + this.glance.yaw * 0.62, 9);
-    set('headPitch', grabbing === 'chomp' ? 0.75 : (crouch ? 0.05 : -0.2) + (air ? 0.12 : 0) - this.glance.pitch * 0.5, 12);
-    set('chest', -sk.steer * 0.2 + Math.sin(sk.pushPhase * TAU) * 0.13 * pose.push, 12);
+    set('head', -sk.steer * 0.48 + this.glance.yaw * 0.62, 11);
+    set('headPitch', grabbing === 'chomp' ? 0.75 : (crouch ? 0.05 : -0.2) + (air ? 0.12 : 0) + heft * 0.13 - this.glance.pitch * 0.5, 14);
+    set('chest', -sk.steer * 0.24, 12);
     set('tailCurl', grabbing === 'tail' ? 1 : 0, 12);
-    set('tailLift', air ? 0.16 : (tail && -0.1) || (crouch ? 0.14 : 0.035), 8);
-    set('sway', mode === 'grind' || sk.manual ? sk.balance * 0.5 : -sk.steer * 0.17, 9);
-    set('boardRoll', mode === 'ground' && !sk.manual ? sk.steer * 0.15 : (mode === 'grind' && sk.balance * 0.34) || 0, 12);
+    set('tailLift', air ? 0.16 : (tail && -0.1) || (crouch ? 0.14 : 0.035) - Math.abs(pose.rudder) * 0.13, 8);
+    set('sway', mode === 'grind' || sk.manual ? sk.balance * 0.5 : sk.steer * 0.05 + pose.rudder * 0.1, 9);
+    set('boardRoll', mode === 'ground' && !sk.manual ? sk.steer * 0.2 - pose.lean * 0.035 : (mode === 'grind' && sk.balance * 0.34) || 0, 12);
     set('boardPitch', (tail && -0.27 + sk.balance * 0.1) || (nose && 0.24) || (air && sk.airTime < 0.16 && sk.jumped ? -0.42 : 0), tail || nose ? 16 : 12);
 
     // Whole-body attitude, pivoting on whichever truck is down.
@@ -395,19 +419,20 @@ export class Gator {
     }
     const breath = Math.sin(time * (1.7 + pose.push * 3)) * (0.6 + pose.push * 0.4);
     const [flat] = this.squash;
-    rig.position.set(0, DECK + pose.lift, 0);
-    rig.rotation.set(0, 0, 0);
+    rig.position.set(pose.lean * 0.022, DECK + pose.lift - Math.abs(pose.lean) * 0.006, 0);
+    rig.rotation.set(0, 0, -pose.lean * 0.1);
     rig.scale.set(1 + flat * 0.55, 1 - flat, 1 + flat * 0.12);
     if (bail) this.tumble(sk.bailTime, board, rig);
 
     // Spine, head and tail.
     const wave = (k, speed) => Math.sin(time * speed - k * 0.75);
-    const wag = pose.push * 0.13 + (bail ? 0.4 : 0) + 0.03 + (air ? 0.09 : 0) + pose.joy * 0.09;
+    const wag = pose.push * 0.05 + (bail ? 0.4 : 0) + 0.03 + (air ? 0.09 : 0) + pose.joy * 0.09;
     this.body.rotation.set(-pose.arch * 0.2, 0, 0);
-    this.chest.rotation.set(pose.arch * 0.55, pose.chest, 0);
+    const chest = pose.chest + pose.twist * 0.2;
+    this.chest.rotation.set(pose.arch * 0.55, chest, 0);
     this.chest.scale.set(1 + breath * 0.012, 1 + breath * 0.016, 1);
-    this.hips.rotation.set(-pose.arch * 0.45, -pose.chest * 0.8, 0);
-    this.neck.rotation.set(pose.headPitch * 0.5 + breath * 0.012, pose.head * 0.5, 0);
+    this.hips.rotation.set(-pose.arch * 0.45, -pose.chest * 0.8 + pose.wring * 0.17, 0);
+    this.neck.rotation.set(pose.headPitch * 0.5 + breath * 0.012, pose.head * 0.5 - pose.twist * 0.11, 0);
     this.head.rotation.set(pose.headPitch * 0.5 - pose.jaw * 0.32 + flat * 0.5, pose.head * 0.5 + wave(3, 2.1) * 0.03, pose.head * -0.2 + this.glance.tilt * pose.idle);
     this.was.jaw = Math.max(0, pose.jaw * 0.75 + this.flap[0]);
     this.jaw.rotation.x = this.was.jaw;
@@ -415,7 +440,9 @@ export class Gator {
     const idle = pose.idle * (0.17 + 0.09 * Math.sin(time * 0.5));
     this.tail.forEach((b, i) => {
       const curl = pose.tailCurl * (i < 1 ? -0.2 : 0.52);
-      const side = pose.sway * (0.6 + i * 0.12) + wave(i, pose.push > 0.3 ? 9 : 4 + pose.joy * 5) * wag * (0.6 + i * 0.12) + idle * (i > 1 ? 1 : 0.4) + this.swing[i][0];
+      const more = 0.6 + i * 0.12;
+      const side = (pose.sway + wave(i, 4 + pose.joy * 5) * wag) * more - pose.wring * (0.1 + i * 0.035)
+        + idle * (i > 1 ? 1 : 0.4) + this.swing[i][0];
       b.rotation.set(pose.tailLift * (i < 3 ? 1 : -0.45) + curl + this.heave[i][0], side * (1 - pose.tailCurl), 0);
     });
     this.express(dt);
@@ -426,7 +453,8 @@ export class Gator {
       this.footTarget(leg, i, sk, target);
       if (this.primed) this.feet[i].lerp(target, 1 - Math.exp(-28 * dt));
       else this.feet[i].copy(target);
-      const planted = Math.max(pose.push, pose.plant, pose.brake);
+      const k = sk.kicks[i];
+      const planted = Math.max(k < 1 ? 1 - Math.max(0, reach(k)) * 0.4 : 0, pose.plant, pose.brake);
       const toe = Gator.v9.set(leg.side * lerp(lerp(0.75, -0.25, pose.grip), 0.42, planted), lerp(-0.28, 0, planted), leg.front ? 0.8 : 0.62).normalize();
       this.solveLeg(leg, Gator.v10.copy(this.feet[i]).sub(Gator.v11.set(0, pose.lift * 0.5, 0)), toe, Gator.v12.set(leg.side * 0.1, 1, 0.15).normalize());
     });
