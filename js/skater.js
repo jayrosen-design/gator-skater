@@ -1,5 +1,6 @@
 // Arcade skateboard physics, tricks and scoring. No rendering in here.
 import { Vector3, Quaternion, Matrix4 } from '../vendor/three.module.min.js';
+import { PLAIN } from './roster.js';
 import { World } from './world.js';
 
 const STEP = 1 / 120;
@@ -68,6 +69,7 @@ export class Skater {
       x: 0, y: 0, jump: false, flip: false, grab: false, grind: false, spin: 0,
     };
     this.edge = {};
+    this.ride = PLAIN; // how whoever is on the board handles
     this.spawn(0, 0, 0, 0);
   }
 
@@ -222,7 +224,7 @@ export class Skater {
 
   // ---------------------------------------------------------------- ground
   stepGround(dt) {
-    const { input: inp, up } = this;
+    const { input: inp, up, ride } = this;
     const crouching = inp.jump;
     this.crouch = crouching ? Math.min(this.crouch + dt, 0.5) : this.crouch;
 
@@ -237,12 +239,13 @@ export class Skater {
     this.rudder = damp(this.rudder, Math.sign(this.steer) * dig, 9, dt);
     if (this.sliding) grip *= 2.1;
     else grip *= 1 + Math.abs(this.rudder) * 0.3;
-    this.fwd.applyAxisAngle(up, -this.steer * grip * dt);
+    this.fwd.applyAxisAngle(up, -this.steer * grip * ride.turn * dt);
 
     const { solid } = this.surface;
     this.onGrass = flat && (solid === null || solid.look === 'ground') && this.world.isGrass(this.pos.x, this.pos.z);
     let target = this.onGrass ? this.world.turf : 9.5;
     if (inp.y > 0.5) target += 3.2;
+    target *= ride.top;
     this.braking = braking && flat && this.speed > 0.5;
     if (braking && flat) {
       if (!this.sliding) this.speed = Math.max(0, this.speed - 17 * dt);
@@ -260,7 +263,7 @@ export class Skater {
 
     const slopeAccel = -GRAVITY * this.fwd.y;
     this.speed += slopeAccel * (slopeAccel < 0 ? 0.5 : 0.95) * dt;
-    this.speed = Math.min(this.speed, MAX_SPEED);
+    this.speed = Math.min(this.speed, MAX_SPEED * ride.top);
     if (this.speed < 0) {
       if (flat) this.speed = 0;
       else {
@@ -303,7 +306,7 @@ export class Skater {
       }
     } else {
       if (up.y > 0.9) {
-        const reach = NOSE / Math.hypot(this.fwd.x, this.fwd.z);
+        const reach = (NOSE * ride.reach) / Math.hypot(this.fwd.x, this.fwd.z);
         v2.copy(v1).addScaledVector(this.fwd, reach);
         if (this.outOfBounds(v2) && this.bounce(...this.boundsNormal(v2))) return;
         const nose = this.world.sample(v2.x, v2.z, this.nose);
@@ -350,7 +353,7 @@ export class Skater {
       this.kickCount += 1;
       this.kickAt = 0;
       this.kickTime = 0.36 + 0.14 * clamp(this.speed / 9, 0, 1);
-      this.shove = clamp(short + 0.2, 0, this.speed < 5 ? 3.4 : 2.6);
+      this.shove = clamp(short + 0.2, 0, this.speed < 5 ? 3.4 : 2.6) * this.ride.kick;
       if (short > 2) this.kickWait = this.speed < 5 ? 0.24 : 0.4;
       else this.kickWait = this.onGrass || this.input.y > 0.5 ? 0.55 : 0.78;
     }
@@ -413,8 +416,9 @@ export class Skater {
   squeeze(p) {
     const { fwd, world, nose } = this;
     const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y);
-    const left = beside(SHOULDER);
-    if (left === beside(-SHOULDER)) return;
+    const wide = SHOULDER * this.ride.reach;
+    const left = beside(wide);
+    if (left === beside(-wide)) return;
     const k = left ? -0.05 : 0.05;
     const x = p.x + fwd.z * k;
     const z = p.z - fwd.x * k;
@@ -489,8 +493,13 @@ export class Skater {
     return hard;
   }
 
+  // How hard an ollie goes, for as long as it has been wound up.
+  get power() {
+    return (6.1 + 2.3 * Math.min(1, this.crouch / 0.42)) * this.ride.pop;
+  }
+
   jump() {
-    const power = 6.1 + 2.3 * Math.min(1, this.crouch / 0.42);
+    const { power } = this;
     this.crouch = 0;
     this.vel.copy(this.fwd).multiplyScalar(this.speed);
     const solid = this.surface.solid && this.surface.solid.type === 'quarter' && this.up.y < 0.75
@@ -548,7 +557,7 @@ export class Skater {
     if (inp.jump) this.crouch = Math.min(this.crouch + dt, 0.5);
     if (this.edge.jumpUp) {
       if (!this.jumped && this.airTime < 0.2) {
-        const power = 6.1 + 2.3 * Math.min(1, this.crouch / 0.42);
+        const { power } = this;
         vel.y = Math.max(vel.y, 0) + (this.vert ? power * 0.42 : power);
         this.jumped = true;
         this.emit('ollie', { power });
@@ -574,7 +583,7 @@ export class Skater {
     if (this.vert) this.keepOverQuarter(v1);
     v2.copy(v1);
     const fast = Math.hypot(vel.x, vel.z);
-    if (fast > 1 && !this.vert) v2.addScaledVector(vel, NOSE / fast);
+    if (fast > 1 && !this.vert) v2.addScaledVector(vel, (NOSE * this.ride.reach) / fast);
     if (this.outOfBounds(v2)) {
       const [nx, nz] = this.boundsNormal(v2);
       this.deflect(nx, nz);
@@ -652,7 +661,7 @@ export class Skater {
   stepSpin(dt) {
     const x = clamp(this.input.x + this.input.spin, -1, 1);
     if (Math.abs(x) > 0.25) {
-      this.spinVel = damp(this.spinVel, -x * 7.6, 12, dt);
+      this.spinVel = damp(this.spinVel, -x * 7.6 * this.ride.spin, 12, dt);
       this.spin += this.spinVel * dt;
       this.fwd.applyAxisAngle(this.up, this.spinVel * dt);
       return;
@@ -794,8 +803,8 @@ export class Skater {
     }
     // Lined up with the travel, a landing gives a little speed; crooked, it costs some.
     const clean = this.airTime > 0.6 && Math.abs(align) > 0.98 && speed > 4;
-    this.speed = Math.min(speed, MAX_SPEED);
-    if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14));
+    this.speed = Math.min(speed, MAX_SPEED * this.ride.top);
+    if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14 * this.ride.top));
     else if (Math.abs(align) < 0.8 && speed > 3.5) this.speed *= 0.75;
     this.mode = 'ground';
     this.emit('land', { impact, clean });
@@ -841,7 +850,7 @@ export class Skater {
     if ((sign > 0 ? r.len - s : s) < 0.35) return false;
 
     const horizontal = Math.hypot(vel.x, vel.z);
-    const speed = clamp(Math.max(Math.abs(along), horizontal * 0.8), this.vert ? 6.5 : 5, MAX_SPEED);
+    const speed = clamp(Math.max(Math.abs(along), horizontal * 0.8), this.vert ? 6.5 : 5, MAX_SPEED * this.ride.top);
     const cross = Math.abs(facing) < 0.6 && !this.vert;
     const stick = stickDir(this.input.x, this.input.y);
     let style = cross ? 'slide' : '50';
@@ -886,7 +895,7 @@ export class Skater {
   stepBalance(dt, t, push) {
     const wobble = Math.sin(this.time * 2.3) * 0.25 + this.drift;
     const fall = this.balance * (1.1 + t * 0.3);
-    this.balance += (fall + wobble * (0.6 + t * 0.15) + push * 2.7) * dt;
+    this.balance += ((fall + wobble * (0.6 + t * 0.15)) / this.ride.steady + push * 2.7) * dt;
     return Math.abs(this.balance) >= 1;
   }
 
@@ -895,7 +904,7 @@ export class Skater {
     const { rail: r } = g;
     g.t += dt;
     this.speed += -GRAVITY * r.dir[1] * g.sign * 0.45 * dt - 0.4 * dt;
-    this.speed = clamp(this.speed, 4.6, MAX_SPEED);
+    this.speed = clamp(this.speed, 4.6, MAX_SPEED * this.ride.top);
     g.s += g.sign * this.speed * dt;
     g.entry.points += 260 * dt * g.entry.stale;
 
@@ -915,7 +924,7 @@ export class Skater {
       return;
     }
     // The rail runs into a wall: hop back off it.
-    const ahead = this.world.sample(this.pos.x + g.heading.x * NOSE, this.pos.z + g.heading.z * NOSE, this.nose);
+    const ahead = this.world.sample(this.pos.x + g.heading.x * NOSE * this.ride.reach, this.pos.z + g.heading.z * NOSE * this.ride.reach, this.nose);
     if (this.standsUp(ahead, this.pos.y + 0.55)) {
       this.leaveRail();
       this.vel.set(-g.heading.x * 2.5, 2.4, -g.heading.z * 2.5);
@@ -924,7 +933,7 @@ export class Skater {
     }
     if (this.edge.jumpUp) {
       this.leaveRail();
-      this.vel.y = Math.max(this.vel.y, 0) + 5.6 + 2 * Math.min(1, this.crouch / 0.42);
+      this.vel.y = Math.max(this.vel.y, 0) + (5.6 + 2 * Math.min(1, this.crouch / 0.42)) * this.ride.pop;
       v2.crossVectors(UP, g.heading);
       this.vel.addScaledVector(v2, -this.input.x * 2.8);
       this.crouch = 0;

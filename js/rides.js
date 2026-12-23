@@ -34,7 +34,7 @@ const DECK = 0.15;
 const shapes = {};
 
 // Moves like the player's gator does, with fewer joints.
-class Critter {
+export class Critter {
   constructor(kind, size, high) {
     this.root = new Group();
     this.root.scale.setScalar(1.2 * size);
@@ -72,6 +72,14 @@ class Critter {
     this.pose = {
       roll: 0, pitch: 0, crouch: 0, lift: 0, push: 0, look: 0, boardPitch: 0,
     };
+  }
+
+  dispose() {
+    this.root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      o.material.dispose();
+    });
   }
 
   update(sk, dt) {

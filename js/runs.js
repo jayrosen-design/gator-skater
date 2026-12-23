@@ -488,7 +488,7 @@ const read = () => {
 export class Save {
   constructor() {
     this.data = {
-      best: {}, goals: {}, jobs: {}, settings: { music: true, sound: true }, ...read(),
+      best: {}, goals: {}, jobs: {}, settings: { music: true, sound: true }, skater: 'gator', mine: null, ...read(),
     };
   }
 

@@ -117,6 +117,18 @@ export class Gator {
     this.glance = { yaw: 0, pitch: 0 };
   }
 
+  // The hide everybody shares stays; what is this one's own goes.
+  dispose() {
+    const { geometry, material } = this.rig;
+    if (!Object.values(HIDES).includes(geometry)) geometry.dispose();
+    material.dispose();
+    this.boardPivot.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    });
+  }
+
   bone(name, parent, x, y, z) {
     const b = new Bone();
     b.name = name;

@@ -5,7 +5,6 @@ import { MAPS } from './maps/index.js';
 import { Skater } from './skater.js';
 import { makeTextures } from './textures.js';
 import { buildScene } from './scene.js';
-import { Gator } from './gator.js';
 import { Items } from './items.js';
 import { Effects, Motes } from './effects.js';
 import { ChaseCamera } from './camera.js';
@@ -23,6 +22,7 @@ import { Nav } from './nav.js';
 import { Crowd } from './crowd.js';
 import { Officer, Struggle } from './officer.js';
 import { People } from './people.js';
+import { buildPlayer, chosen } from './player.js';
 import { Riders } from './riders.js';
 import { Post } from './post.js';
 import { Rides } from './rides.js';
@@ -83,12 +83,12 @@ class Game {
     this.renderer = renderer;
     this.tex = tex;
     this.save = new Save();
-    this.gator = new Gator(tex);
     this.items = new Items();
     this.errand = new Items(); // what a job asks you to fetch
     this.effects = new Effects();
     this.motes = new Motes(high ? 260 : 110);
     this.sk = new Skater(MAPS.campus.build());
+    this.mount();
     this.chase = new ChaseCamera(this.sk.world, calm);
     this.sound = new Sound(this.save.data.settings);
     this.input = new Input({ stick: $('stick'), pad: $('pad') });
@@ -117,6 +117,19 @@ class Game {
     });
     ['click', 'keydown'].forEach((type) => window.addEventListener(type, () => this.sound.start(), { once: true })); // the theme, as soon as the browser allows it
     this.resize();
+  }
+
+  // Puts whoever the player has chosen on the board. It is called `gator`, but it
+  // may well be a possum.
+  mount() {
+    const old = this.gator;
+    this.who = chosen(this.save.data);
+    this.gator = buildPlayer(this.who, this.tex, this.save.data.mine);
+    this.sk.ride = this.who.ride;
+    if (!old) return;
+    if (old.root.parent) old.root.parent.add(this.gator.root);
+    old.root.removeFromParent();
+    old.dispose();
   }
 
   // Builds a map behind the loading screen and moves everything into it.
@@ -567,7 +580,7 @@ class Game {
     const { grip } = this.struggle;
     root.rotateZ(Math.sin(this.clock * 21) * (0.16 + grip * 0.4));
     root.rotateY(Math.sin(this.clock * 13) * (0.12 + grip * 0.25));
-    jaw.rotation.x = 0.3 + Math.abs(Math.sin(this.clock * 9)) * 0.3;
+    if (jaw) jaw.rotation.x = 0.3 + Math.abs(Math.sin(this.clock * 9)) * 0.3;
     if (Math.random() < 0.3) {
       this.effects.emit(2, this.sk.pos, {
         color: DUST, spread: 3, up: 1.6, size: 0.16, life: 0.5, gravity: 4, alpha: 0.5,
