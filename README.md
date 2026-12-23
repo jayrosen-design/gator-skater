@@ -1,5 +1,7 @@
 # Gator Skater
 
+![The title screen: the alligator leaps over its skateboard in front of Library West](docs/title.webp)
+
 A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in eight compressed corners of the University of Florida and Gainesville.
 
 It is an unofficial fan game, not affiliated with or endorsed by the University of Florida.
@@ -13,7 +15,40 @@ npm start        # http-server on port 8080
 npm test         # physics, layout and reachability checks in Node
 ```
 
+## Trailers
+
+One minute each, filmed in the game and cut to its own songs. Click a picture for the video.
+
+| [![The gator bites a skateboard out of Lake Alice](video/trailer.webp)](video/trailer.mp4) | [![The gator over the bowl at Possum Creek](video/one-shot-left.webp)](video/one-shot-left.mp4) | [![The gator scatters a stack of library books](video/overdue.webp)](video/overdue.mp4) |
+| --- | --- | --- |
+| **From the Lake.** How the gator got a skateboard. | **One Shot Left.** Jam night at Possum Creek. | **Overdue.** A bad day for the library. |
+
+## How a run plays
+
+```mermaid
+flowchart TB
+  spot([Pick a spot]) --> skate(["<b>Skate</b><br/>two minutes on the clock"])
+  skate <--> combo["<b>Build a combo</b><br/>land it: points × tricks<br/>fall: all of it lost"]
+  skate <--> find["<b>Find things</b><br/>books, letters, bats:<br/>250 points each"]
+  skate <--> job["<b>Help an animal</b><br/>the run clock waits:<br/>3,000 points,<br/>15 more seconds"]
+  skate <--> snare["<b>Dodge the catcher</b><br/>if snared, tap free:<br/>1,000 points"]
+  find ~~~ door
+  job ~~~ results
+  skate -->|time is up| results(["<b>Results</b><br/>goals stay crossed off,<br/>best score is saved"])
+  snare -->|"six seconds, not free"| results
+  skate -->|a way out| door(["<b>Next level</b><br/>by manhole or hole in a fence:<br/>score banked, new run starts"])
+  results --> spot
+```
+
 ## Runs
+
+| ![Library Run](img/library.webp) | ![Tower Run](img/tower.webp) | ![The Swamp](img/stadium.webp) |
+| :---: | :---: | :---: |
+| Library Run | Tower Run | The Swamp |
+| ![Norman Hall](img/norman.webp) | ![Lake Alice](img/lake.webp) | ![Florida Museum](img/museum.webp) |
+| Norman Hall | Lake Alice | Florida Museum |
+| ![The Sewers](img/sewers.webp) | ![Depot Park](img/depot.webp) | ![Possum Creek](img/jam.webp) |
+| The Sewers | Depot Park | Possum Creek |
 
 Two minutes each. Choosing a spot and then Free skate opens any level with no clock, no goals and no gator catcher.
 
@@ -31,26 +66,33 @@ Two minutes each. Choosing a spot and then Free skate opens any level with no cl
 
 Every level is its own run, and they are joined up. Manholes and pipes lead to and from the Sewers, and holes in fences lead to the level next door. Using one banks the score and starts the next level. The world map on the title screen shows them all.
 
+![The world map: eight places joined by holes in fences and sewer pipes](docs/world-map.webp)
+
 Buildings are simplified, distances are squeezed, and much of the interiors is invented. So are the bleachers at Possum Creek. The Norman oak fell in Hurricane Helene in September 2024; here it still stands.
 
 ### Animals with jobs
 
 Roll up to an animal with a pink marker and talk to it. The run clock stops while a job's own clock runs. A finished job pays 3,000 points and 15 more seconds. A missed one can be tried again.
 
-| Level | Animal | Job |
-| --- | --- | --- |
-| Library and Tower | Blue heron, raccoon, sandhill crane | Five fish; six pizza slices; the nest on top of the big ramp |
-| The Swamp | Crows, the Big Gator | Six sets of keys; the top of the TV tower |
-| Norman Hall | Grey squirrel, red-shouldered hawk | Six acorns; the nest on the scaffolding |
-| Lake Alice | Free-tailed bat, turtle | Six moths; the far raft |
-| Florida Museum | Armadillo, gopher tortoise | Five beetles; the welcome mat on the containers |
-| The Sewers | Sewer rat, pale gator | Five lost rings; the sunny ledge |
-| Depot Park | River otter, roseate spoonbill | The far dock; five shrimp |
-| Possum Creek | Old possum, barred owl | The judges' deck; five scorecards |
+![The blue heron offers a job: fetch five fish in 55 seconds](docs/heron-job.webp)
+
+| Level | | Animal | Job |
+| --- | --- | --- | --- |
+| Library and Tower | <img src="img/heron.webp" height="56" alt="Blue heron"> <img src="img/raccoon.webp" height="56" alt="Raccoon"> <img src="img/crane.webp" height="56" alt="Sandhill crane"> | Blue heron, raccoon, sandhill crane | Five fish; six pizza slices; the nest on top of the big ramp |
+| The Swamp | <img src="img/crows.webp" height="56" alt="Crows"> <img src="img/elder.webp" height="56" alt="The Big Gator"> | Crows, the Big Gator | Six sets of keys; the top of the TV tower |
+| Norman Hall | <img src="img/squirrel.webp" height="56" alt="Grey squirrel"> <img src="img/hawk.webp" height="56" alt="Red-shouldered hawk"> | Grey squirrel, red-shouldered hawk | Six acorns; the nest on the scaffolding |
+| Lake Alice | <img src="img/bat.webp" height="56" alt="Free-tailed bat"> <img src="img/turtle.webp" height="56" alt="Turtle"> | Free-tailed bat, turtle | Six moths; the far raft |
+| Florida Museum | <img src="img/armadillo.webp" height="56" alt="Armadillo"> <img src="img/tortoise.webp" height="56" alt="Gopher tortoise"> | Armadillo, gopher tortoise | Five beetles; the welcome mat on the containers |
+| The Sewers | <img src="img/rat.webp" height="56" alt="Sewer rat"> <img src="img/pale.webp" height="56" alt="Pale gator"> | Sewer rat, pale gator | Five lost rings; the sunny ledge |
+| Depot Park | <img src="img/otter.webp" height="56" alt="River otter"> <img src="img/spoonbill.webp" height="56" alt="Roseate spoonbill"> | River otter, roseate spoonbill | The far dock; five shrimp |
+| Possum Creek | <img src="img/possum.webp" height="56" alt="Old possum"> <img src="img/owl.webp" height="56" alt="Barred owl"> | Old possum, barred owl | The judges' deck; five scorecards |
 
 ### Students, teachers and the gator catcher
 
-Adult students and teachers walk, chat, read, drink coffee and sit about. Others come through fast on bicycles, electric scooters and skateboards: they swerve if they can, and if they cannot, everybody takes a tumble and gets up again. Some run from the gator, some stare, some film it, and a good combo gets them cheering. They always jump clear: nobody can be hit.
+Adult students and teachers walk, chat, read, drink coffee and sit about. Others come through fast on bicycles, electric scooters and skateboards: they swerve if they can, and if they cannot, everybody takes a tumble and gets up again. Some run from the gator, some stare, some film it, and a good combo gets them cheering. Anyone on foot always jumps clear, so they cannot be hit.
+
+| ![Students on a bicycle and electric scooters ride at the gator](docs/students-on-wheels.webp) | ![The gator catcher runs after the gator with a pole snare](docs/gator-catcher.webp) |
+| --- | --- |
 
 The gator catcher patrols every timed run except the skate jam. Keep your speed up and jump when the pole comes out. If the snare lands, tap any trick button (or the red button) to break free within six seconds, or the run is over. Goals already finished still count; the score does not go on the board.
 
@@ -72,6 +114,68 @@ The gator catcher patrols every timed run except the skate jam. Keep your speed 
 
 Holding a direction with flip, grab or grind changes the trick. The gator kicks itself along; push up to kick harder. Steer all the way over and its tail digs in for a tighter turn. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
 
+## How it is built
+
+Plain JavaScript modules and three.js, with no framework and no build step. `js/main.js` holds one `Game` object, which owns everything else and runs the frame loop.
+
+```mermaid
+flowchart TB
+  player([Keys, controller or touch]) --> input["<b>Input</b><br/>input.js"]
+  input --> game["<b>Game</b><br/>main.js"]
+  game <-->|"moves them on, hears what happened"| rules
+
+  subgraph rules["Rules: no drawing, tested in Node"]
+    direction TB
+    run["<b>The run</b><br/>runs.js, jobs.js, contest.js<br/>goals and best scores<br/>are kept in the browser"]
+    others["<b>Everybody else</b><br/>nav.js, crowd.js,<br/>traffic.js, officer.js,<br/>riders.js"]
+    skater["<b>The gator</b><br/>physics, tricks, score<br/>skater.js"]
+    world[("<b>The collision world</b><br/>world.js,<br/>laid out by maps/")]
+    run --> skater
+    others --> skater
+    others --> world
+    skater --> world
+  end
+
+  rules -->|"level layout, drawn once as it loads"| out
+  game -->|every frame, and on every event| out
+  subgraph out["What you see and hear"]
+    direction TB
+    scene["<b>The level</b><br/>scene.js, buildings.js,<br/>interiors.js, scenery.js,<br/>water.js, wear.js"]
+    cast["<b>Characters and items</b><br/>gator.js, people.js,<br/>wheels.js, cast.js, rides.js,<br/>items.js, effects.js"]
+    lens["<b>Camera and film finish</b><br/>camera.js, post.js"]
+    menus["<b>Interface</b><br/>hud.js, front.js,<br/>crew.js, css/"]
+    sound["<b>Sound</b><br/>audio.js, sounds.js,<br/>ambience.js, music/"]
+    scene --> lens
+    cast --> lens
+  end
+```
+
+- **The rules never draw.** The world, the gator, the crowd, the traffic, the rivals and the gator catcher are plain numbers, so the tests ride every level in Node with no browser.
+- **News travels as events.** When something happens, the rules report it, for instance `{ type: 'land' }`. `Game.react` passes it on to the sound, the interface, the crowd, the dust and the camera, so the physics needs to know about none of them.
+- **A level is one file in `js/maps/`.** Its `build()` lays out boxes, ramps, rails and water, which the physics rides on and `scene.js` draws. Its `dress()` adds what is only there to be looked at.
+
+### One frame
+
+```mermaid
+flowchart TB
+  start([The browser asks for a frame]) --> poll["Adjust the resolution,<br/>read the controls"]
+  poll --> mode{What is going on?}
+  mode -->|"loading, or a menu page covers the view"| skip([Draw nothing])
+  mode -->|a run| physics["Physics, in steps of 1/120 second<br/>(in the snare: count the taps)"]
+  physics --> check["Check items, the job and goals"]
+  check --> react["React to each event:<br/>sound, interface, crowd, dust, shake"]
+  react --> others["Everybody else moves:<br/>crowd, traffic, riders, gator catcher"]
+  mode -->|title or results| others
+  others --> camera["Dust, water, light, rolling sounds,<br/>camera, score display"]
+  camera --> pose["Pose the people and animals"]
+  mode -->|talking to an animal| pose
+  pose --> draw["Draw it"]
+  mode -->|paused| draw
+  draw --> start
+```
+
+The physics takes the same small steps whatever the screen does, so a phone and a fast desktop get the same skating. Below 20 frames a second the game slows down rather than skipping ahead.
+
 ## Files
 
 - `js/ways.js`: the doors between levels, and the world map.
@@ -88,7 +192,7 @@ Holding a direction with flip, grab or grind changes the trick. The gator kicks 
 - `js/front.js`, `js/crew.js`: the title, spots, crew and how-to-skate screens, and everybody's story.
 - `js/wear.js`: what years of wheels do to a campus: scuffs, stains, flaked paint, tags, flyers and the faded film look.
 - `js/gator.js`, `js/hide.js`, `js/board.js`: the alligator's skeleton, poses and moods; its skin, plates, teeth and eyes; and its skateboard.
-- `js/pelt.js`: the scales, fur and feathers of the other animals.
+- `js/critters.js`: the models for the animals of the Sewers, Depot Park and Possum Creek. `js/pelt.js`: the scales, fur and feathers of the other animals.
 - `js/post.js`, `js/water.js`: light, haze and film finish; water.
 - `js/items.js`, `js/effects.js`, `js/camera.js`, `js/input.js`, `js/hud.js`: what their names say.
 - `js/audio.js`, `js/sounds.js`, `js/ambience.js`: the mixing desk; a recipe for every sound effect; wheels, grinds and the background of each level. No recordings, all of it synthesised.
@@ -96,5 +200,6 @@ Holding a direction with flip, grab or grind changes the trick. The gator kicks 
 - `js/main.js`: start-up, the frame loop and the resolution scaler.
 - `css/`: the interface. `css/textures.css` and `img/` are generated by `tools/`, from the game's own renders.
 - `video/`: three one-minute trailers, filmed in the game and cut to its own songs: `trailer` (how the gator got a skateboard, Lake Alice), `one-shot-left` (jam night, Possum Creek) and `overdue` (a bad day for the library).
+- `docs/`: the pictures in this README that the game itself does not use.
 - `tests/`: the skater, and for every level: button mashing, whether each item and hard spot can be reached, and whether the crowd stays unharmed; and that everything the game reports has a sound. The world, skater, crowd and officer have no rendering in them, so all of it runs in Node.
 - `vendor/`: three.js 0.187.0 (MIT), minified.
