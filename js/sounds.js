@@ -120,7 +120,7 @@ export class Voice {
   // A throat: a buzz and some breath, shaped by a mouth moving between vowels.
   // `size` is that of the head: smaller heads ring higher.
   sing(pitches, dur, gain, vowels, {
-    at = 0, breath = 0.15, rough = 0, size = 1, rise = 0.03, type = 'sawtooth',
+    at = 0, breath = 0.15, rough = 0, size = 1, rise = 0.03, hold = false, type = 'sawtooth',
   } = {}) {
     const t = this.t + at;
     const { ctx } = this;
@@ -144,7 +144,7 @@ export class Voice {
       s.connect(air).connect(throat);
       this.begin(s, t, dur + 0.01);
     }
-    const g = this.swell(t, dur, gain, rise);
+    const g = this.swell(t, dur, gain, rise, hold);
     if (rough) this.shake(g.gain, rough, gain * 0.6 * this.force, t, dur);
     from.forEach((f, i) => {
       const mouth = this.filter('bandpass', f / size, 5 + i * 2);
@@ -753,16 +753,14 @@ export const SOUNDS = {
   },
   // Nobody is hurt. A wheel is still going round.
   crash: (v) => {
-    [0, 0.09, 0.2, 0.27, 0.38].forEach((at, i) => {
-      v.strike(rand(420, 900), STEEL, 0.34 - i * 0.05, { at, ring: 0.5 });
-      clack(v, at + 0.01, 0.5 - i * 0.07, 270);
-    });
+    [0, 0.2, 0.38].forEach((at, i) => v.strike(rand(420, 900), STEEL, 0.36 - i * 0.08, { at, ring: 0.6 }));
+    [0.01, 0.1, 0.28].forEach((at, i) => clack(v, at, 0.6 - i * 0.12, 270));
     v.tone(2350, 0.5, 0.25, { at: 0.05 });
     v.tone(170, 0.5, 0.45, {
       at: 0.28, to: 330, type: 'triangle', wobble: [15, 0.22],
     }); // boing
     v.sing([260, 170], 0.2, 0.7, ['oh', 'uh'], { at: 0.12, breath: 0.4 });
-    for (let i = 0; i < 6; i += 1) v.strike(3100, TRUCK, 0.12, { at: 0.5 + i * (0.05 + i * 0.012) });
+    for (let i = 0; i < 6; i += 1) v.tone(3100, 0.05, 0.12, { at: 0.5 + i * (0.05 + i * 0.012), rise: 0.001 });
   },
 
   // Menus -------------------------------------------------------------------------
@@ -900,7 +898,7 @@ export const LEVELS = {
   bonk: 1.17, bail: 0.77, recover: 0.74, splash: 0.69, combo: 0.97, bank: 0.83, gap: 0.93, hot: 0.97, collect: 0.82,
   goal: 0.79, accept: 1.36, helped: 1.07, late: 1.01, busted: 0.73, lead: 1.16, tick: 0.49, start: 0.66, chimes: 0.63,
   leave: 1.03, talk: 0.79, say: 0.75, yelp: 0.48, cheer: 0.62, laugh: 1.45, gasp: 0.42, whistle: 0.29, step: 1.19,
-  caught: 1, tug: 1.3, free: 0.78, missed: 0.77, bell: 0.47, beep: 0.29, swerve: 2.75, crash: 0.98, move: 0.36,
+  caught: 1, tug: 1.3, free: 0.78, missed: 0.77, bell: 0.47, beep: 0.29, swerve: 2.75, crash: 0.89, move: 0.36,
   choose: 0.45, back: 0.38, page: 0.45, bird: 0.5, caw: 0.35, chat: 1.33, toll: 0.32, frog: 0.74, cricket: 0.49,
   bats: 0.92, drip: 0.95, quack: 0.59, ripple: 0.82, train: 0.45, cups: 0.55, heels: 0.73, jungle: 1.16,
   session: 0.54, chant: 0.95,

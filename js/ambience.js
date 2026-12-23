@@ -154,12 +154,14 @@ export const LOOPS = {
   babble: (v, d) => {
     for (let i = 0; i < 7; i += 1) {
       const pitch = 95 + i * 24;
-      let at = Math.random() * 0.3;
-      while (at < d - 0.3) {
-        const dur = 0.09 + Math.random() * 0.17;
+      let at = Math.random() * -0.2; // caught in the middle of a word
+      while (at < d) {
+        const dur = 0.12 + Math.random() * 0.2;
         const p = pitch * (0.88 + Math.random() * 0.3);
         const mouth = ['ah', 'oh', 'eh', 'ee', 'uh'][Math.floor(Math.random() * 5)];
-        v.sing([p, p * 0.94], dur, 0.3 + Math.random() * 0.4, [mouth], { at, rise: 0.02 });
+        v.sing([p, p * 0.94], dur, 0.3 + Math.random() * 0.4, [mouth], {
+          at: Math.max(0, at), rise: 0.02, breath: 0, hold: true,
+        });
         at += dur + (Math.random() < 0.2 ? 0.35 : 0.03);
       }
     }
@@ -169,17 +171,19 @@ export const LOOPS = {
 const RATE = 32000;
 const FADE = 0.1;
 const LEVEL = 0.1;
+const CHATTER = 4; // seconds of talk, or the same words come round too soon
 
 // Draws one of the loops, away from the thread the game runs on, and folds its
 // tail over its head so that the join cannot be heard.
 export async function bake(name, noise) {
-  const length = LOOP + FADE;
+  const seconds = name === 'babble' ? CHATTER : LOOP;
+  const length = seconds + FADE;
   const ctx = new OfflineAudioContext(1, Math.ceil(length * RATE), RATE);
   const v = new Voice(ctx, noise, 0, 0);
   v.out.connect(ctx.destination);
   LOOPS[name](v, length);
   const drawn = (await ctx.startRendering()).getChannelData(0);
-  const size = LOOP * RATE;
+  const size = seconds * RATE;
   const fade = FADE * RATE;
   const buffer = ctx.createBuffer(1, size, RATE);
   const d = buffer.getChannelData(0);

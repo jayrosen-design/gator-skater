@@ -191,6 +191,7 @@ const JOINTED = new Set(['brick', 'wood', 'floor']); // the clacks keep time wit
 const SONG_GAIN = 1.48;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // A setting that is left alone until it has somewhere to go.
 class Dial {
@@ -340,8 +341,9 @@ export class Sound {
     [flutter, hum].forEach((o) => o.start());
     this.crowd = new Reel(ctx, this.air, 'lowpass', 1000);
 
-    // The loops are drawn one after another while the menus are up.
-    this.ready = Object.keys(LOOPS).reduce((line, name) => line.then(() => bake(name, this.noise)).then((buffer) => {
+    // The loops are drawn while the menus are up, with a breather before each so
+    // that nothing stutters.
+    this.ready = Object.keys(LOOPS).reduce((line, name) => line.then(() => pause(40)).then(() => bake(name, this.noise)).then((buffer) => {
       this.loops[name] = buffer;
     }), Promise.resolve()).catch(() => {});
   }
