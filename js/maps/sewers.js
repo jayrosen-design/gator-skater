@@ -443,7 +443,7 @@ const RIDERS = [
     kind: 'gator', name: 'Culvert', look: 'dark', size: 1, pace: 10, line: [[43, -33], [43, -28], [43, -22.6, 'hop'], [43, -8], [41, 0], [38.4, -9], [38.4, -27]],
   },
   {
-    kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[12, 42.6], [20, 47.4, 'lip'], [27, 42.6], [33, 45], [38, 42], [30, 42.4]],
+    kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[16, 41.8], [21.5, 47.4, 'lip'], [27, 42.4], [35.6, 45.6], [40, 43], [34, 41.8]],
   },
   {
     kind: 'gator', name: 'Tadpole', look: 'croc', size: 0.55, pace: 9.5, line: [[-12, 42.6], [-20, 47.4, 'lip'], [-26, 42.6], [-31, 47.4, 'lip'], [-24, 42.4]],

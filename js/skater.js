@@ -7,6 +7,8 @@ const GRAVITY = 19;
 const VERT_GRAVITY = 15.5;
 const MAX_SPEED = 17;
 const HEADROOM = 0.9;
+const NOSE = 0.75; // how far the snout and the shoulders are from the middle
+const SHOULDER = 0.42;
 const UP = new Vector3(0, 1, 0);
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -149,6 +151,17 @@ export class Skater {
     this.special = Math.min(1, this.special + 0.25);
   }
 
+  // Ran into somebody's bicycle at `closing` metres a second.
+  clip(closing) {
+    if (this.mode === 'grind') this.vel.copy(this.grind.heading).multiplyScalar(this.speed);
+    else if (this.mode === 'ground') this.vel.copy(this.fwd).multiplyScalar(this.speed);
+    if (closing > 5) {
+      this.vel.multiplyScalar(0.45);
+      this.vel.y = 2.6;
+      this.bail('Traffic!');
+    } else this.speed *= 0.3;
+  }
+
   // Smoothed render orientation: x right-handed from up × forward.
   orient(k) {
     v1.crossVectors(this.up, this.fwd).normalize();
@@ -274,13 +287,13 @@ export class Skater {
         this.world.sample(v1.x, v1.z, this.probe);
       }
     } else {
-      const flatLen = Math.hypot(this.fwd.x, this.fwd.z);
       if (up.y > 0.9) {
-        const reach = 0.75 / flatLen;
-        const nose = this.world.sample(v1.x + this.fwd.x * reach, v1.z + this.fwd.z * reach, this.nose);
-        const wallTop = nose.h - (v1.y + this.fwd.y * reach);
-        if (nose.solid && nose.solid.type === 'box' && wallTop > 0.35 && nose.solid !== s.solid
-          && this.hitSolid(nose.solid)) return;
+        const reach = NOSE / Math.hypot(this.fwd.x, this.fwd.z);
+        v2.copy(v1).addScaledVector(this.fwd, reach);
+        if (this.outOfBounds(v2) && this.bounce(...this.boundsNormal(v2))) return;
+        const nose = this.world.sample(v2.x, v2.z, this.nose);
+        if (this.standsUp(nose, v2.y) && nose.solid !== s.solid && this.hitSolid(nose.solid)) return;
+        this.squeeze(v1);
       }
       this.world.sample(v1.x, v1.z, this.probe);
     }
@@ -336,46 +349,87 @@ export class Skater {
     return p.z < b.z0 ? [0, 1] : [0, -1];
   }
 
+  // Is this sample the side of something, too tall to roll over from height y?
+  standsUp(p, y) {
+    return p.solid !== null && p.solid.type === 'box' && p.h - y > 0.35;
+  }
+
+  // Keeps the shoulders out of walls: eases `p` away from any on either side.
+  squeeze(p) {
+    const { fwd, world, nose } = this;
+    const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y);
+    const left = beside(SHOULDER);
+    if (left === beside(-SHOULDER)) return;
+    const k = left ? -0.05 : 0.05;
+    const x = p.x + fwd.z * k;
+    const z = p.z - fwd.x * k;
+    if (Math.abs(world.sample(x, z, nose).h - p.y) < 0.1) {
+      p.x = x;
+      p.z = z;
+    }
+  }
+
   hitSolid(solid) {
     const [nx, nz] = World.sideNormal(solid, this.pos.x, this.pos.z);
     return this.bounce(nx, nz);
   }
 
-  // Slides along walls when glancing, and says so with false; bounces back when
-  // head-on, which uses up the step.
+  // How far the gator could roll from here along (dx, dz), up to seven metres.
+  clear(dx, dz) {
+    const { world, pos, nose } = this;
+    let floor = pos.y;
+    for (let d = 0.5; d <= 7; d += 0.5) {
+      v3.set(pos.x + dx * d, 0, pos.z + dz * d);
+      if (this.outOfBounds(v3)) return d;
+      const { h, solid } = world.sample(v3.x, v3.z, nose);
+      if ((!solid || solid.type === 'box') && h - floor > 0.32) return d;
+      if (!solid && world.isWater(v3.x, v3.z)) return d;
+      floor = h;
+    }
+    return 7;
+  }
+
+  // The best way on from a wall with this normal: open ground, not too far off
+  // the way the gator was going, and towards the side the player leans.
+  wayOut(nx, nz) {
+    const { fwd, input } = this;
+    const best = { x: nx, z: nz, score: -Infinity };
+    for (let a = -79; a < 80; a += 22.5) {
+      const sin = Math.sin((a * Math.PI) / 180);
+      const cos = Math.cos((a * Math.PI) / 180);
+      const x = nx * cos + nz * sin;
+      const z = nz * cos - nx * sin;
+      const lean = input.x * (z * fwd.x - x * fwd.z);
+      const score = this.clear(x, z) + 3 * (x * fwd.x + z * fwd.z) + 3 * lean;
+      if (score > best.score) Object.assign(best, { x, z, score });
+    }
+    return best;
+  }
+
+  // Slides along walls when glancing, and says so with false. Head-on, or in a
+  // corner, turns to face a way out, which uses up the step.
   bounce(nx, nz) {
     const into = this.fwd.x * nx + this.fwd.z * nz;
     if (into > -0.02) return false;
-    // Two different walls in quick succession is a corner: turn right out of it.
     const { lastWall: w } = this;
-    if (this.time - w.t < 0.25 && nx * w.nx + nz * w.nz < 0.7) {
-      this.fwd.set(nx + w.nx, 0, nz + w.nz);
-      if (this.fwd.lengthSq() < 0.1) {
-        // A slot between facing walls: leave by whichever end is lower.
-        const side = (k) => this.world.sample(this.pos.x - nz * k, this.pos.z + nx * k, this.nose).h;
-        const k = side(1.2) <= side(-1.2) ? 1 : -1;
-        this.fwd.set(-nz * k, 0, nx * k);
-      }
-      this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
-      this.speed = Math.max(2.5, this.speed * 0.4);
-      w.t = -1;
-      this.emit('bonk', { force: 5 });
-      return true;
-    }
+    const corner = this.time - w.t < 0.25 && nx * w.nx + nz * w.nz < 0.7;
+    const hard = into < (corner ? -0.3 : -0.8);
     w.t = this.time;
     w.nx = nx;
     w.nz = nz;
-    const hard = into < -0.8;
-    const k = hard ? 1.7 : 1.05;
-    this.fwd.x -= nx * into * k;
-    this.fwd.z -= nz * into * k;
-    this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
     if (hard || this.speed * -into > 4) this.emit('bonk', { force: this.speed * -into });
-    this.speed *= hard ? 0.35 : 1 + into * 0.5;
     if (hard) {
+      const { x, z } = this.wayOut(nx, nz);
+      this.fwd.set(x, 0, z);
+      this.speed = Math.max(2.5, this.speed * 0.4);
       this.manual = null;
       this.bank();
+    } else {
+      this.fwd.x -= nx * into * 1.05;
+      this.fwd.z -= nz * into * 1.05;
+      this.speed *= 1 + into * 0.5;
     }
+    this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
     return hard;
   }
 
@@ -461,8 +515,11 @@ export class Skater {
       vel.y = Math.min(vel.y, 0);
     }
     if (this.vert) this.keepOverQuarter(v1);
-    if (this.outOfBounds(v1)) {
-      const [nx, nz] = this.boundsNormal(v1);
+    v2.copy(v1);
+    const fast = Math.hypot(vel.x, vel.z);
+    if (fast > 1 && !this.vert) v2.addScaledVector(vel, NOSE / fast);
+    if (this.outOfBounds(v2)) {
+      const [nx, nz] = this.boundsNormal(v2);
       this.deflect(nx, nz);
       v1.x = pos.x;
       v1.z = pos.z;
@@ -962,6 +1019,10 @@ export class Skater {
     this.fwd.y = 0;
     if (this.fwd.lengthSq() < 0.01) this.fwd.set(0, 0, 1);
     this.fwd.normalize();
+    if (this.clear(this.fwd.x, this.fwd.z) < 2) {
+      const { x, z } = this.wayOut(-this.fwd.x, -this.fwd.z);
+      this.fwd.set(x, 0, z);
+    }
     this.speed = 2;
     this.mode = 'ground';
     this.emit('recover');

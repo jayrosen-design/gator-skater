@@ -138,6 +138,8 @@ function build() {
   hedge(57.5, 47, 9, 2);
   hedge(-61, 32, 2, 4);
   hedge(5, 63, 10, 2);
+  hedge(0, 70.6, 20, 2);
+  hedge(8, -72, 8, 2);
 
   // --- Trees, palms and lamps ----------------------------------------------
   const oaks = [

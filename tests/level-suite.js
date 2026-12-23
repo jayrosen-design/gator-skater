@@ -66,6 +66,46 @@ const fuzz = (id) => test(`${id}: button mashing never escapes, sinks, sticks or
   ['push', 'ollie', 'grind', 'bank', 'bail', 'recover'].forEach((k) => assert.ok(seen[k] > 0, `${k} happened`));
 });
 
+// Hands off the stick, then leaning now and then: a wall should send the gator
+// somewhere new, not back and forth, and never swallow its snout.
+const roam = (id) => test(`${id}: walls turn the gator round without rattling it or letting it in`, () => {
+  const world = build(id);
+  const random = rng(31);
+  const { bounds: b } = world;
+  const at = {};
+  let runs = 0;
+  let rattled = 0;
+  while (runs < 400) {
+    const [x, z] = [b.x0 + 1 + random() * (b.x1 - b.x0 - 2), b.z0 + 1 + random() * (b.z1 - b.z0 - 2)];
+    world.sample(x, z, at);
+    if (at.ny > 0.97 && at.h < world.grade + 1.3 && !world.isWater(x, z)) {
+      runs += 1;
+      const sk = new Skater(world, rng(runs));
+      sk.spawn(x, at.h, z, random() * 2 * PI);
+      sk.speed = 6;
+      const turns = [];
+      let lean = 0;
+      let last = Math.atan2(sk.fwd.x, sk.fwd.z);
+      let t = 0;
+      play(sk, 8, (s, now) => {
+        const yaw = Math.atan2(s.fwd.x, s.fwd.z);
+        if (s.mode === 'ground' && Math.cos(yaw - last) < -0.3) turns.push(now);
+        last = yaw;
+        t = now;
+        if (now > 0.5 && s.mode === 'ground' && s.up.y > 0.97) {
+          const [nx, nz] = [s.pos.x + s.fwd.x * 0.6, s.pos.z + s.fwd.z * 0.6];
+          assert.ok(nx > b.x0 - 0.25 && nx < b.x1 + 0.25 && nz > b.z0 - 0.25 && nz < b.z1 + 0.25, `snout through the edge at ${nx.toFixed(1)}, ${nz.toFixed(1)}`);
+        }
+        if (random() < 0.04) lean = Math.round(random() * 2.4 - 1.2);
+        return { x: lean };
+      });
+      assert.ok(t > 7);
+      if (turns.some((from, i) => turns[i + 2] - from < 5)) rattled += 1;
+    }
+  }
+  assert.ok(rattled / runs < 0.07, `bounced back and forth in ${rattled} of ${runs} runs`);
+});
+
 // Rolls at an item from all round, jumping at different moments. It is fair when
 // several plain approaches touch it.
 const approaches = (world, item) => {
@@ -162,6 +202,7 @@ const climbs = (id) => ROUTES[id].forEach(({
 
 export default (id) => {
   fuzz(id);
+  roam(id);
   reach(id);
   climbs(id);
 };
