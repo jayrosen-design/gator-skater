@@ -37,7 +37,7 @@ export function perimeter(m, world, { gaps = [], height = 1.1, rustic = false } 
 }
 
 // Plants of one kind in a line, a step apart, for a map's `plants`.
-export function row(kind, [x0, z0], [x1, z1], step, y = 0, size = 1) {
+export function planting(kind, [x0, z0], [x1, z1], step, y = 0, size = 1) {
   const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step));
   return Array.from({ length: n }, (_, i) => {
     const t = (i + 0.5) / n;
@@ -56,7 +56,62 @@ export function thicket(world, high) {
   return [1.6, 3.4].flatMap((d, i) => [
     [[b.x0, b.z0 - d], [b.x1, b.z0 - d]], [[b.x0, b.z1 + d], [b.x1, b.z1 + d]],
     [[b.x0 - d, b.z0], [b.x0 - d, b.z1]], [[b.x1 + d, b.z0], [b.x1 + d, b.z1]],
-  ].flatMap(([p, q]) => row('palmetto', p, q, step * (1 + i * 0.4), y, 1.1 + i * 0.5)));
+  ].flatMap(([p, q]) => planting('palmetto', p, q, step * (1 + i * 0.4), y, 1.1 + i * 0.5)));
+}
+
+// A bicycle on its stand, front wheel towards local +x.
+function bike(m, x, y, z, yaw, tint) {
+  place(m, x, y, z, yaw);
+  const hoop = (cx) => {
+    const pts = Array.from({ length: 11 }, (_, i) => [cx + Math.cos((i / 10) * 6.283) * 0.33, 0.35 + Math.sin((i / 10) * 6.283) * 0.33, 0, 0.022]);
+    m.dark.tube(pts, 4, 0.8, { cap: false });
+    [0, 1.05, 2.09].forEach((a) => m.steel.bar([cx - Math.cos(a) * 0.31, 0.35 - Math.sin(a) * 0.31, 0], [cx + Math.cos(a) * 0.31, 0.35 + Math.sin(a) * 0.31, 0], 0.008, 0.008, 0.8));
+  };
+  hoop(-0.52);
+  hoop(0.52);
+  const tube = (a, b) => m.paint.bar([...a, 0], [...b, 0], 0.035, 0.035, tint);
+  tube([-0.52, 0.35], [-0.08, 0.32]);
+  tube([-0.52, 0.35], [-0.2, 0.8]);
+  tube([-0.08, 0.32], [-0.22, 0.88]);
+  tube([-0.08, 0.32], [0.36, 0.78]);
+  tube([-0.2, 0.8], [0.35, 0.84]);
+  tube([0.52, 0.35], [0.33, 0.96]);
+  m.dark.box(-0.36, 0.88, -0.06, -0.1, 0.94, 0.06);
+  m.dark.bar([0.32, 0.98, -0.27], [0.32, 0.98, 0.27], 0.03, 0.03);
+}
+
+// Steel hoops with bikes locked to most of them, along local x.
+export function bikeRack({ m }, x, y, z, yaw, n) {
+  const PAINT = [[0.32, 0.07, 0.05], [0.05, 0.12, 0.2], [0.5, 0.48, 0.42], [0.1, 0.2, 0.12], [0.04, 0.04, 0.05], [0.5, 0.3, 0.05]];
+  for (let i = 0; i < n; i += 1) {
+    const u = (i - (n - 1) / 2) * 0.75;
+    place(m, x, y, z, yaw);
+    m.steel.tube([[u, 0, -0.38, 0.025], [u, 0.78, -0.36, 0.025], [u, 0.86, -0.26, 0.025], [u, 0.86, 0.26, 0.025], [u, 0.78, 0.36, 0.025], [u, 0, 0.38, 0.025]], 5, 0.9, { cap: false });
+    if (i % 4 !== 2) bike(m, x + Math.cos(yaw) * (u + 0.12), y, z - Math.sin(yaw) * (u + 0.12), yaw + Math.PI / 2 + (i % 2 ? Math.PI : 0), PAINT[i % 6]);
+  }
+}
+
+// A glass-backed bus shelter, open towards local +z.
+export function busShelter({ m }, x, y, z, yaw, w = 5) {
+  place(m, x, y, z, yaw);
+  const hw = w / 2;
+  m.concrete.box(-hw - 1, -0.05, -1.3, hw + 1, 0.06, 1.2);
+  [-hw, 0, hw].forEach((u) => m.dark.box(u - 0.05, 0, -0.95, u + 0.05, 2.5, -0.85));
+  [-hw, hw].forEach((u) => {
+    m.dark.box(u - 0.05, 0, 0.55, u + 0.05, 2.5, 0.65);
+    m.dark.box(u - 0.03, 0.3, -0.9, u + 0.03, 0.36, 0.6);
+    m.pane.poly([[u, 0.36, -0.9], [u, 0.36, 0.6], [u, 2.2, 0.6], [u, 2.2, -0.9]]);
+  });
+  flat(m.pane, -hw, 0.36, hw, 2.2, -0.9);
+  m.dark.box(-hw, 0.3, -0.93, hw, 0.36, -0.87);
+  m.steel.box(-hw - 0.35, 2.5, -1.15, hw + 0.35, 2.62, 1.05, [0.62, 0.66, 0.66], { bottom: true });
+  m.dark.box(-hw - 0.36, 2.44, 0.98, hw + 0.36, 2.66, 1.06, [2, 2.6, 3.4]);
+  m.wood.box(-hw + 0.5, 0.42, -0.75, hw - 0.5, 0.48, -0.35, 0.8, { bottom: true });
+  [-hw + 0.8, hw - 0.8].forEach((u) => m.dark.box(u - 0.04, 0, -0.7, u + 0.04, 0.42, -0.4));
+  // The stop itself, and a bin.
+  m.steel.box(hw + 0.7, 0, 0.7, hw + 0.76, 2.7, 0.76);
+  m.paint.box(hw + 0.48, 2.1, 0.76, hw + 0.98, 2.75, 0.79, [0.06, 0.16, 0.34], { bottom: true });
+  m.dark.tube([[-hw - 0.75, 0.06, 0.2, 0.26], [-hw - 0.75, 0.95, 0.2, 0.28], [-hw - 0.75, 1.02, 0.2, 0.2]], 10, 1.2);
 }
 
 // The tall blue post with a lamp on top and a button to call for help.

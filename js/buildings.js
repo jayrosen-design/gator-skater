@@ -28,7 +28,7 @@ export const flat = (b, x0, y0, x1, y1, z = 0, tint = 1) => {
 
 // A brick wall with real, recessed window openings.
 export function windowWall(m, {
-  x0, x1, y0, y1, cols, rows, w, h, sill = 0.9, depth = 0.24, panes = 2, wall = 'brick', lintel = true,
+  x0, x1, y0, y1, cols, rows, w, h, sill = 0.9, depth = 0.24, panes = 2, bars = [0.62], wall = 'brick', lintel = true,
 }) {
   const cw = (x1 - x0) / cols;
   const ch = (y1 - y0) / rows;
@@ -59,7 +59,7 @@ export function windowWall(m, {
         const px = a + (w * p) / panes;
         flat(m.stone, px - 0.035, lo, px + 0.035, hi, d + 0.03, 0.92);
       }
-      flat(m.stone, a, lo + h * 0.62, b, lo + h * 0.62 + 0.06, d + 0.03, 0.92);
+      bars.forEach((t) => flat(m.stone, a, lo + h * t, b, lo + h * t + 0.06, d + 0.03, 0.92));
       m.stone.box(a - 0.08, lo - 0.14, 0, b + 0.08, lo, 0.1);
       if (lintel) m.stone.box(a - 0.08, hi, 0, b + 0.08, hi + 0.2, 0.05);
     }
@@ -178,6 +178,25 @@ export function gable(m, s, base, rise, ridge, over = 0.5) {
     m.brick.poly([[w, 0, -d], [-w, 0, -d], [0, rise, -d]]);
     m.brick.poly([[-w, 0, d], [w, 0, d], [0, rise, d]]);
   }
+}
+
+// A gabled window standing out of a roof. `place` it on the slope, its sill at
+// y = 0; `run` is how far back the slope takes to reach the dormer's ridge.
+export function dormer(m, w, h, run) {
+  const hw = w / 2;
+  const rise = w * 0.42;
+  m.brick.poly([[-hw, -0.4, 0], [hw, -0.4, 0], [hw, h, 0], [0, h + rise, 0], [-hw, h, 0]]);
+  flat(m.stone, -hw + 0.2, 0, hw - 0.2, h - 0.05, 0.03);
+  flat(m.glass, -hw + 0.32, 0.12, hw - 0.32, h - 0.17, 0.05, 0.9);
+  flat(m.stone, -0.03, 0.1, 0.03, h - 0.15, 0.06, 0.92);
+  [0.33, 0.66].forEach((t) => flat(m.stone, -hw + 0.3, h * t - 0.03, hw - 0.3, h * t + 0.03, 0.06, 0.92));
+  [-1, 1].forEach((k) => {
+    const side = [[k * hw, -0.4, 0], [k * hw, h, -run * 0.72], [k * hw, h, 0]];
+    m.roof.poly(k > 0 ? side : side.reverse(), 0.8);
+    const roof = [[k * (hw + 0.22), h - 0.12, 0.25], [k * (hw + 0.22), h - 0.12, -run * 0.72], [0, h + rise + 0.05, -run], [0, h + rise + 0.05, 0.25]];
+    const uv = [[0, 0], [run / 2, 0], [run / 2, w / 3], [0, w / 3]];
+    m.roof.poly(k > 0 ? roof : roof.reverse(), 1, k > 0 ? uv : uv.reverse());
+  });
 }
 
 export const flatRoof = (m, s, top) => {

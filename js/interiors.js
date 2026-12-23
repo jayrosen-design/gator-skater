@@ -3,6 +3,7 @@ import { flat, place, windowWall } from './buildings.js';
 import { WALL } from './world.js';
 
 const TRIM = 0.14;
+const SASH = [0.66, 0.64, 0.58]; // white paint, a while ago
 
 // Paints one side of a wall between two heights, leaving the openings clear.
 function skin(batch, from, to, lo, hi, openings, flip, tint) {
@@ -69,15 +70,15 @@ export function drawWalls(m, world) {
       if (o.door) return;
       m.stone.poly([[o.a, o.sill, half], [o.b, o.sill, half], [o.b, o.sill, -half], [o.a, o.sill, -half]]);
       flat(m.pane, o.a, o.sill, o.b, o.head);
-      const bars = Math.max(1, Math.round((o.b - o.a) / 0.75));
+      const bars = Math.max(1, Math.round((o.b - o.a) / 0.6));
       for (let i = 1; i < bars; i += 1) {
         const x = o.a + ((o.b - o.a) * i) / bars;
-        m.dark.box(x - 0.025, o.sill, -0.03, x + 0.025, o.head, 0.03);
+        m.plaster.box(x - 0.025, o.sill, -0.03, x + 0.025, o.head, 0.03, SASH);
       }
-      const rows = Math.max(1, Math.round((o.head - o.sill) / 0.9));
+      const rows = Math.max(1, Math.round((o.head - o.sill) / 0.62));
       for (let i = 1; i < rows; i += 1) {
         const y = o.sill + ((o.head - o.sill) * i) / rows;
-        m.dark.box(o.a, y - 0.025, -0.03, o.b, y + 0.025, 0.03, 1, { bottom: true });
+        m.plaster.box(o.a, y - 0.025, -0.03, o.b, y + 0.025, 0.03, SASH, { bottom: true });
       }
     });
     if (w.cap) {
@@ -116,7 +117,7 @@ export function drawCeilings(m, world) {
 export function storeys(m, {
   x0, z0, x1, z1,
 }, y0, y1, {
-  rows = 2, bay = 3.4, w = 1.5, h = 2, sill = 0.9, wall = 'brick', cornice = true,
+  rows = 2, bay = 3.4, w = 1.5, h = 2, sill = 0.9, wall = 'brick', cornice = true, panes, bars,
 } = {}, sides = ['N', 'S', 'E', 'W']) {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
@@ -127,7 +128,7 @@ export function storeys(m, {
     const [x, z, yaw, width] = at[side];
     place(m, x, 0, z, yaw);
     windowWall(m, {
-      x0: -width / 2, x1: width / 2, y0, y1: y1 - 0.5, cols: Math.max(1, Math.round(width / bay)), rows, w, h, sill, wall,
+      x0: -width / 2, x1: width / 2, y0, y1: y1 - 0.5, cols: Math.max(1, Math.round(width / bay)), rows, w, h, sill, wall, panes, bars,
     });
     m.stone.box(-width / 2, y0 - 0.12, 0, width / 2, y0 + 0.16, 0.12, 1, { bottom: true });
     if (cornice) m.stone.box(-width / 2 - 0.3, y1 - 0.5, 0, width / 2 + 0.3, y1, 0.34, 1, { bottom: true });

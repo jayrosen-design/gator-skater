@@ -906,6 +906,15 @@ function plantTrees(map, world, tex, scene, high) {
       };
     });
   });
+  world.solids.filter((b) => b.mat === 'planter').forEach((b) => {
+    const n = Math.floor((b.w * b.d) / 1.6);
+    for (let i = 0; i < n; i += 1) {
+      const [x, z] = [(rand() - 0.5) * (b.w - 0.9), (rand() - 0.5) * (b.d - 0.9)];
+      bushes.push({
+        kind: 'azalea', x: b.x + x * b.cos + z * b.sin, y: b.top + 0.02, z: b.z - x * b.sin + z * b.cos, s: 0.6 + rand() * 0.3, yaw: rand() * 6,
+      });
+    }
+  });
   const planted = [...world.props, ...bushes, ...(map.plants ? map.plants(world, high) : [])];
   const grown = (kind) => planted.filter((p) => p.kind === kind);
   const far = { oak: [], pine: [], palm: [] };

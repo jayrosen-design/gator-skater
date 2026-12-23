@@ -206,12 +206,12 @@ const roofTile = (size) => {
   const rand = mulberry(71);
   const n = noiseField(size, 32, 2, 71);
   const wide = noiseField(size, 3, 3, 73);
-  const clays = [[172, 92, 62], [150, 78, 54], [186, 112, 78], [128, 70, 54], [176, 128, 96], [160, 84, 52]];
+  const clays = [[170, 98, 68], [154, 86, 60], [180, 112, 80], [136, 78, 58], [172, 124, 94], [160, 90, 60]];
   const cols = 9;
   const rows = 10;
   const tones = Array.from({ length: cols * rows }, () => {
     const c = clays[Math.floor(rand() * clays.length)];
-    const k = 0.84 + rand() * 0.28;
+    const k = 0.88 + rand() * 0.2;
     return [c[0] * k, c[1] * k, c[2] * k, rand()];
   });
   const height = new Float32Array(size * size);

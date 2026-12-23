@@ -3,12 +3,14 @@
 import { MeshStandardMaterial } from '../../vendor/three.module.min.js';
 import { Batch } from '../batch.js';
 import {
-  flat, gable, gothicWindow, place,
+  dormer, flat, gable, place,
 } from '../buildings.js';
 import {
   chair, frame, pendant, sofa, storeys, table,
 } from '../interiors.js';
-import { backdrop, perimeter } from '../scenery.js';
+import {
+  backdrop, bikeRack, bluePhone, busShelter, perimeter, planting,
+} from '../scenery.js';
 import { spineTexture } from '../textures.js';
 import {
   World, N, S, E, W,
@@ -252,21 +254,21 @@ function paint({
   for (let x = 34; x < 48; x += 1) for (let z = -18; z < 2; z += 1) if ((x + z) % 2 === 0) rect(x, z, x + 1, z + 1, '#87796180');
   // Opus: dark boards. Library: carpet, with a rug to read on.
   for (let z = -20; z < 0; z += 0.25) {
-    const k = 92 + (Math.abs(z * 74) % 11) * 4;
+    const k = 96 + ((Math.abs(z * 4) * 7) % 11) * 2.4;
     rect(-34, z, -16, z + 0.25, `rgb(${k + 42},${k},${k - 38})`);
     line([[-34, z], [-16, z]], 0.025, 'rgba(20,10,4,0.55)');
   }
-  rect(-34, 0, -16, 20, '#3d5068');
-  rect(-34, 20, 34, 40, '#3d5068');
+  rect(-34, 0, -16, 20, '#7a6d5c');
+  rect(-34, 20, 34, 40, '#7a6d5c');
   for (let x = -34; x < 34; x += 2) {
     for (let z = 0; z < 40; z += 2) {
-      if ((x + z) % 4 === 0 && (z >= 20 || x < -16)) rect(x, z, x + 2, z + 2, 'rgba(70,92,118,0.6)');
+      if ((x + z) % 4 === 0 && (z >= 20 || x < -16)) rect(x, z, x + 2, z + 2, 'rgba(98,88,76,0.6)');
     }
   }
   rect(7, 24, 29, 38, '#a08660');
   disc(-25, 10, 5, '#a8451f');
   disc(-25, 10, 4.3, '#e2c48c');
-  disc(-25, 10, 3.6, '#3d5160');
+  disc(-25, 10, 3.6, '#4a5a5c');
   disc(-25, 10, 1.4, '#e2c48c');
   // Streets.
   const ASPHALT = 'rgba(48,50,52,0.92)';
@@ -404,25 +406,42 @@ function opus({ m, sign }) {
 
 function exterior(kit) {
   const { m, sign } = kit;
-  // Two more storeys of brick over the halls, and tiled roofs.
+  // One more storey of brick over the halls, then steep roofs with dormers.
+  const EAVE = 8.8;
   const wings = [
     [{
       x0: -34.3, x1: 34.3, z0: -28.3, z1: -19.7,
-    }, 'x', ['N', 'S', 'E', 'W']], [{
+    }, 'x', ['N', 'S', 'E', 'W'], 6.2], [{
       x0: -34.3, x1: 34.3, z0: 19.7, z1: 40.3,
-    }, 'x', ['N', 'S', 'E', 'W']], [{
+    }, 'x', ['N', 'S', 'E', 'W'], 8.6], [{
       x0: -34.3, x1: -15.7, z0: -19.7, z1: 19.7,
-    }, 'z', ['E', 'W']], [{
+    }, 'z', ['E', 'W'], 8], [{
       x0: 25.7, x1: 34.3, z0: -19.7, z1: 19.7,
-    }, 'z', ['E', 'W']],
+    }, 'z', ['E', 'W'], 6.2],
   ];
-  wings.forEach(([r, ridge, sides]) => {
-    storeys(m, r, CEIL + 0.05, 12, {
-      rows: 2, bay: 4.4, w: 2, h: 2.2, sill: 0.8,
+  wings.forEach(([r, ridge, sides, rise]) => {
+    storeys(m, r, CEIL + 0.05, EAVE, {
+      rows: 1, bay: 4.4, w: 2.2, h: 2.3, sill: 0.7, panes: 4, bars: [0.25, 0.49, 0.75],
     }, sides);
+    const [x, z] = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
+    const [w, d] = [r.x1 - r.x0, r.z1 - r.z0];
     gable(m, {
-      x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, w: r.x1 - r.x0, d: r.z1 - r.z0,
-    }, 12, ridge === 'x' && r.z0 < 0 ? 4.2 : 6, ridge, 0.6);
+      x, z, w, d,
+    }, EAVE, rise, ridge, 0.6);
+    const [long, half] = ridge === 'x' ? [w, d / 2] : [d, w / 2];
+    const up = rise * 0.3;
+    const run = (1.5 + 0.8) * (half / rise);
+    for (let u = -long / 2 + 5.4; u < long / 2 - 5; u += 7.2) {
+      [0, 1].forEach((k) => {
+        const yaw = (ridge === 'x' ? 0 : E) + k * Math.PI;
+        const out = half * 0.7 + 0.35;
+        const along = k ? -u : u;
+        // Not where the middle of the front goes up past the roof.
+        if (ridge === 'x' && r.z0 < 0 && k && Math.abs(along + 2) > 0 && Math.abs(u - 2) < 9) return;
+        place(m, x + Math.sin(yaw) * out + Math.cos(yaw) * along, EAVE + up, z + Math.cos(yaw) * out - Math.sin(yaw) * along, yaw);
+        dormer(m, 1.9, 1.5, run);
+      });
+    }
   });
   storeys(m, {
     x0: 34.3, x1: 48.3, z0: -18.3, z1: 2.3,
@@ -431,18 +450,93 @@ function exterior(kit) {
   }, ['N', 'S', 'E']);
   place(m, 41.3, 8, -8, 0);
   m.stone.poly([[-7.3, 0, 10.6], [7.3, 0, 10.6], [7.3, 0, -10.6], [-7.3, 0, -10.6]], 0.8);
-  // Entrance bay: stone portal, Gothic window and a stepped gable.
+  // The middle of the front: a flat-topped block of brick with a clock, a bay
+  // window of stone, and under it a wide arch between buttresses.
   place(m, 2, 0, -28.3, Math.PI);
-  [-5.6, 5.6].forEach((x) => {
-    m.brick.box(x - 1.9, 0.9, 0, x + 1.9, 14, 1.1);
-    m.stone.box(x - 2, 14, 0, x + 2, 14.4, 1.2, 1, { bottom: true });
+  const TOP = 16;
+  m.brick.box(-7.5, 5.6, -3, 7.5, TOP, 1.1, 1, { bottom: true });
+  m.stone.box(-7.6, TOP, -3.1, 7.6, TOP + 0.3, 1.2);
+  m.stone.box(-7.55, 13.3, -3, 7.55, 13.6, 1.24, 1, { bottom: true });
+  [-1, 1].forEach((k) => {
+    const box = (skin, a, c, y0, y1, z, tint = 1) => m[skin].box(Math.min(k * a, k * c), y0, 0, Math.max(k * a, k * c), y1, z, tint, { bottom: true });
+    box('brick', 3.9, 7.5, 0.9, 5.6, 1.1);
+    box('stone', 3.2, 3.95, 0.9, 6.3, 1.4);
+    box('stone', 7.1, 7.6, 0.9, 5.7, 1.2);
+    box('stone', 3.9, 7.5, 5.55, 5.8, 1.22);
+    // Paired sashes in stone frames, and patterned brick between the floors.
+    [[6.4, 2.6], [10.1, 2.3]].forEach(([y, h]) => [3.35, 5.35].forEach((c) => {
+      if (y > 9 && c > 5) return;
+      box('stone', c, c + 1.65, y - 0.2, y + h + 0.2, 1.16);
+      box('plaster', c + 0.15, c + 1.5, y, y + h, 1.18, [0.66, 0.64, 0.58]);
+      for (let i = 0; i < 3; i += 1) {
+        for (let j = 0; j < 4; j += 1) {
+          const [x0, y0] = [k * (c + 0.21 + i * 0.43), y + 0.06 + (j * (h - 0.04)) / 4];
+          flat(m.glass, Math.min(x0, x0 + k * 0.37), y0, Math.max(x0, x0 + k * 0.37), y0 + (h - 0.04) / 4 - 0.07, 1.19, 0.8 + ((i + j) % 3) * 0.15);
+        }
+      }
+    }));
+    flat(m.stone, Math.min(k * 4.7, k * 6.6), 2, Math.max(k * 4.7, k * 6.6), 4.3, 1.12);
+    [4.85, 5.73].forEach((c) => flat(m.glass, Math.min(k * c, k * (c + 0.72)), 2.15, Math.max(k * c, k * (c + 0.72)), 4.1, 1.14));
   });
-  m.brick.box(-3.7, 5.6, 0, 3.7, 14.8, 0.7, 1, { bottom: true });
-  m.stone.box(-3.8, 14.8, 0, 3.8, 15.2, 0.9, 1, { bottom: true });
-  m.stone.box(-3.7, 4.3, 0, 3.7, 5.7, 0.95, 1, { bottom: true });
-  sign('NORMAN HALL', 0, 5, 0.98, 6.4, 0.72, '#3a332b');
-  place(m, 2, 0, -29, Math.PI);
-  gothicWindow(m, 0, 7, 4.2, 6.6, { bars: 4 });
+  // The arch: flat stone round a shallow point, over the way in.
+  const arch = [[-3.2, 3.3], [-2.4, 3.95], [-1.2, 4.35], [0, 4.55], [1.2, 4.35], [2.4, 3.95], [3.2, 3.3]];
+  arch.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = arch[i];
+    m.stone.poly([[x0, y0, 1.3], [x1, y1, 1.3], [x1, 6.1, 1.3], [x0, 6.1, 1.3]]);
+    m.stone.poly([[x0, y0, 0], [x1, y1, 0], [x1, y1, 1.3], [x0, y0, 1.3]], 0.6);
+    m.stone.bar([x0, y0 + 0.16, 1.32], [x1, y1 + 0.16, 1.32], 0.16, 0.1, 0.9);
+  });
+  m.stone.poly([[-3.2, 3.3, 0.02], [3.2, 3.3, 0.02], [2.4, 3.95, 0.02], [0, 4.55, 0.02], [-2.4, 3.95, 0.02]], 0.45);
+  m.stone.box(-3.95, 6.1, 0, 3.95, 6.4, 1.5, 1, { bottom: true });
+  sign('NORMAN HALL', 0, 5.3, 1.33, 5, 0.66, '#3a332b');
+  // The bay: three sides of windows on two floors.
+  const BAY = [[-2.9, 1.1], [-1.8, 2], [1.8, 2], [2.9, 1.1]];
+  BAY.slice(1).forEach(([bx, bz], i) => {
+    const [ax, az] = BAY[i];
+    const wide = Math.hypot(bx - ax, bz - az);
+    const [cos, sin] = [(bx - ax) / wide, (bz - az) / wide];
+    const at = (u, y, out) => [ax + cos * u - sin * out, y, az + sin * u + cos * out];
+    const pane = (batch, u0, y0, u1, y1, out, tint) => batch.poly([at(u0, y0, out), at(u1, y0, out), at(u1, y1, out), at(u0, y1, out)], tint);
+    pane(m.stone, 0, 6.4, wide, 12.6, 0, 1);
+    const n = i === 1 ? 3 : 1;
+    const step = (wide - 0.3) / n;
+    for (let k = 0; k < n; k += 1) {
+      [[6.7, 2.3], [10, 2]].forEach(([y, h]) => {
+        const u = 0.15 + k * step;
+        pane(m.plaster, u + 0.08, y, u + step - 0.08, y + h, 0.02, [0.66, 0.64, 0.58]);
+        const w = (step - 0.16) / 2;
+        for (let c = 0; c < 2; c += 1) {
+          for (let r = 0; r < 4; r += 1) pane(m.glass, u + 0.12 + c * w, y + 0.05 + (r * h) / 4, u + 0.04 + (c + 1) * w, y - 0.02 + ((r + 1) * h) / 4, 0.04, 0.9);
+        }
+      });
+    }
+    m.stone.poly([[ax, 12.6, az], [bx, 12.6, bz], [bx, 12.6, 1], [ax, 12.6, 1]]);
+    m.stone.bar([ax, 12.6, az], [bx, 12.6, bz], 0.3, 0.3);
+    m.stone.bar([ax, 9.6, az], [bx, 9.6, bz], 0.14, 0.14, 0.9);
+  });
+  // Half past two, as ever.
+  m.stone.box(-1.15, 13.2, 1.1, 1.15, 15.5, 1.34, 1, { bottom: true });
+  const dial = Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * 6.283) * 0.88, 14.35 + Math.sin((i / 20) * 6.283) * 0.88, 1.35]);
+  m.plaster.poly(dial, [0.86, 0.83, 0.74]);
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * 6.283;
+    m.dark.bar([Math.cos(a) * 0.68, 14.35 + Math.sin(a) * 0.68, 1.36], [Math.cos(a) * 0.82, 14.35 + Math.sin(a) * 0.82, 1.36], 0.05, 0.02);
+  }
+  m.dark.bar([0, 14.35, 1.37], [0.4, 14.24, 1.37], 0.07, 0.02);
+  m.dark.bar([0, 14.35, 1.37], [0, 13.68, 1.37], 0.05, 0.02);
+  // Across the road, where the bus never comes.
+  busShelter(kit, 24, 0, 62.2, Math.PI);
+  bikeRack(kit, 31.5, 0, 62, Math.PI, 6);
+  bluePhone(kit, 18.4, 0, 61.4, Math.PI);
+  // The courtyard side of the old hall is brick as well.
+  place(m, 0, 0, -19.68, 0);
+  let from = -15.7;
+  [[-12, 2.4, 1.3, 3.8], [-7, 2.4, 1.3, 3.8], [2, 6, 0, 3.4], [10, 2.4, 1.3, 3.8], [16, 2.4, 1.3, 3.8], [22, 2.4, 1.3, 3.8], [25.7, 0, 0, 0]].forEach(([c, w, sill, head]) => {
+    flat(m.brick, from, 0, c - w / 2, CEIL);
+    if (sill) flat(m.brick, c - w / 2, 0, c + w / 2, sill);
+    if (w) flat(m.brick, c - w / 2, head, c + w / 2, CEIL);
+    from = c + w / 2;
+  });
   // A sign over each way into the library.
   [[5, 19.7, Math.PI], [-25, 0.3, 0], [0, 40.3, 0]].forEach(([x, z, yaw]) => {
     place(m, x, 0, z, yaw);
@@ -544,7 +638,7 @@ function dress(kit, world) {
   sign('THE NORMAN OAK', 0, 0.52, 0.2, 1.4, 0.16, '#3a332b');
   sign('lost to Hurricane Helene, 2024', 0, 0.26, 0.2, 1.4, 0.1, '#3a332b', { font: 'italic 500 84px Georgia, serif' });
 
-  perimeter(m, world, { gaps: [{ yaw: Math.PI / 2, at: 12, width: 13 }] });
+  perimeter(m, world, { gaps: [{ yaw: Math.PI / 2, at: 12, width: 13 }, { yaw: Math.PI, at: -27, width: 20 }] });
   backdrop(m, 0, [[-6, -84, 60, 18, 12, 'S'], [-100, 10, 24, 60, 14, 'E'], [88, -8, 22, 50, 11, 'W'], [10, 92, 80, 20, 12, 'N'], [-86, -66, 30, 20, 16, 'E']]);
 }
 
@@ -565,6 +659,13 @@ export const norman = {
   build,
   mask,
   paint,
+  plants: () => [
+    ...planting('azalea', [-33, -28.9], [-9, -28.9], 1.1),
+    ...planting('azalea', [13.4, -28.9], [33, -28.9], 1.1),
+    ...planting('azalea', [-33, 40.9], [-4, 40.9], 1.4),
+    ...planting('azalea', [4, 40.9], [33, 40.9], 1.4),
+    ...planting('palmetto', [-60, 63], [12, 63], 3),
+  ],
   dress,
   landmarks: ['shelf', 'lowShelf', 'stage', 'counter', 'cafeTable', 'readingTable', 'desk', 'trophies'],
   mood: { sun: [-0.62, 0.62, -0.4], below: 0x8a7763, air: 'leaf' },
