@@ -136,6 +136,9 @@ export class Hud {
       button.click();
     }, { passive: false });
     $('pause').addEventListener('click', () => game.togglePause());
+    this.el.game.addEventListener('click', (e) => {
+      if (e.target.closest('button:not([data-act]):not(#mash)')) game.sound.play({ type: 'choose' });
+    });
     this.el.talk.addEventListener('click', () => game.talk());
     this.el.mash.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -198,9 +201,14 @@ export class Hud {
   act(action) {
     if (this.el.menu.hidden) return;
     const list = this.buttons();
-    if (HEADING[action]) steer(this.el.menu, action);
-    else if (action === 'go') (list.find((b) => b === document.activeElement) || list[0]).click();
-    else if (action === 'back' || action === 'start') this.leave();
+    if (HEADING[action]) {
+      steer(this.el.menu, action);
+      this.game.sound.play({ type: 'move' });
+    } else if (action === 'go') (list.find((b) => b === document.activeElement) || list[0]).click();
+    else if (action === 'back' || action === 'start') {
+      this.game.sound.play({ type: 'back' });
+      this.leave();
+    }
   }
 
   // An animal with something on its mind.
@@ -266,6 +274,7 @@ export class Hud {
   }
 
   pause(run, session) {
+    this.game.sound.play({ type: 'page' });
     this.openMenu('Paused', run.place, [this.goalList(run, session)], [
       ['Keep skating', () => this.game.togglePause(), true],
       ['Start over', () => this.game.startRun(run)],
