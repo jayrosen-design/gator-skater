@@ -1,5 +1,6 @@
 // What a place sounds like: what the wheels are on, the loops that play for as
 // long as something lasts, and what goes on in the background of each level.
+import { PAVING } from './ground.js';
 import { Voice } from './sounds.js';
 
 // ---------------------------------------------------------------- underfoot
@@ -22,6 +23,7 @@ const inShape = (x, z, points) => points.reduce((inside, [ax, az], i) => {
 export function floorPlan(map) {
   const marks = [];
   map.mask({
+    ...PAVING,
     GRASS: 'grass',
     BRICK: 'brick',
     CONC: 'concrete',
