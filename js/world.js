@@ -2,7 +2,7 @@
 // Nothing here touches the renderer, so the physics can be tested headless.
 
 const CELL = 4;
-const SEAM = 1e-6; // solids that touch leave no slit between them to fall down
+const LAP = 0.002; // how far a deck reaches over its ramp, to leave no slit between them
 const cellKey = (cx, cz) => cx * 1000 + cz;
 
 export const WALL = 0.6; // thickness of building walls
@@ -117,8 +117,8 @@ export class World {
       type: 'quarter', x, z, w, d, r, base, top, yaw, mat,
     });
     const { sin, cos } = solid;
-    const off = (d + deck) / 2;
-    this.box(x + sin * off, z + cos * off, w, deck, top, { yaw, mat, deck: true });
+    const off = (d + deck - LAP) / 2;
+    this.box(x + sin * off, z + cos * off, w, deck + LAP, top, { yaw, mat, deck: true });
     const lx = x + sin * (d / 2);
     const lz = z + cos * (d / 2);
     const hw = w / 2 - 0.2;
@@ -210,7 +210,7 @@ export class World {
       const dz = z - s.z;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.w / 2 + SEAM && Math.abs(lz) <= s.d / 2 + SEAM) {
+      if (Math.abs(lx) <= s.w / 2 && Math.abs(lz) <= s.d / 2) {
         let h = s.top;
         let sx = 0; // slope along local x
         let sz = 0; // slope along local z
