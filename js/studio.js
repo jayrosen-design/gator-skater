@@ -349,6 +349,7 @@ export class Studio {
       this.hands = 0;
       this.shown = 0;
       if (!this.calm) sk.pos.y = 0.75; // from here it falls, and lands, by itself
+      sk.appear();
     }
     if (old) {
       this.model.time = old.time;
@@ -457,7 +458,7 @@ export class Studio {
     const k = ease(this.shown);
     const size = this.long / LONGEST;
     const ahead = this.drift - this.middle * (1 - k);
-    root.position.set(Math.sin(this.yaw) * ahead, sk.pos.y * HOP + k * (0.3 + size), Math.cos(this.yaw) * ahead);
+    root.position.set(Math.sin(this.yaw) * ahead, sk.view.pos.y * HOP + k * (0.3 + size), Math.cos(this.yaw) * ahead);
     root.quaternion.setFromAxisAngle(UP, this.yaw).multiply(this.roll.setFromAxisAngle(AHEAD, k * -1.72));
   }
 
