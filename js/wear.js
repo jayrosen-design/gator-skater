@@ -5,7 +5,9 @@ import {
   CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, SRGBColorSpace,
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
-import { BONDS, ink } from './masonry.js';
+import {
+  BONDS, ink, LAID, masonry,
+} from './masonry.js';
 import { mulberry, noiseField } from './textures.js';
 
 const canvasOf = (w, h) => {
@@ -112,6 +114,7 @@ const FLAT = new Set(['stone', 'concrete', 'wood']); // their texture coordinate
 
 // Wears a material down. `metres` is what one step of its texture coordinates covers.
 export function weather(material, kind, wear, metres) {
+  if (LAID.includes(kind)) return masonry(kind, wear, metres); // bricks and tiles age in there
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { tWear: { value: wear } });
     shader.vertexShader = shader.vertexShader
