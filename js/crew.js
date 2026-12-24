@@ -24,7 +24,7 @@ export const CREW = [
     how: [
       'Find the heron at the north-west corner of the plaza, below the library steps.',
       'Two fish float over the paths, one just west of the heron and one north-east of the plaza hub. Roll straight through them.',
-      'The other three hang over two benches and a low wall. Ollie, or grind the edge and take them on the way.',
+      'The other three hang over a bench, an old card catalogue and a low wall. Ollie, or grind the edge and take them on the way.',
     ],
   },
   {
@@ -37,7 +37,7 @@ export const CREW = [
     story: 'Nobody knows this campus after dark like the raccoon. Every bin, every dumpster, every study room where somebody left half a sandwich. Tonight was the big one, a whole pizza, box open. Then the wind got it. The raccoon will not discuss heights, or what happened on the roof of Turlington.',
     how: [
       'Find the raccoon on the west walk, near Turlington Hall.',
-      'Five slices lie along the west walk and the brick path beside it. One floats over a bench and one over a wooden ramp.',
+      'Five slices lie along the west walk and the path south of the plaza. One floats over a bench and one over a wooden ramp.',
       'The last is on the scaffolding. Ride the long ramp north, keep your speed and jump the gap to the far deck.',
     ],
   },
@@ -92,7 +92,7 @@ export const CREW = [
     tint: 'mustard',
     story: 'The Norman oak was here before the hall was. In 2024 a hurricane took it, and the squirrel took it personally. In here the tree still stands and still drops acorns, so the squirrel has made a plan. Bury everything. Forget where most of it is. In a hundred years, shade.',
     how: [
-      'Find the squirrel in the courtyard, just north of the oak.',
+      'Find the squirrel in the courtyard, north-west of the oak.',
       'Four acorns lie round the edge of the courtyard. Make one lap.',
       'One floats beside the oak’s low limb, at hop height.',
       'The last is indoors. Go through the north doors into the long hall.',
@@ -137,7 +137,7 @@ export const CREW = [
     story: 'The turtle has a raft. It is out past the south dock, it gets the last of the sun, and it is the best spot on the lake. The turtle set off for it on Monday. There is no rush. There has never been any rush. But a raft left empty gets herons on it, and then you have to have a conversation.',
     how: [
       'Find the turtle on the boardwalk, out in the middle of the lake.',
-      'Follow the boards south to the dock and turn to face west.',
+      'Get to the south dock. Grind the fallen cypress straight across, or go round by the trail. Turn to face west.',
       'Two rafts, two jumps. Hold Ollie as you roll and let go at the very edge each time.',
       'Land on the second raft and stay on it.',
     ],
@@ -182,7 +182,7 @@ export const CREW = [
       'Find the rat on the west side of the cistern, the big round-lit hall in the middle.',
       'Two rings are just north-west of it. Go through to the Roots, the tunnel down the west side.',
       'Follow the Roots south to the corner for the third, then east along the canal for the fourth.',
-      'The last floats beside the canal, straight down from the Lake Alice shaft. Hop for it.',
+      'The last floats in the short tunnel between the canal and the cistern, just north of the Lake Alice shaft.',
     ],
   },
   {
