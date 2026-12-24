@@ -1154,7 +1154,7 @@ function coast(kit, world) {
   shells.at(mound.x, 0, mound.z, 0);
   const [w, d] = [mound.w / 2, mound.d / 2];
   const [iw, id] = [w - mound.run, d - mound.run];
-  const TAN = [1.1, 0.96, 0.74];
+  const TAN = [1.25, 1.04, 0.74];
   shells.poly([[-w, 0, d], [w, 0, d], [iw, mound.top, id], [-iw, mound.top, id]], TAN);
   shells.poly([[w, 0, -d], [-w, 0, -d], [-iw, mound.top, -id], [iw, mound.top, -id]], TAN);
   shells.poly([[w, 0, d], [w, 0, -d], [iw, mound.top, -id], [iw, mound.top, id]], TAN);
