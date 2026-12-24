@@ -547,7 +547,7 @@ export class Animal {
     this.habit = HABITS[id];
     if (KIN[id]) {
       const [size, look] = KIN[id];
-      this.gator = new Gator(tex, look);
+      this.gator = new Gator(tex, { ...look, size });
       this.gator.root.scale.multiplyScalar(size);
       this.gator.boardPivot.visible = false;
       this.poser = new Skater(world);
