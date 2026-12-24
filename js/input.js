@@ -38,6 +38,11 @@ export const thumb = (dx, dy) => {
   return { x, y };
 };
 
+// The same for a controller's stick: gentle at first, in full a little short of
+// the rim, and a push meant to go straight up does not steer.
+const lean = (v) => Math.sign(v) * Math.min(1, Math.max(0, Math.abs(v) - 0.15) / 0.75) ** 1.4;
+export const tilt = (x, y) => ({ x: lean(x), y: -lean(y) });
+
 export class Input {
   constructor({ stick, pad }) {
     this.keys = new Set();
@@ -215,9 +220,7 @@ export class Input {
     this.pad.pointers.forEach((a) => a && on.add(a));
     const gp = this.readGamepad();
     if (gp) {
-      const dead = (v) => (Math.abs(v) < 0.2 ? 0 : (v - Math.sign(v) * 0.2) / 0.8);
-      x = dead(gp.axes[0] || 0);
-      y = -dead(gp.axes[1] || 0);
+      ({ x, y } = tilt(gp.axes[0] || 0, gp.axes[1] || 0));
       let active = x !== 0 || y !== 0;
       const was = this.padMenu;
       const now = {};

@@ -10,6 +10,7 @@ import {
 import { Sound } from '../js/audio.js';
 import { JOBS } from '../js/jobs.js';
 import { MAPS } from '../js/maps/index.js';
+import { ROSTER, rider } from '../js/roster.js';
 import { RUNS } from '../js/runs.js';
 import { LEVELS, SOUNDS, Voice } from '../js/sounds.js';
 import { build, spawn } from './helpers.js';
@@ -93,6 +94,7 @@ test('every sound starts, ends and asks for nothing impossible', () => {
     ...[100, 600, 3000, 20000].map((points) => ({ type: 'bank', points })),
     ...['manhole', 'shaft', 'fence', 'pipe'].map((kind) => ({ type: 'leave', kind })),
     { type: 'bail', reason: 'Splash!' }, { type: 'bail', lost: 900, folk: 6 }, { type: 'recover', folk: 6 },
+    ...ROSTER.flatMap(({ ride }) => ['bail', 'hot', 'caught', 'tug', 'free'].map((type) => ({ type, ride }))),
     { type: 'land', impact: 20, clean: 0.2 }, { type: 'bonk', force: 15 }, { type: 'tick', left: 1 },
   ];
   events.forEach((e) => {
@@ -104,6 +106,20 @@ test('every sound starts, ends and asks for nothing impossible', () => {
     assert.equal(v.sources.length, ctx.sources.length, `${name} has a source nobody stops`);
     ctx.sources.forEach((s) => assert.ok(s.from >= 1 && s.to > s.from, `${name} runs from ${s.from} to ${s.to}`));
     assert.ok(v.ends - 1 < 7, `${name} lasts ${v.ends - 1} s`);
+  });
+});
+
+test('whoever is on the board cries out in their own voice, even with the officer on the other end', () => {
+  const pitch = (id, e) => {
+    const sound = desk();
+    sound.sk = { ...spawn(build('campus'), 0, 0, 34, 0), ride: rider(id).ride };
+    const from = sound.ctx.sources.length;
+    sound.play(e);
+    return sound.ctx.sources.slice(from).find((s) => s.type === 'sawtooth').frequency.value;
+  };
+  [{ type: 'bail', reason: 'Slam!' }, { type: 'caught', x: 1, z: 1 }].forEach((e) => {
+    const [tiny, gator, chomp, turtle, possum] = ['tiny', 'gator', 'chomp', 'turtle', 'possum'].map((id) => pitch(id, e));
+    assert.ok(tiny < gator * 0.9 && gator < chomp * 0.9 && chomp < turtle && turtle < possum, `${e.type}: ${[tiny, gator, chomp, turtle, possum]}`);
   });
 });
 

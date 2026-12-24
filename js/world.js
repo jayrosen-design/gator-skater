@@ -2,6 +2,7 @@
 // Nothing here touches the renderer, so the physics can be tested headless.
 
 const CELL = 4;
+const LAP = 0.002; // how far a deck reaches over its ramp, to leave no slit between them
 const cellKey = (cx, cz) => cx * 1000 + cz;
 
 export const WALL = 0.6; // thickness of building walls
@@ -116,8 +117,8 @@ export class World {
       type: 'quarter', x, z, w, d, r, base, top, yaw, mat,
     });
     const { sin, cos } = solid;
-    const off = (d + deck) / 2;
-    this.box(x + sin * off, z + cos * off, w, deck, top, { yaw, mat, deck: true });
+    const off = (d + deck - LAP) / 2;
+    this.box(x + sin * off, z + cos * off, w, deck + LAP, top, { yaw, mat, deck: true });
     const lx = x + sin * (d / 2);
     const lz = z + cos * (d / 2);
     const hw = w / 2 - 0.2;

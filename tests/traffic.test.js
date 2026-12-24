@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../js/maps/index.js';
 import { Nav } from '../js/nav.js';
+import { PLAIN, sized } from '../js/roster.js';
 import { Skater } from '../js/skater.js';
 import { HOLD, Traffic } from '../js/traffic.js';
 import {
@@ -53,6 +54,8 @@ test('hitting a student costs the combo, and they always hop clear', () => {
     const random = rng(run + 2);
     const traffic = new Traffic(world, nav, MAPS.campus.traffic, random);
     const sk = new Skater(world, random);
+    sk.ride = [PLAIN, sized(1.5), sized(0.62)][run % 3];
+    const big = Math.max(1, sk.ride.size);
     sk.spawn(0, 0, 33.5, 0.5);
     traffic.update(0, sk, []);
     let prey = traffic.people[run % traffic.people.length];
@@ -71,10 +74,10 @@ test('hitting a student costs the combo, and they always hop clear', () => {
         assert.ok(t - down.get(p) < HOLD + 0.1, 'back on in good time');
         const apart = hypot(p.x - s.pos.x, p.z - s.pos.z);
         const feet = p.y + p.lift;
-        if (t - down.get(p) > 0.25) assert.ok(apart > 0.75 || s.pos.y > feet + 1 || s.pos.y + 0.7 <= feet + 0.01, `never lands on them: ${apart.toFixed(2)} m`);
+        if (t - down.get(p) > 0.25) assert.ok(apart > 0.75 * big || s.pos.y > feet + 1 || s.pos.y + 0.7 * big <= feet + 0.01, `never lands on them: ${apart.toFixed(2)} m`);
       });
       const turn = Math.atan2(prey.x - s.pos.x, prey.z - s.pos.z) - Math.atan2(s.fwd.x, s.fwd.z);
-      return { x: Math.max(-1, Math.min(1, -Math.sin(turn) * 3)), jump: run % 3 === 0 && (t % 1.4) < 0.5 };
+      return { x: Math.max(-1, Math.min(1, -Math.sin(turn) * 3)), jump: run % 4 === 0 && (t % 1.4) < 0.5 };
     }).forEach((e) => {
       if (e.type === 'bail') count(e.reason);
       if (e.type === 'bank') e.names.forEach(count);

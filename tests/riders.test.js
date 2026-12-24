@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../js/maps/index.js';
+import { Contest } from '../js/contest.js';
 import { Riders } from '../js/riders.js';
+import { ROSTER } from '../js/roster.js';
 import { Skater } from '../js/skater.js';
 import { DT, build, rng } from './helpers.js';
 
@@ -46,4 +48,37 @@ Object.values(MAPS).filter((m) => m.riders).forEach((map) => {
       if (line.some(([,, act]) => act)) assert.ok(t.tricks + t.grinds >= 4, `${name} threw ${t.tricks} tricks`);
     });
   });
+});
+
+test('nobody meets themselves: The Gator takes the place of whoever you are', () => {
+  let met = 0;
+  Object.values(MAPS).filter((m) => m.riders).forEach((map) => {
+    const riders = new Riders(build(map.id), map.riders, rng(4));
+    const names = () => riders.list.map((r) => r.name);
+    const before = names();
+    // One after another, with the level still standing.
+    ROSTER.forEach((who) => {
+      riders.welcome(who);
+      const at = before.indexOf(who.name);
+      assert.ok(!names().includes(who.name), `${who.name} is in ${map.id} twice`);
+      assert.deepEqual(names(), before.map((name, i) => (i === at ? 'The Gator' : name)));
+      assert.equal(new Set(names()).size, before.length);
+      riders.list.forEach((r, i) => {
+        const { kind, look, size = 1, line } = map.riders[i];
+        assert.deepEqual([r.kind, r.look, r.size || 1], i === at ? ['gator', undefined, 1] : [kind, look, size], r.name);
+        assert.equal(r.line, line);
+      });
+      if (at < 0) return;
+      met += 1;
+      if (!map.contest) return;
+      const jam = new Contest(map.contest, riders);
+      assert.equal(jam.rivals.length, 4);
+      jam.rivals[at].points = 900;
+      jam.update(100);
+      assert.deepEqual(jam.table.slice(0, 2).map((r) => r.name), ['The Gator', 'You']);
+      assert.ok(!jam.table.some((r) => r.name === who.name));
+      assert.equal(jam.place, 2);
+    });
+  });
+  assert.equal(met, 9, 'four at the jam and five in the sewers');
 });
