@@ -5,6 +5,7 @@ import {
   CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, SRGBColorSpace,
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
+import { BONDS, ink } from './masonry.js';
 import { mulberry, noiseField } from './textures.js';
 
 const canvasOf = (w, h) => {
@@ -15,6 +16,7 @@ const canvasOf = (w, h) => {
 };
 
 // Red: where paint flakes. Green: wheel marks and scratches. Blue: grime.
+// Alpha: grain, for when it is stretched over less than a metre.
 export function wearMap(size) {
   const rand = mulberry(1999);
   const [, g] = canvasOf(size, size);
@@ -43,12 +45,13 @@ export function wearMap(size) {
   const marks = g.getImageData(0, 0, size, size).data;
   const flakes = noiseField(size, 9, 5, 611);
   const grime = noiseField(size, 3, 5, 733);
+  const grain = noiseField(size, 96, 2, 877);
   const data = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i += 1) {
     data[i * 4] = flakes[i] * 255;
     data[i * 4 + 1] = marks[i * 4 + 3];
     data[i * 4 + 2] = grime[i] * 255;
-    data[i * 4 + 3] = 255;
+    data[i * 4 + 3] = grain[i] * 255;
   }
   const tex = new DataTexture(data, size, size, RGBAFormat);
   Object.assign(tex, {
@@ -57,61 +60,78 @@ export function wearMap(size) {
   return tex;
 }
 
-// What the years did to each material. `near` and `far` are the wear map at
-// two scales; `bare` ends up as how much of the finish has gone.
+// What the years did to each material: `near` and `far` are the wear map at two
+// scales, `grit` is it close up and `run` is rain, drawn out down a wall.
+// `skated` is where wheels and trucks have been. `bare` ends up as how much of
+// the finish has gone.
+const GRIT = 'vec4 grit = texture2D(tWear, lay / 0.87);';
+const RUN = `float run = smoothstep(0.5, 0.64, texture2D(tWear, lay * vec2(0.83, 0.03) + 0.5).r) * smoothstep(0.5, 0.6, far.r) * upright;`;
 const YEARS = {
-  brick: `c *= 0.78 + 0.62 * far.b;
-    c *= 1.0 - 0.32 * smoothstep(0.5, 0.7, drip) * upright;
-    c = mix(c, vec3(0.42, 0.37, 0.31), smoothstep(0.56, 0.8, near.b * 0.55 + far.r * 0.45) * 0.3);
-    c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.08, 0.98, 0.88), 0.1);`,
-  stone: `c *= 0.6 + 0.7 * far.b;
-    c *= 1.0 - 0.28 * smoothstep(0.48, 0.68, drip) * upright;
-    c *= 1.0 - 0.5 * near.g;`,
-  concrete: `c *= 0.6 + 0.7 * far.b;
-    c *= 1.0 - 0.62 * near.g;
-    c = mix(c, c * vec3(0.55, 0.5, 0.45), smoothstep(0.52, 0.76, near.r * 0.7 + far.r * 0.3) * 0.7);
-    c = mix(c, c * vec3(0.7, 0.72, 0.62), smoothstep(0.48, 0.66, drip) * upright * 0.5);`,
+  // Cut in lengths, no two from the same bed.
+  stone: `${RUN}
+    float n = floor(lay.x / 0.95 + 0.3);
+    vec2 foot = max(abs(dFdx(lay)), abs(dFdy(lay)));
+    c *= mix(1.0, 0.88 + 0.24 * roll(vec2(n, 3.0)).x, 1.0 - smoothstep(0.4, 1.0, foot.x));
+    c *= 0.35 + 0.65 * clear(abs(lay.x - (n + 0.2) * 0.95), 0.95, foot.x, 0.009);
+    c *= 0.72 + 0.5 * far.b;
+    c *= 1.0 - 0.3 * run;
+    c *= 1.0 - 0.45 * near.g * skated * (1.0 - upright);`,
+  // Poured in lifts against boards, or floated flat in bays.
+  concrete: `${GRIT} ${RUN}
+    vec2 bay = upright > 0.5 ? vec2(2.4, 1.2) : vec2(2.0);
+    vec2 q = lay + vec2(0.0, upright > 0.5 ? 0.0 : 1.0);
+    vec2 n = floor(q / bay);
+    vec2 at = q - n * bay;
+    vec2 foot = max(abs(dFdx(lay)), abs(dFdy(lay)));
+    vec3 r = roll(n + 11.0);
+    vec2 e = min(at, bay - at);
+    c *= ${ink(196, 189, 174)} * (0.93 + 0.14 * r.x) * (0.8 + 0.4 * grit.a);
+    c *= 1.0 - (1.0 - clear(e.x, bay.x, foot.x, 0.012) * clear(e.y, bay.y, foot.y, 0.012)) * (upright > 0.5 ? 0.35 : 0.6);
+    c *= 0.72 + 0.5 * far.b;
+    c *= 1.0 - 0.6 * near.g * skated;
+    c = mix(c, c * vec3(0.55, 0.5, 0.45), smoothstep(0.54, 0.74, near.r * 0.5 + far.r * 0.5) * 0.6);
+    c = mix(c, c * vec3(0.62, 0.64, 0.56), run * 0.7);`,
   wood: `c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.06, 0.97, 0.85), 0.32);
     c *= 0.5 + 0.86 * far.b;
-    c *= 1.0 - 0.72 * near.g;
+    c *= 1.0 - 0.72 * near.g * skated;
     c = mix(c, vec3(0.2, 0.15, 0.1) * (0.6 + near.b), smoothstep(0.58, 0.72, near.r) * 0.65);`,
-  paint: `float chips = texture2D(tWear, at * 3.7 + 0.13).r;
-    bare = smoothstep(0.585, 0.615, near.r * 0.42 + far.r * 0.26 + chips * 0.32);
-    c *= (0.66 + 0.6 * far.b) * (1.0 - 0.5 * near.g);
+  paint: `${GRIT}
+    bare = smoothstep(0.585, 0.615, near.r * 0.42 + far.r * 0.26 + grit.r * 0.32);
+    c *= (0.66 + 0.6 * far.b) * (1.0 - 0.5 * near.g * skated);
     c = mix(c, vec3(0.17, 0.125, 0.1) * (0.5 + near.b), bare);`,
-  plaster: `c *= 0.76 + 0.42 * far.b;
-    c *= 1.0 - 0.26 * near.g * upright;
-    c *= 1.0 - 0.05 * smoothstep(0.5, 0.68, drip) * upright;`,
-  steel: `float chips = texture2D(tWear, at * 3.7 + 0.13).r;
-    bare = smoothstep(0.55, 0.68, near.r * 0.3 + far.r * 0.25 + chips * 0.25 + drip * 0.2) * 0.75;
-    c *= 1.0 - 0.4 * near.g;
+  plaster: `${RUN}
+    c *= 0.76 + 0.42 * far.b;
+    c *= 1.0 - 0.3 * near.g * skated * upright;
+    c *= 1.0 - 0.08 * run;`,
+  steel: `${GRIT} ${RUN}
+    bare = smoothstep(0.55, 0.68, near.r * 0.3 + far.r * 0.3 + grit.r * 0.3 + run * 0.15 + 0.04) * 0.75;
+    c *= 1.0 - 0.4 * near.g * skated;
     c = mix(c, vec3(0.2, 0.095, 0.05) * (0.6 + near.b), bare);`,
 };
+const FLAT = new Set(['stone', 'concrete', 'wood']); // their texture coordinates are laid out in metres
 
-// Wears a material down. `tile` is how many metres one repeat of its map covers.
-export function weather(material, kind, wear, tile = 0) {
+// Wears a material down. `metres` is what one step of its texture coordinates covers.
+export function weather(material, kind, wear, metres) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { tWear: { value: wear } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvUpright = 1.0 - step(0.6, abs(normal.y));');
-    const at = tile ? `vMapUv * ${(tile / 5.2).toFixed(4)}` : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), step(0.5, vUpright)) / 3.4';
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nvarying vec2 vLay;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSpot = position;\nvUpright = 1.0 - step(0.6, abs(normal.y));\nvLay = uv * ${metres.toFixed(2)};`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nuniform sampler2D tWear;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nvarying vec2 vLay;\nuniform sampler2D tWear;\n${BONDS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float bare = 0.0;
         float dull = 1.0;
         {
-          vec2 at = ${at};
           float upright = step(0.5, vUpright);
-          vec3 near = texture2D(tWear, at).rgb;
-          vec3 far = texture2D(tWear, at * 0.21 + 0.37).rgb;
-          // Rain runs in thin lines that come and go, and nobody scuffs a wall
-          // higher than they can reach.
-          float drip = texture2D(tWear, at * vec2(4.6, 0.13)).b * 0.5 + texture2D(tWear, at * vec2(1.3, 0.27) + 0.5).r * 0.5;
-          near.g *= 1.0 - 0.85 * upright * smoothstep(2.5, 5.0, vSpot.y);
+          vec2 lay = ${FLAT.has(kind) ? 'vLay' : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), upright)'};
+          vec3 near = texture2D(tWear, SLANT * lay / 5.2).rgb;
+          vec3 far = texture2D(tWear, SLANT * lay / 24.0 + 0.37).rgb;
+          // Some stretches get skated and some never do, and nobody scuffs a
+          // wall higher than they can reach.
+          float skated = smoothstep(0.42, 0.56, far.r) * (1.0 - 0.9 * upright * smoothstep(1.5, 3.5, vSpot.y));
           vec3 c = diffuseColor.rgb;
-          dull = 0.8 + 0.4 * near.b - 0.2 * near.g;
+          dull = 0.8 + 0.4 * near.b - 0.2 * near.g * skated;
           ${YEARS[kind]}
           diffuseColor.rgb = c;
         }`)
@@ -119,7 +139,7 @@ export function weather(material, kind, wear, tile = 0) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bare * 0.9;');
   };
   // Materials with the same patch text would otherwise share one program.
-  material.customProgramCacheKey = () => `worn-${kind}-${tile}`;
+  material.customProgramCacheKey = () => `worn-${kind}`;
   return material;
 }
 
