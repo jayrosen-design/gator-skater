@@ -225,16 +225,16 @@ export const RUNS = [
         [-24, 1.6, -50], // under the west bat house
         [0, 3.2, -59], // off the wooden ramp
         [22, 1.6, -50], // under the east bat house
-        [-37, 2.3, -38], // field fence
+        [-34, 2.1, -46.2], // field fence
         [-58.4, 4.2, -31.5], // above the west end of the road
         [16, 2, -31.4], // road ledge
         [-20.6, 2.5, 6.5], // platform rail
         [7.2, 2.2, 4], // first broken span
         [24, 2.3, 27], // overlook bench
-        [-7.5, 2.2, 45.6], // over the log
+        [-7.5, 2.2, 50], // over the log
       ]),
       ...spell('ALICE', [
-        [-35, 1.9, 14.6], // west boardwalk
+        [-35, 1.9, 16.6], // west boardwalk
         [20.8, 2.2, 4], // second broken span
         [-4.2, 2.2, 19], // fallen cypress
         [59.9, 3.8, 24], // above the spillway

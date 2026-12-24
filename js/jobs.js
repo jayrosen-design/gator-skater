@@ -90,12 +90,12 @@ export const JOBS = {
     {
       id: 'bat',
       name: 'Free-tailed Bat',
-      at: [8.4, 0, -43.4, -0.5],
+      at: [12.2, 0, -39.2, -0.5],
       label: 'Fetch six moths for the bat',
       ask: 'Evening. Do you know how many bugs I eat in a night? Neither do I. I lose count. The moths are thick around the lamps. Bring me six to start with.',
       thanks: 'Crunchy! What is for seconds?',
       time: 65,
-      fetch: fetch('moth', [[3, 1.6, -25], [-16, 1.5, -26.6], [-30, 1.6, -25.4], [-44.4, 1.6, -36.6], [24, 1.6, -25.4], [44, 1.6, -26]]),
+      fetch: fetch('moth', [[9.6, 1.6, -25], [-16, 1.5, -26.6], [-22, 1.6, -25.2], [-44.4, 1.6, -36.6], [29.4, 1.6, -25.4], [44, 1.6, -26]]),
     },
     {
       id: 'turtle',
