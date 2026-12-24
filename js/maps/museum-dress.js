@@ -5,7 +5,7 @@ import {
 } from '../../vendor/three.module.min.js';
 import { Batch } from '../batch.js';
 import { flat, flatRoof, place } from '../buildings.js';
-import { frame, pendant, table } from '../interiors.js';
+import { frame, pendant } from '../interiors.js';
 import {
   backdrop, bikeRack, boardwalk, newsBoxes, perimeter, piece, timber,
 } from '../scenery.js';
@@ -23,7 +23,7 @@ const TOP = 9.5;
 const HALF = 0.31; // from the middle of a wall to just in front of it
 const ORANGE = [0.5, 0.165, 0.075];
 const BLUE = [0.055, 0.092, 0.135];
-const IVORY = [0.5, 0.35, 0.2]; // bones out of a tannin river are brown
+const IVORY = [0.42, 0.27, 0.14]; // bones out of a tannin river are brown
 const BRASS = [1.3, 0.92, 0.36];
 const EAVE = 15; // the screen enclosure
 const RIDGE = 20;
@@ -370,13 +370,69 @@ const DRAW = {
     }));
     [-1, 1].forEach((k) => prints.lay([[-k * 1.1, 0.3, k * (hd + 0.045)], [k * 1.1, 0.3, k * (hd + 0.045)], [k * 1.1, 0.66, k * (hd + 0.045)], [-k * 1.1, 0.66, k * (hd + 0.045)]], 2.2, 0.36, (g, gw) => words(g, 'HANDLE WITH CARE', gw / 2, 18, 24, '#2a1a0c', { font: BLOCK, room: gw - 10 })));
   },
+  // An exhibit that turned out to be from another state.
+  skip({ m, prints }, { w, d }) {
+    const [hw, hd] = [w / 2, d / 2];
+    const RUST = [0.32, 0.36, 0.1];
+    m.paint.box(-hw, 0.12, -hd, hw, 1.25, hd, RUST, { top: false, foot: 0.6 });
+    m.dark.poly([[-hw, 0.95, hd], [hw, 0.95, hd], [hw, 0.95, -hd], [-hw, 0.95, -hd]], 0.8);
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([i, k]) => m.paint.box(i * hw - (i ? 0.06 : hw), 1.17, k * hd - (k ? 0.06 : hd), i * hw + (i ? 0.06 : hw), 1.3, k * hd + (k ? 0.06 : hd), RUST.map((v) => v * 1.4)));
+    const REX = [0.2, 0.42, 0.16];
+    m.paint.tube([[0, 0.9, 1.6, 0.04], [0, 1.1, 0.9, 0.2], [0, 1.45, 0.1, 0.42], [0, 1.95, -0.5, 0.36], [0, 2.4, -0.8, 0.22], [0, 2.7, -1, 0.26], [0, 2.72, -1.3, 0.3], [0, 2.62, -1.8, 0.2], [0, 2.58, -2.05, 0.12]], 10, REX);
+    m.paint.tube([[0, 2.42, -1.1, 0.12], [0, 2.3, -1.5, 0.14], [0, 2.3, -1.86, 0.08]], 8, REX);
+    [-1, 1].forEach((k) => {
+      m.paint.tube([[k * 0.3, 1.95, -0.62, 0.08], [k * 0.36, 1.75, -0.9, 0.05], [k * 0.3, 1.86, -1.06, 0.03]], 6, REX);
+      ball(m.paint, k * 0.24, 2.84, -1.34, 0.07, [0.9, 0.86, 0.6], 7);
+      ball(m.dark, k * 0.29, 2.85, -1.38, 0.035, 0.4, 6);
+    });
+    prints.lay([[-hw - 0.012, 0.4, -1.5], [-hw - 0.012, 0.4, 1.5], [-hw - 0.012, 1.05, 1.5], [-hw - 0.012, 1.05, -1.5]], 3, 0.65, (g, gw) => {
+      words(g, 'WRONG STATE', gw / 2, 22, 34, '#f0e6cc', { font: BLOCK, room: gw });
+      words(g, 'free to a good home (tall)', gw / 2, 51, 19, '#f0e6cc', { font: HAND });
+    });
+  },
+  // Backed into its bay, with its nose to the west.
+  van({ m, prints }, { w, d }) {
+    const [hw, hd] = [w / 2, d / 2];
+    const CREAMY = [0.78, 0.7, 0.54];
+    m.paint.box(-hw + 1.1, 0.35, -hd, hw, 2.25, hd, CREAMY, { bottom: true, foot: 0.75 });
+    m.paint.box(-hw, 0.35, -hd, -hw + 1.1, 1.15, hd, CREAMY, { bottom: true, foot: 0.75 });
+    [1, -1].forEach((k) => {
+      const side = [[-hw + 0.35, 1.15, k * hd], [-hw + 1.1, 1.15, k * hd], [-hw + 1.1, 2.1, k * hd * 0.96]];
+      m.glass.poly(k > 0 ? side : side.reverse(), 1);
+      [-hw + 0.85, hw - 0.9].forEach((x) => m.dark.tube([[x, 0.36, k * (hd - 0.2), 0.36], [x, 0.36, k * (hd + 0.03), 0.36]], 12, 0.6));
+      m.paint.box(-hw + 1.1, 0.8, Math.min(k * hd, k * (hd + 0.012)), hw, 1, Math.max(k * hd, k * (hd + 0.012)), BLUE);
+      prints.lay([[-k * 1.7 + 0.5, 1.12, k * (hd + 0.015)], [k * 1.7 + 0.5, 1.12, k * (hd + 0.015)], [k * 1.7 + 0.5, 2, k * (hd + 0.015)], [-k * 1.7 + 0.5, 2, k * (hd + 0.015)]], 3.4, 0.88, (g, gw) => {
+        words(g, 'FLORIDA MUSEUM', gw / 2, 28, 34, '#27495a', { font: BLOCK, room: gw });
+        words(g, 'OLD BONES, SLOW DRIVER', gw / 2, 66, 20, '#7a2f1c', { font: BLOCK, room: gw });
+      });
+    });
+    m.glass.poly([[-hw + 0.35, 1.15, -hd + 0.04], [-hw + 0.35, 1.15, hd - 0.04], [-hw + 1.1, 2.18, hd - 0.1], [-hw + 1.1, 2.18, -hd + 0.1]], 1);
+    [-0.7, 0.7].forEach((z) => m.glow.box(-hw - 0.01, 0.72, z - 0.13, -hw, 0.94, z + 0.13, [0.9, 0.8, 0.6]));
+    m.dark.box(-hw - 0.08, 0.36, -hd, -hw, 0.56, hd, 1.2);
+  },
+  forklift({ m, prints }, { w }) {
+    const hw = w / 2;
+    const YELLOW = [0.72, 0.4, 0.03];
+    m.paint.box(-0.2, 0.3, -0.55, hw, 0.95, 0.55, YELLOW, { bottom: true });
+    m.dark.box(0.2, 0.95, -0.3, 0.75, 1.1, 0.3);
+    m.dark.box(0.75, 0.95, -0.3, 0.85, 1.6, 0.3);
+    [[-0.1, -0.5], [-0.1, 0.5], [hw - 0.15, -0.5], [hw - 0.15, 0.5]].forEach(([x, z]) => m.dark.bar([x, 0.9, z], [x * 0.9, 2.05, z], 0.06, 0.06));
+    m.paint.box(-0.16, 2.02, -0.55, hw - 0.1, 2.08, 0.55, YELLOW, { bottom: true });
+    [-0.3, 0.3].forEach((z) => {
+      m.dark.box(-0.36, 0.1, z - 0.05, -0.26, 2.1, z + 0.05);
+      m.steel.box(-hw, 0.12, z - 0.06, -0.3, 0.17, z + 0.06, 0.7);
+    });
+    [[0.05, 0.26], [hw - 0.3, 0.22]].forEach(([x, rad]) => [-1, 1].forEach((k) => m.dark.tube([[x, rad, k * 0.42, rad], [x, rad, k * 0.6, rad]], 11, 0.6)));
+    m.wood.box(-hw + 0.05, 0.17, -0.42, -0.42, 0.85, 0.42, 1);
+    prints.lay([[-hw + 0.04, 0.25, -0.4], [-hw + 0.04, 0.25, 0.4], [-hw + 0.04, 0.77, 0.4], [-hw + 0.04, 0.77, -0.4]], 0.8, 0.52, (g, gw) => ['1 MAMMOTH', '(KEYRING)'].forEach((line, i) => words(g, line, gw / 2, 17 + i * 18, 13, '#2a1a0c', { font: BLOCK, room: gw - 8 })));
+  },
   // Lit from under the lid, so the case is a lamp for whatever is in it.
   case({ m }, { w, d, top, x: sx }) {
     const [hw, hd] = [w / 2, d / 2];
     const long = d > w;
     const rand = mulberry(Math.round(sx * 10));
     m.wood.box(-hw, 0, -hd, hw, 0.42, hd, 0.36, { foot: 0.6 });
-    m.paint.box(-hw + 0.03, 0.42, -hd + 0.03, hw - 0.03, 0.44, hd - 0.03, [0.34, 0.1, 0.06]);
+    m.paint.box(-hw + 0.03, 0.42, -hd + 0.03, hw - 0.03, 0.44, hd - 0.03, [0.1, 0.13, 0.1]);
     [[-hw, -hd], [hw - 0.05, -hd], [-hw, hd - 0.05], [hw - 0.05, hd - 0.05]].forEach(([x, z]) => m.dark.box(x, 0.42, z, x + 0.05, top - 0.04, z + 0.05));
     m.pane.box(-hw + 0.02, 0.44, -hd + 0.02, hw - 0.02, top - 0.06, hd - 0.02, 1, { top: false });
     m.glow.box(-hw + 0.1, top - 0.085, -hd + 0.1, hw - 0.1, top - 0.07, hd - 0.1, [2.2, 1.6, 0.9], { bottom: true });
@@ -500,21 +556,35 @@ function wallOfWings({ m, prints }) {
 }
 
 function lobby(kit) {
-  const { m, prints } = kit;
+  const { m, prints, light } = kit;
   gate(kit, 'fossils', 14 - HALF, -12, W, { w: 5.4, head: 4 });
   gate(kit, 'springs', -14 + HALF, -12, E, { w: 5.4, head: 4 });
   gate(kit, 'rainforest', 0, 4 - HALF, N, { w: 6, head: 4 });
   wallOfWings(kit);
+  // A round roof light, so the sun is always on him.
+  place(m, 0, CEIL, -12, 0);
+  const ring = (r, y) => Array.from({ length: 24 }, (_, i) => [Math.sin((i / 24) * 6.283) * r, y, Math.cos((i / 24) * 6.283) * r]);
+  m.glow.poly(ring(3.2, -0.4).reverse(), [1.5, 1.75, 1.9]);
+  m.wood.tube([[0, -0.46, 0, 3.6], [0, 0.02, 0, 3.6]], 24, 0.5, { cap: false });
+  ring(3.4, -0.44).forEach((p, i, all) => m.wood.bar(p, all[(i + 1) % 24], 0.5, 0.1, 0.8));
+  [0, Math.PI / 3, -Math.PI / 3].forEach((a) => m.dark.bar([Math.sin(a) * -3.2, -0.42, Math.cos(a) * -3.2], [Math.sin(a) * 3.2, -0.42, Math.cos(a) * 3.2], 0.08, 0.06));
+  light.cone(0, -12, 0.55, CEIL - 0.5, 4.4, [0.1, 0.1, 0.085], 3.1);
+  light.pool(0, -12, 6, [0.16, 0.14, 0.1]);
+  // What the walls have to say.
+  [[-14 + HALF, -21.6, E, ['EVERYTHING IN HERE', 'LIVED WITHIN ONE', 'TANK OF GAS.']], [14 - HALF, -3, W, ['ADMISSION IS FREE.', 'SO IS THE EXIT.', 'TAKE YOUR TIME.']]].forEach(([x, z, yaw, lines]) => {
+    place(m, x, 0, z, yaw);
+    prints.hang(0, 4.7, 0.012, 9.4, 3.2, (g, gw) => lines.forEach((line, i) => words(g, line, 30, 60 + i * 96, 78, ['#7a3a1c', '#7a3a1c', '#27495a'][i], { font: BLOCK, align: 'left', room: gw - 40 })), { fine: 0.3 });
+  });
   // His name on the slope of the stand.
   place(m, 0, 0, -12, N);
   prints.lay([[-2.1, 0.1, 4.28], [2.1, 0.1, 4.28], [1.7, 0.44, 3.32], [-1.7, 0.44, 3.32]], 4.2, 1.02, (g, gw) => {
     words(g, 'COLUMBIAN MAMMOTH', gw / 2, 34, 38, '#f0dfb8', { font: BLOCK, room: gw - 60 });
     words(g, 'Found in the Aucilla River. 16,000 years old, and never late.', gw / 2, 76, 17, '#f0dfb8', { room: gw - 30 });
   });
-  panel(kit, -14 + HALF, -4.4, E, 2.5, 4.4, 1.7, '#17323f', '#f4ead2', ['PLEASE DO NOT', 'touch, climb, or grind', 'the exhibits.', 'You know who you are.']);
-  panel(kit, 14 - HALF, -21, W, 3, 4.2, 2.2, '#7a3a1c', '#f6e6c0', ['TODAY', 'Butterfly release: 2, 3 and 4', 'Mammoth: standing, all day', 'Snake: still dead', 'Skateboards: “no comment”']);
+  panel(kit, -14 + HALF, -5.4, E, 3.6, 4.2, 1.8, '#17323f', '#f4ead2', ['PLEASE DO NOT', 'touch, climb, or grind', 'the exhibits.', 'You know who you are.']);
+  panel(kit, 14 - HALF, -21, W, 3.4, 4.2, 2.2, '#7a3a1c', '#f6e6c0', ['TODAY', 'Butterfly release: 2, 3 and 4', 'Mammoth: standing, all day', 'Snake: still dead', 'Skateboards: “no comment”']);
   // Shirts on a peg wall behind the shop.
-  place(m, -14 + HALF, 0, 1.4, E);
+  place(m, -14 + HALF, 0, 0.9, E);
   m.wood.box(-2.2, 1.2, 0, 2.2, 3.6, 0.05, [0.9, 0.82, 0.64]);
   prints.hang(0, 2.4, 0.06, 4.3, 2.3, (g) => {
     [['#7a2f24', 'BIG TEETH'], ['#27495a', '62° ALL YEAR'], ['#4c6b4d', 'I ♥ MUD'], ['#c98a3a', 'EXTINCT']].forEach(([color, line], i) => {
@@ -528,14 +598,13 @@ function lobby(kit) {
   });
   // Small gators in a row, looking for a home.
   for (let i = 0; i < 6; i += 1) {
-    const x = -12.2 + i * 0.62;
-    place(m, x, 1, 0.42 + (i % 2) * 0.1, N + (i - 2.5) * 0.14);
+    place(m, -13.2 + (i % 2) * 0.1, 1, -1.4 + i * 0.6, E + (i - 2.5) * 0.14);
     const c = i === 4 ? [0.5, 0.3, 0.1] : [0.16, 0.3, 0.09];
     ball(m.plaster, 0, 0.13, 0, 0.13, c, 8);
     m.plaster.tube([[0, 0.28, 0.02, 0.1], [0, 0.27, 0.2, 0.07], [0, 0.26, 0.3, 0.05]], 7, c);
     [-1, 1].forEach((k) => ball(m.plaster, k * 0.05, 0.36, 0.04, 0.035, [0.95, 0.92, 0.8], 6));
   }
-  [[-10.6, -24], [-7.4, -24], [-11.6, 0.4], [-9, 0.4]].forEach(([x, z]) => pendant(m, x, z, CEIL, 3.6, [0.42, 0.1, 0.05]));
+  [[-10.6, -24], [-7.4, -24], [-12.7, -0.8], [-12.7, 2.4]].forEach(([x, z]) => pendant(m, x, z, CEIL, 3.6, [0.42, 0.1, 0.05]));
   brass(kit);
 }
 
@@ -575,7 +644,7 @@ function fossilHall(kit, world) {
         u = v;
       }
       if (i === 3) {
-        for (let u = from + 0.2; u < to - 0.2; u += 0.3 + rand() * 0.7) ball(m.plaster, u, y + h * rand(), deep, 0.05 + rand() * 0.04, [0.9, 0.82, 0.66], 6);
+        for (let u = from + rand() * 2; u < to - 0.2; u += rand() < 0.7 ? 0.12 + rand() * 0.2 : 1.5 + rand() * 2.5) ball(m.plaster, u, y + h * (0.2 + rand() * 0.6), deep * 0.9, 0.03 + rand() * 0.05, [0.62, 0.5, 0.34], 6);
       }
       y += h;
     });
@@ -584,7 +653,7 @@ function fossilHall(kit, world) {
   // The animals, life size, on the walls above.
   const animal = (x, z, yaw, points, w, h) => {
     place(m, x, 0, z, yaw);
-    prints.hang(0, 3.2 + h / 2, 0.01, w, h, (g) => silhouette(g, points, '#a8703c'), { fine: 0.35 });
+    prints.hang(0, 3.2 + h / 2, 0.01, w, h, (g) => silhouette(g, points, '#c98a4c'), { fine: 0.35 });
   };
   animal(40 - HALF, -15.6, W, SLOTH, 2.9, 4);
   animal(40 - HALF, -11, W, TERROR, 1.6, 1.84);
@@ -731,7 +800,7 @@ function springs(kit, world) {
     const w = to - from;
     prints.hang((from + to) / 2, 3.65, 0.012, w, 4.2, (g, gw, gh) => {
       const water = g.createLinearGradient(0, 0, 0, gh);
-      [[0, 'rgba(74,160,170,0.9)'], [0.45, 'rgba(26,96,122,0.95)'], [1, 'rgba(10,44,66,1)']].forEach(([t, c]) => water.addColorStop(t, c));
+      [[0, 'rgba(74,160,170,0)'], [0.24, 'rgba(60,146,160,0.75)'], [0.5, 'rgba(26,96,122,0.95)'], [1, 'rgba(10,44,66,1)']].forEach(([t, c]) => water.addColorStop(t, c));
       g.fillStyle = water;
       g.fillRect(0, 0, gw, gh);
       // The far bank, then the near one, with eelgrass leaning downstream.
@@ -747,7 +816,7 @@ function springs(kit, world) {
         g.quadraticCurveTo(x, gh - h * 0.6, x + 34, gh - h);
         g.stroke();
       }
-      const shoal = [60 + rand() * (gw - 120), 90 + rand() * 90];
+      const shoal = [60 + rand() * (gw - 120), 130 + rand() * 90];
       for (let i = 0; i < Math.min(16, gw / 26); i += 1) fish(g, shoal[0] + (rand() - 0.5) * 190, shoal[1] + (rand() - 0.5) * 90, 13 + rand() * 8, 'rgba(206,232,214,0.75)');
       if (gw > 900) {
         // One manatee, unbothered.
@@ -774,7 +843,25 @@ function serpentHall(kit, world) {
   const room = world.rooms.find((r) => r.id === 'snake');
   gate(kit, 'springs', -28, 4 + HALF, S);
   gate(kit, 'rainforest', -20 - HALF, 20, W);
-  // Trunks as wide as doors stand along the walls, and the dark goes on behind.
+  // The forest goes back a long way, and something in it is looking at you.
+  around(m, world, room, [1.3, CEIL], (from, to) => prints.hang((from + to) / 2, 4.4, 0.012, to - from, 6.2, (g, gw, gh) => {
+    ['rgba(40,72,46,0.9)', 'rgba(24,46,30,0.95)', 'rgba(12,26,17,1)'].forEach((color, k) => {
+      for (let x = rand() * 90; x < gw; x += 60 + rand() * (150 + k * 60)) {
+        const w = 12 + k * 12 + rand() * 16;
+        outline(g, [[x - w * 1.5, gh], [x - w * 0.5, gh * 0.8], [x - w * 0.42, 0], [x + w * 0.42, 0], [x + w * 0.5, gh * 0.8], [x + w * 1.5, gh]], color);
+        for (let i = 0; i < 5; i += 1) blob(g, x + (rand() - 0.5) * 190, rand() * 150, 40 + rand() * 50, 14 + rand() * 16, color, (rand() - 0.5) * 0.9);
+      }
+      for (let x = 0; x < gw; x += 34 + rand() * 40) blob(g, x, gh, 14 + rand() * 12, 50 + rand() * (110 - k * 26), color, (rand() - 0.5) * 0.8);
+    });
+    for (let i = 0; i < gw / 520; i += 1) {
+      const [x, y] = [70 + rand() * (gw - 140), 300 + rand() * 180];
+      [-9, 9].forEach((k) => {
+        blob(g, x + k, y, 5.5, 7, '#e8c33a');
+        blob(g, x + k, y, 1.8, 6, '#14100a');
+      });
+    }
+  }, { fine: 0.24, tint: [1.2, 1.3, 1.1] }));
+  // Trunks as wide as doors stand along the walls.
   around(m, world, room, [0, CEIL], (from, to) => {
     for (let u = from + 0.9 + rand(); u < to - 0.8; u += 2 + rand() * 2.6) {
       const r = 0.34 + rand() * 0.4;
@@ -791,8 +878,8 @@ function serpentHall(kit, world) {
   });
   place(m, -40 + HALF, 0, 19, E);
   prints.hang(0, 4.5, 0.66, 13, 1.9, (g, gw) => {
-    words(g, 'TITANOBOA', gw / 2, 92, 170, '#c9d46e', { font: BLOCK, room: gw - 20 });
-  }, { fine: 0.4 });
+    words(g, 'TITANOBOA', gw / 2, 92, 170, '#e2ee7c', { font: BLOCK, room: gw - 20 });
+  }, { fine: 0.4, tint: 1.5 });
   panel(kit, -20 - HALF, 27.6, W, 2.7, 6, 3, '#16210f', '#dfe6b0', ['THE LARGEST SNAKE', '45 feet long. 60 million years ago.', 'Backbone of an anaconda, left.', 'Backbone of this one, right.'], (g, gw, gh) => {
     [[gw * 0.3, 20], [gw * 0.64, 54]].forEach(([x, r]) => {
       const y = gh - 70;
@@ -960,7 +1047,7 @@ function rainforest(kit, world) {
   // Creepers have had thirty years at these walls.
   const rand = mulberry(9);
   const room = world.rooms.find((r) => r.id === 'rainforest');
-  around(m, world, room, [5.6, TOP], (from, to) => {
+  around(m, world, { ...room, z1: 40 }, [5.6, TOP], (from, to) => {
     const {
       ox, oz, sin, cos,
     } = m.wood;
@@ -1027,37 +1114,39 @@ function coast(kit, world) {
   const room = world.rooms.find((r) => r.id === 'coast');
   gate(kit, 'fossils', 28, 4 + HALF, S);
   gate(kit, 'rainforest', 20 + HALF, 20, E);
-  // The Gulf, all the way round, about ten minutes before dark.
-  around(m, world, room, [1.2, 6.2], (from, to) => {
-    const {
-      ox, oz, sin, cos,
-    } = m.wood;
-    const mid = (from + to) / 2;
-    const west = Math.sin(Math.atan2(sin, cos) - 0.5 + (ox + mid * cos + (oz - mid * sin)) * 0.03);
-    prints.hang(mid, 3.7, 0.012, to - from, 5, (g, gw, gh) => {
-      const sky = g.createLinearGradient(0, 0, 0, 380);
-      [[0, '#9db8b0'], [0.4, '#e8cf9c'], [0.75, '#efa65c'], [1, '#e07a44']].forEach(([t, c]) => sky.addColorStop(t, c));
-      g.fillStyle = sky;
-      g.fillRect(0, 0, gw, 380);
-      if (gw > 560) blob(g, gw * 0.7, 362, 46, 46, '#fbe6b0');
-      for (let i = 0; i < gw / 110; i += 1) blob(g, rand() * gw, 90 + rand() * 210, 60 + rand() * 90, 5 + rand() * 9, 'rgba(250,226,180,0.5)');
-      g.fillStyle = '#4f7f80';
-      g.fillRect(0, 380, gw, gh - 380);
-      for (let i = 0; i < gw / 16; i += 1) {
-        g.fillStyle = i % 3 ? 'rgba(240,190,120,0.5)' : 'rgba(34,72,80,0.6)';
-        g.fillRect(rand() * gw, 384 + (rand() ** 1.6) * (gh - 390), 24 + rand() * 60, 3);
-      }
-      // Mangrove keys on the horizon.
-      for (let x = -40 + rand() * 120; x < gw; x += 190 + rand() * 260) {
-        const w = 60 + rand() * 110;
-        silhouette(g, [[x, 384], [x + w * 0.1, 362], [x + w * 0.35, 346], [x + w * 0.6, 354], [x + w * 0.9, 364], [x + w, 384]], west > 0 ? '#3f5a48' : '#4a5e46');
-      }
-      for (let i = 0; i < gw / 240; i += 1) {
-        const [x, y] = [rand() * gw, 120 + rand() * 150];
-        [-1, 1].forEach((k) => silhouette(g, [[x, y], [x + k * 8, y - 8], [x + k * 22, y - 3], [x + k * 9, y - 3]], '#5a4636'));
-      }
-    }, { fine: 0.34, tint: [1.15, 1.1, 1.02] });
-  });
+  // The Gulf, all the way round, about ten minutes before dark. The sky goes on
+  // over the doors; the sea stops for them.
+  const sky = (g, gw, gh, stops) => {
+    const paint = g.createLinearGradient(0, 0, 0, gh);
+    stops.forEach(([t, c]) => paint.addColorStop(t, c));
+    g.fillStyle = paint;
+    g.fillRect(0, 0, gw, gh);
+  };
+  around(m, world, room, [4.8, 7.45], (from, to) => prints.hang((from + to) / 2, 6.14, 0.012, to - from, 2.68, (g, gw, gh) => {
+    sky(g, gw, gh, [[0, '#8fb0ac'], [0.55, '#c9c9a6'], [1, '#ecca8e']]);
+    for (let i = 0; i < gw / 90; i += 1) blob(g, rand() * gw, 40 + rand() * 210, 70 + rand() * 120, 5 + rand() * 9, 'rgba(255,226,176,0.5)');
+    for (let i = 0; i < gw / 260; i += 1) {
+      const [x, y] = [rand() * gw, 60 + rand() * 150];
+      [-1, 1].forEach((k) => silhouette(g, [[x, y], [x + k * 8, y - 8], [x + k * 24, y - 3], [x + k * 9, y - 3]], '#5a4636'));
+    }
+  }, { fine: 0.2, tint: [1.15, 1.1, 1.02] }));
+  around(m, world, room, [1.9, 4.8], (from, to) => prints.hang((from + to) / 2, 3.35, 0.014, to - from, 2.9, (g, gw, gh) => {
+    const HORIZON = 226;
+    sky(g, gw, HORIZON, [[0, '#ecca8e'], [0.5, '#efaa62'], [1, '#df7842']]);
+    if (gw > 700) blob(g, gw * 0.7, HORIZON - 14, 44, 44, '#fdebb8');
+    for (let i = 0; i < gw / 130; i += 1) blob(g, rand() * gw, 20 + rand() * 150, 60 + rand() * 90, 4 + rand() * 6, 'rgba(255,220,164,0.5)');
+    g.fillStyle = '#4c7c7e';
+    g.fillRect(0, HORIZON, gw, gh - HORIZON);
+    for (let i = 0; i < gw / 12; i += 1) {
+      g.fillStyle = i % 3 ? 'rgba(246,190,120,0.55)' : 'rgba(34,72,80,0.6)';
+      g.fillRect(rand() * gw, HORIZON + 3 + rand() * 58, 24 + rand() * 60, 2.5);
+    }
+    // Mangrove keys on the horizon.
+    for (let x = -40 + rand() * 120; x < gw; x += 190 + rand() * 260) {
+      const w = 60 + rand() * 110;
+      silhouette(g, [[x, HORIZON + 4], [x + w * 0.1, HORIZON - 20], [x + w * 0.35, HORIZON - 36], [x + w * 0.6, HORIZON - 28], [x + w * 0.9, HORIZON - 18], [x + w, HORIZON + 4]], '#42594a');
+    }
+  }, { fine: 0.34, tint: [1.15, 1.1, 1.02] }));
   panel(kit, 40 - HALF, 26.8, W, 3, 5, 2.4, '#5c2f16', '#f6e6c0', ['THE CALUSA', 'built towns on hills of shell', 'and ran this coast for', 'a thousand years.', 'No farms. Excellent fishing.']);
 
   const mound = world.solids.find((s) => s.look === 'mound');
@@ -1247,34 +1336,13 @@ function yard(kit) {
   // Pallets and tubes on the dock, against the wall.
   place(m, -40.75, 0.9, 20.4, 0);
   for (let y = 0; y < 5; y += 1) m.wood.box(-0.4, y * 0.15, -0.6, 0.4, y * 0.15 + 0.11, 0.6, 0.8 + (y % 2) * 0.15);
-  // The skip, with an exhibit that turned out to be from another state.
-  const [sx, sz] = [-43.4, 4.6];
-  place(m, sx, 0, sz, 0);
-  const RUST = [0.32, 0.36, 0.1];
-  m.paint.box(-1.1, 0.12, -2.1, 1.1, 1.25, 2.1, RUST, { top: false, foot: 0.6 });
-  m.dark.poly([[-1.05, 0.95, 2.05], [1.05, 0.95, 2.05], [1.05, 0.95, -2.05], [-1.05, 0.95, -2.05]], 0.8);
-  [[-1.16, -2.16, 1.16, -2.04], [-1.16, 2.04, 1.16, 2.16], [-1.16, -2.16, -1.04, 2.16], [1.04, -2.16, 1.16, 2.16]].forEach(([a, b, c, d]) => m.paint.box(a, 1.17, b, c, 1.3, d, RUST.map((v) => v * 1.4)));
-  const REX = [0.2, 0.42, 0.16];
-  m.paint.tube([[0, 0.9, 1.6, 0.04], [0, 1.1, 0.9, 0.2], [0, 1.45, 0.1, 0.42], [0, 1.95, -0.5, 0.36], [0, 2.4, -0.8, 0.22], [0, 2.7, -1, 0.26], [0, 2.72, -1.3, 0.3], [0, 2.62, -1.8, 0.2], [0, 2.58, -2.05, 0.12]], 10, REX);
-  m.paint.tube([[0, 2.42, -1.1, 0.12], [0, 2.3, -1.5, 0.14], [0, 2.3, -1.86, 0.08]], 8, REX);
-  [-1, 1].forEach((k) => {
-    m.paint.tube([[k * 0.3, 1.95, -0.62, 0.08], [k * 0.36, 1.75, -0.9, 0.05], [k * 0.3, 1.86, -1.06, 0.03]], 6, REX);
-    ball(m.paint, k * 0.24, 2.84, -1.34, 0.07, [0.9, 0.86, 0.6], 7);
-    ball(m.dark, k * 0.29, 2.85, -1.38, 0.035, 0.4, 6);
-  });
-  prints.lay([[-1.112, 0.4, -1.5], [-1.112, 0.4, 1.5], [-1.112, 1.05, 1.5], [-1.112, 1.05, -1.5]], 3, 0.65, (g, gw) => {
-    words(g, 'WRONG STATE', gw / 2, 22, 34, '#f0e6cc', { font: BLOCK, room: gw });
-    words(g, 'free to a good home (tall)', gw / 2, 51, 19, '#f0e6cc', { font: HAND });
-  });
-  // A van that is mostly for sandwiches.
-  place(m, -46, 0, -13.6, 0);
 }
 
 function trail(kit) {
   const { m, prints } = kit;
   // Numbered posts, as on every trail, with a little less science.
-  [[-32.8, 38.6, '1', ['GOPHER TORTOISE', 'Not home. Try the loading dock.']], [16.4, 43.2, '2', ['LIVE OAK', 'Older than the car park. Winning.']], [34.4, 45.4, '3', ['YOU', 'Common. Travels in packs. Loud.']]].forEach(([x, z, n, lines]) => {
-    place(m, x, 0, z, N);
+  [[-35.6, 39.4, '1', ['GOPHER TORTOISE', 'Not home. Try the loading dock.']], [17.4, 38.8, '2', ['LIVE OAK', 'Older than the car park. Winning.']], [37.6, 39.6, '3', ['YOU', 'Common. Travels in packs. Loud.']]].forEach(([x, z, n, lines]) => {
+    place(m, x, 0, z, S);
     m.wood.box(-0.08, 0, -0.08, 0.08, 1.35, 0.08, 0.6);
     m.wood.box(-0.85, 0.78, 0.08, 0.85, 1.36, 0.14, 0.74, { bottom: true });
     prints.hang(0, 1.07, 0.15, 1.66, 0.56, (g) => {
@@ -1315,8 +1383,8 @@ function garden(kit) {
   row(46.9, 10.4, E, 2, ['MILKWEED', 'All you can eat, if you are a monarch.']);
   row(46.9, 25.6, E, 2, ['CATERPILLARS', 'Members of staff. Do not disturb.']);
   // Flowers in drifts, one colour to a drift.
-  [[43.4, -22, [0.9, 0.36, 0.04]], [43.8, -4, [0.5, 0.2, 0.6]], [43.2, 5, [0.95, 0.75, 0.1]], [43.6, 10.6, [0.9, 0.3, 0.04]], [43.4, 25, [0.8, 0.12, 0.3]], [43.6, 30.4, [0.95, 0.75, 0.1]]].forEach(([cx, cz, c]) => {
-    for (let i = 0; i < (high ? 26 : 12); i += 1) {
+  [[43.4, -22, [0.9, 0.36, 0.04]], [43.8, -4, [0.5, 0.2, 0.6]], [43.2, 5, [0.95, 0.75, 0.1]], [43.6, 10.6, [0.9, 0.3, 0.04]], [43.4, 25, [0.8, 0.12, 0.3]], [43.6, 30.4, [0.95, 0.75, 0.1]], [60.6, -24, [0.5, 0.2, 0.6]], [60.4, -6, [0.95, 0.75, 0.1]], [60.6, 4, [0.9, 0.3, 0.04]], [60.6, 26, [0.8, 0.12, 0.3]]].forEach(([cx, cz, c]) => {
+    for (let i = 0; i < (high ? 34 : 14); i += 1) {
       const [x, z] = [cx + (rand() - 0.5) * 3, cz + (rand() - 0.5) * 4.6];
       const h = 0.35 + rand() * 0.35;
       green.poly([[x - 0.02, 0, z], [x + 0.02, 0, z], [x, h, z]], [0.12, 0.26, 0.07]);
@@ -1326,7 +1394,6 @@ function garden(kit) {
       }
     }
   });
-  table(m, 57.6, -24, 1.8, 0.8, 0.76, 0.2);
 }
 
 // Names over the doors you come in by from outside, on a steel hood.

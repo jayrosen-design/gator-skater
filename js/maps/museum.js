@@ -22,7 +22,7 @@ function build() {
   world.isGrass = (x, z) => {
     if (z < -34) return z > -56 && Math.abs(x) > 16 && Math.abs(x) < 36 && Math.abs(z + 45) > 2.2;
     if (z > 35) return z > 52.6 || z < 38;
-    return x > 41 && x < 46.4 && z < 33 && Math.abs(z - 18) > 3.4;
+    return x > 40.4 && z < 35 && (x < 47 || x > 58.6) && Math.abs(z - 18) > 3.4 && Math.hypot(x - 53, z - 18) > 7.6;
   };
 
   // --- Walls ------------------------------------------------------------------
@@ -32,12 +32,12 @@ function build() {
   const skin = (tint, dado) => ({
     mat: 'plaster', to: CEIL, tint, dado,
   });
-  const lobby = skin([0.96, 0.9, 0.78], { mat: 'wood', h: 1.05, tint: [0.95, 0.78, 0.55] });
+  const lobby = skin([1, 0.88, 0.68], { mat: 'wood', h: 2.5, tint: [0.86, 0.62, 0.38] });
   const fossils = skin([0.2, 0.12, 0.075], { mat: 'stone', h: 1.15, tint: [0.4, 0.27, 0.17] });
   const cave = { mat: 'stone', to: CEIL, tint: [0.5, 0.39, 0.26] };
   const spring = skin([0.05, 0.17, 0.25], { mat: 'tile', h: 1.5, tint: [0.2, 0.5, 0.55] });
   // A sea of paint up to the horizon, and evening above it.
-  const shore = skin([0.98, 0.72, 0.42], { mat: 'plaster', h: 1.9, tint: [0.2, 0.4, 0.4] });
+  const shore = skin([0.95, 0.74, 0.46], { mat: 'plaster', h: 1.9, tint: [0.17, 0.36, 0.37] });
   const snake = skin([0.09, 0.17, 0.1], { mat: 'plaster', h: 1.3, tint: [0.035, 0.07, 0.045] });
   const garden = { mat: 'stone', to: 1.2, tint: 0.85 };
   const jungle = { ...garden, to: TOP, tint: [0.62, 0.62, 0.48] };
@@ -65,7 +65,7 @@ function build() {
   wall('x', 34, -20, 20, garden, garden, { doors: [[13, 5, 3.4]] });
 
   world.room('lobby', -14, -30, 14, 4, CEIL, {
-    lights: [3, 4], tint: [0.8, 0.78, 0.72], size: [2.4, 0.6], lamp: [1.7, 1.55, 1.3],
+    lights: [2, 5], tint: [1, 0.93, 0.82], size: [0.5, 2.6], lamp: [1.9, 1.6, 1.15], beams: 8,
   });
   world.room('fossils', 14, -30, 40, 4, CEIL, {
     lights: [4, 5], tint: [0.05, 0.04, 0.035], size: [0.34, 0.34], lamp: [2.4, 1.8, 1.1],
@@ -75,7 +75,7 @@ function build() {
     lights: [5, 3], tint: [0.03, 0.09, 0.14], size: [0.4, 0.4], lamp: [0.5, 1.5, 2.1],
   });
   world.room('coast', 20, 4, 40, 34, CEIL, {
-    lights: [3, 4], tint: [0.8, 0.66, 0.46], size: [0.7, 0.7], lamp: [2.2, 1.7, 1],
+    lights: [3, 4], tint: [0.56, 0.7, 0.72], size: [0.7, 0.7], lamp: [2.2, 1.7, 1],
   });
   world.room('snake', -40, 4, -20, 34, CEIL, {
     lights: [3, 4], tint: [0.03, 0.055, 0.035], size: [0.34, 0.34], lamp: [1.3, 1.9, 1],
@@ -92,7 +92,7 @@ function build() {
   [[-1.1, -13.2], [1.1, -13.2], [-1.05, -10.4], [1.05, -10.4]].forEach(([x, z]) => post(x, z, 0.5, 4));
   low(-1.6, -14.6, 1.6, -9.4, 3.2);
   world.ledge(-9, -24, 5, 1.2, 1.05, { look: 'desk', name: 'Ticket Desk' });
-  world.ledge(-10.2, 0.4, 5, 1, 1, { look: 'shop', name: 'Gift Shop Counter' });
+  world.ledge(-13.15, 0.85, 5.6, 1, 1, { look: 'shop', yaw: W, name: 'Gift Shop Counter' });
   world.ledge(10.6, -21, 0.8, 5, 0.5, { look: 'bench', railKind: 'bench', name: 'Lobby Bench' });
   world.ledge(12.4, 0.6, 0.8, 4.6, 0.5, { look: 'bench', railKind: 'bench', name: 'Lobby Bench' });
   // Brass barriers, one for each way round him.
@@ -190,6 +190,9 @@ function build() {
   }, {
     id: 'delivery', name: 'Handle with care', points: 400, from: [-53.5, -48.5, 24.6, 28.6], minY: 0.5, to: [-54, -48, 9, 18.6], maxY: 1.2,
   });
+  world.box(-41.5, 4.6, 2.2, 4.2, 2.6, { look: 'skip' });
+  world.box(-46.1, -17.4, 5, 2.1, 2.3, { look: 'van' });
+  world.box(-44.9, 33, 2.9, 1.4, 2.1, { look: 'forklift' });
   world.ledge(-41.6, 20.4, 2, 12, 0.9, { look: 'dock', name: 'Loading Dock' });
   world.ramp(-41.6, 12.2, 2, 4.4, 0, 0.9, S, { mat: 'concrete' });
   world.quarter(-50, 57, 14, 2.8, S, { mat: 'concrete', name: 'Loading Dock Coping' });
@@ -214,7 +217,7 @@ function build() {
     world.box(x, z, r, r, 5, { look: 'none', yaw: i });
   };
   [[-31, -51], [31, -51], [47, 46.6], [-34, 54], [11, 54.6]].forEach(([x, z], i) => tree('oak', x, z, 1 + (i % 3) * 0.14, i));
-  [[-17.6, -35], [17.6, -35], [-24, -52], [25, -40], [43.6, -26], [43.6, -8], [43.6, 8], [43.6, 28], [-43.4, 36.4], [37, 36.4], [-6, 54]].forEach(([x, z], i) => tree('palm', x, z, 1 + (i % 3) * 0.1, i));
+  [[-17.6, -35], [17.6, -35], [-24, -52], [25, -40], [43.6, -26], [43.6, -8], [43.6, 8], [43.6, 28], [60.6, -14], [60.4, 30.4], [-43.4, 36.4], [37, 36.4], [-6, 54]].forEach(([x, z], i) => tree('palm', x, z, 1 + (i % 3) * 0.1, i));
   // Two of them have grown up through the rainforest.
   [[-16, 29.6], [17.6, 7.2], [-17.8, 7.4], [17.8, 31]].forEach(([x, z], i) => world.props.push({
     kind: 'palm', x, z, s: 1.05 + i * 0.08, yaw: i * 1.3, y: 0.8,
@@ -239,6 +242,19 @@ function mask({
   rect(-9.6, -60.6, 9.6, -30, HERRING);
   rect(-6, -60.6, 6, -30, SLAB);
   [-54, -47.6, -42.4, -36].forEach((z) => rect(-9.6, z - 0.5, 9.6, z + 0.5, SETTS));
+  // Two finds, a good deal larger than life: a sand dollar and a shark's tooth.
+  const [dx, dz] = [50, -45];
+  disc(dx, dz, 5.4, SETTS);
+  disc(dx, dz, 5, HERRING);
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2;
+    const at = (r, w) => [dx + Math.sin(a) * r + Math.cos(a) * w, dz - Math.cos(a) * r + Math.sin(a) * w];
+    shape([at(0.7, 0), at(1.7, 0.62), at(2.9, 0.72), at(3.8, 0), at(2.9, -0.72), at(1.7, -0.62)], SLAB);
+  }
+  const tooth = (k) => [[-5.2, -2.6], [-3.9, -4.2], [-1.4, -3.1], [0, -2.5], [1.4, -3.1], [3.9, -4.2], [5.2, -2.6], [3.4, 0.2], [1.6, 3.6], [0, 5.6], [-1.6, 3.6], [-3.4, 0.2]].map(([x, z]) => [-50 + x * k, -45.6 + z * k]);
+  shape(tooth(1.08), SETTS);
+  shape(tooth(1), HERRING);
+  shape([[-54.2, -47.6], [-51.3, -46.6], [-50, -46], [-48.7, -46.6], [-45.8, -47.6], [-46.4, -46.4], [-50, -44.8], [-53.6, -46.4]], SLAB);
   // The yard, where things are delivered.
   rect(-62.6, -30, -40, 35.4, TAR);
   rect(-43.4, -30, -40, 9.6, CONC);
@@ -248,9 +264,10 @@ function mask({
   rect(-62.6, 50, -40, 60.6, CONC);
   rect(40, 50, 62.6, 60.6, CONC);
   [-30, 13, 30].forEach((x) => line([[x, 34], [x, 42]], 5, SHELL));
-  // The butterfly garden, round a mosaic.
-  rect(40, -30, 62.6, 38, HERRING);
-  rect(41, -29, 46.4, 33, GRASS);
+  // The butterfly garden: one walk between two beds, and a mosaic half way.
+  rect(40, -30, 62.6, 35, GRASS);
+  rect(47, -30, 58.6, 38, SETTS);
+  rect(47.6, -30, 58, 38, HERRING);
   rect(40, 14.6, 48, 21.4, HERRING);
   disc(53, 18, 7.4, SETTS);
   disc(53, 18, 6.6, SLAB);
@@ -335,7 +352,10 @@ function plaza({ text, disc }, river) {
 function lobby({
   g, rect, line, disc, shape, text, X, L,
 }, river) {
-  rect(-14, -30, 14, 4, 'rgba(222,212,188,0.86)');
+  rect(-14, -30, 14, 4, 'rgba(206,176,128,0.9)');
+  // Terrazzo, darker under him and round the edge.
+  for (let i = 0; i < 700; i += 1) disc(-13.9 + ((i * 7.31) % 27.8), -29.9 + ((i * 3.97) % 33.8), 0.03 + (i % 4) * 0.02, ['rgba(120,70,40,0.5)', 'rgba(250,240,214,0.7)', 'rgba(60,84,86,0.45)'][i % 3]);
+  disc(0, -12, 7.6, 'rgba(118,70,38,0.42)');
   g.strokeStyle = '#8a5f3a';
   [[0.7, 0.34], [1.2, 0.07]].forEach(([inset, wide]) => {
     g.lineWidth = L(wide);
@@ -446,19 +466,27 @@ function waterFloors({
   shape([[-21.2, -1.4], [-20, -1.4], [-19.8, -2.5], [-20.6, -2.8], [-21.4, -2.5]], '#7d8f8a');
   [-1, 1].forEach((k) => shape([[-20.6 + k * 0.7, 0.8], [-20.6 + k * 1.5, 0.3], [-20.6 + k * 1.4, -0.1], [-20.6 + k * 0.7, 0.3]], '#6f807c'));
   g.restore();
-  // Steel between the panes, with a glint on each, so nobody takes it for water.
+  // Bright steel between the panes, a bolt at every corner and the lamps
+  // mirrored in each, so nobody takes it for water.
   for (let i = 0; i < 10; i += 1) {
     for (let j = 0; j < 6; j += 1) {
       const [x, z] = [gx + (i * gw) / 10, gz + (j * gd) / 6];
-      shape([[x + 0.3, z + 1.5], [x + 1.2, z + 0.3], [x + 1.45, z + 0.3], [x + 0.55, z + 1.5]], 'rgba(255,255,255,0.13)');
+      const pane = 'rgba(255,255,255,0.24)';
+      shape([[x + 0.3, z + 1.7], [x + 1.4, z + 0.3], [x + 1.75, z + 0.3], [x + 0.65, z + 1.7]], pane);
+      shape([[x + 0.85, z + 1.7], [x + 1.95, z + 0.3], [x + 2.03, z + 0.3], [x + 0.93, z + 1.7]], pane);
     }
   }
-  for (let i = 0; i <= 10; i += 1) line([[gx + (i * gw) / 10, gz], [gx + (i * gw) / 10, gz + gd]], 0.13, '#39444a');
-  for (let j = 0; j <= 6; j += 1) line([[gx, gz + (j * gd) / 6], [gx + gw, gz + (j * gd) / 6]], 0.13, '#39444a');
+  [['#2c3539', 0.26], ['#a9b1ae', 0.17]].forEach(([color, wide]) => {
+    for (let i = 0; i <= 10; i += 1) line([[gx + (i * gw) / 10, gz], [gx + (i * gw) / 10, gz + gd]], wide, color);
+    for (let j = 0; j <= 6; j += 1) line([[gx, gz + (j * gd) / 6], [gx + gw, gz + (j * gd) / 6]], wide, color);
+  });
+  for (let i = 0; i <= 10; i += 1) for (let j = 0; j <= 6; j += 1) disc(gx + (i * gw) / 10, gz + (j * gd) / 6, 0.07, '#4c5759');
   g.strokeStyle = '#c9a13a';
   g.lineWidth = L(0.22);
   g.strokeRect(X(gx - 0.35), X(gz - 0.35), L(gw + 0.7), L(gd + 0.7));
   text('GLASS FLOOR · IT HOLDS · WE CHECKED', -27, 3, 0.62, 0, '#c9a13a', BLOCK);
+  text('GLASS FLOOR', -39.1, -4, 0.62, -Math.PI / 2, '#c9a13a', BLOCK);
+  text('GLASS FLOOR', -15, -4.6, 0.62, Math.PI / 2, '#c9a13a', BLOCK);
   river([-16, -14, -14, 4], BLUES);
 }
 
@@ -466,6 +494,7 @@ function southHalls({
   rect, line, disc, shape, text,
 }, river) {
   // South Florida at low tide: dry sand, then ripples, then mud with crab holes.
+  rect(20, 4, 40, 34, 'rgba(228,200,150,0.5)');
   shape([[20, 22.8], [25, 23.8], [30, 22.6], [35, 24], [40, 23], [40, 34], [20, 34]], 'rgba(126,104,74,0.6)');
   shape([[20, 28.6], [27, 29.4], [33, 28.6], [40, 29.6], [40, 34], [20, 34]], 'rgba(74,62,48,0.62)');
   for (let i = 0; i < 26; i += 1) {
@@ -533,7 +562,7 @@ export const museum = {
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
   // Students on wheels: what they ride, the stops on their round, and how far along they start.
   traffic: [
-    ['bike', [[-46, -42], [0, -44], [46, -42], [48, 0], [48, 40], [0, 40], [-50, 40], [-52, 0]], 0],
+    ['bike', [[-46, -42], [0, -44], [46, -42], [50, 0], [50, 40], [0, 40], [-50, 40], [-52, 0]], 0],
     ['scooter', [[54, 46], [0, 50], [-50, 49], [-55, 0], [-52, -50], [0, -54], [52, -52], [56, 0]], 0.3],
     ['board', [[-30, 42], [-10, 48], [12, 48], [30, 42], [12, 39], [-12, 40]], 0.5],
     ['board', [[-30, -39.5], [0, -38.5], [30, -39.5], [33, -46], [30, -50], [0, -50], [-30, -50], [-33, -46]], 0.1],
@@ -541,10 +570,10 @@ export const museum = {
   people: {
     count: 32,
     spots: [
-      [0, -44, 'talk'], [-20, -42, 'photo', 0, -30], [22, -41, 'phone'], [-7.4, -8, 'photo', 0, -12], [7.4, -14, 'read'], [-9, -20.6, 'talk'], [-9, -2, 'talk'],
+      [-7.4, -50, 'talk'], [-20, -42, 'photo', 0, -30], [22, -41, 'phone'], [-7.4, -8, 'photo', 0, -12], [7.4, -14, 'read'], [-9, -20.6, 'talk'], [-9, -2, 'talk'],
       [18, -16.4, 'photo', 27, -16], [31.6, -8.6, 'photo', 31, -12], [34, -15, 'photo', 37, -22], [-20, -9.6, 'photo', -28, -6], [-26, -19, 'photo', -28, -28],
       [24, 30.6, 'talk'], [23.4, 6.4, 'photo', 31, 12], [-32.6, 24.6, 'photo', -28, 26], [-6.6, 17, 'photo', 0, 28], [6.6, 17, 'photo', 0, 28], [-6, 9, 'talk'],
-      [0, 41.6, 'talk'], [-30, 40, 'phone'], [51, -20, 'phone'], [51, 9.6, 'photo', 53, 18], [-46, -28, 'coffee'], [-46, 31, 'phone'], [35.6, 21.6, 'read'],
+      [0, 41.6, 'talk'], [-30, 40, 'phone'], [51, -20, 'phone'], [49.6, 9.6, 'photo', 53, 18], [-46, -28, 'coffee'], [-46, 31, 'phone'], [35.6, 21.6, 'read'],
     ],
   },
   build,
@@ -562,7 +591,7 @@ export const museum = {
   ],
   dress,
   tones: { SLAB: [1.05, 1, 0.92], HERRING: [1.02, 0.95, 0.88] },
-  landmarks: ['container', 'containerRamp', 'desk', 'shop', 'case', 'plinth', 'crate', 'boat', 'bed', 'falls', 'kerb', 'mound', 'canoe', 'shell', 'dock', 'fig'],
+  landmarks: ['container', 'containerRamp', 'desk', 'shop', 'case', 'plinth', 'crate', 'boat', 'bed', 'falls', 'kerb', 'mound', 'canoe', 'shell', 'dock', 'fig', 'skip', 'van', 'forklift'],
   loading: 'Wiring up the mammoth',
   title: [0, 0, -44, Math.PI],
   treeline: [94, 94],
