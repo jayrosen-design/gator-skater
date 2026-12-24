@@ -196,6 +196,11 @@ export function paint(brush) {
     });
   }));
 
+  // The other queue, which goes back on itself.
+  const bend = [[9, 56.2], [9, 53], [11.5, 53], [11.5, 55.4], [14, 55.4], [14, 52.6], [17.4, 52.6]];
+  bend.slice(1).forEach((q, i) => line([bend[i], q], 0.14, MUST));
+  words('ALSO A QUEUE', 20.6, 53.6, 0.6, Math.PI / 2, MUST);
+
   // The students' queue, and how it is going.
   [['STUDENT LINE STARTS HERE', -34.6, 0.85], ['3 HOURS FROM HERE', -10.4, 0.8], ['NEARLY', 10.6, 0.95], ['YOU HAVE GONE PAST IT', 34, 0.8]].forEach(([string, x, h]) => words(string, x, 59.4, h, Math.PI / 2, 'rgba(120,64,44,0.8)', HAND));
   for (let x = -62; x < 62; x += 6) if (Math.abs(x + 22) > 5) line([[x, 67.2], [x + 3, 67.2]], 0.14, 'rgba(188,150,72,0.85)');
@@ -539,6 +544,22 @@ function concourse({ m, high }, sheet) {
     m.glow.box(-0.13, 5.15, -1.2, 0.13, 5.2, 1.2, [2, 1.6, 1.05], { bottom: true });
     if (high) [-1, 1].forEach((e) => m.dark.box(-0.02, 5.34, e - 0.02, 0.02, 8, e + 0.02, 1));
   }));
+  // The south end has the washrooms, the north end only a remark.
+  place(m, 11.5, G, 56.98, N);
+  [-2.6, 2.6].forEach((x) => {
+    m.stone.box(x - 0.85, 0, 0, x + 0.85, 2.7, 0.06);
+    m.paint.box(x - 0.7, 0, 0.06, x + 0.7, 2.55, 0.1, SLATE[0]);
+    m.steel.box(x - 0.6, 0.1, 0.1, x + 0.6, 0.4, 0.115, 0.8);
+    m.steel.box(x + 0.45, 1.05, 0.1, x + 0.55, 1.3, 0.15, 0.9);
+  });
+  sheet.hang((g, w, h) => ['GATORS', 'ALSO GATORS'].forEach((words, i) => {
+    g.save();
+    g.translate((i * w) / 2, 0);
+    lines('#d9cfb6', [[words, 0.54, 0.5, '#26323c']], { font: BLOCK })(g, w / 2, h);
+    g.restore();
+  }), 0, 3.06, 0.05, 7.4, 0.5, { dense: 90 });
+  place(m, 16.2, G, -56.98, S);
+  sheet.hang(lines(null, [['IF YOU CAN READ THIS', 0.3, 0.36, '#8f3a22'], ['YOU ARE MISSING THE GAME', 0.74, 0.36, '#26323c']], { font: BLOCK }), 0, 3.3, 0.03, 9.8, 1.7, { dense: 60 });
   // Lost property, which has not found the helmets either.
   place(m, -41.98, G, 46.6, E);
   m.wood.box(-1.7, 0.9, 0, 1.7, 1, 0.34, 0.8, { bottom: true });
