@@ -76,6 +76,7 @@ export class Sculpt {
     this.orbs = []; // where on its eyeball a vertex is
     this.orb = [0, 0, 0];
     this.trim = []; // eyes the fur is kept clear of
+    this.limbs = []; // what may move on its own: see `limb`
   }
 
   vertex(p, c, mark = this.mark) {
@@ -85,6 +86,16 @@ export class Sculpt {
     this.fuzz.push(this.pile);
     this.orbs.push(...this.orb);
     return this.position.length / 3 - 1;
+  }
+
+  // Remembers that all `build` adds is one leg, tail or ear along `path`, so that
+  // limbs.js can bend it. The shape itself is no different for it.
+  limb(name, path, build) {
+    const from = this.position.length / 3;
+    build();
+    this.limbs.push({
+      name, path, from, to: this.position.length / 3,
+    });
   }
 
   // A closed skin through rings of [x, y, z, half-width, half-height].
