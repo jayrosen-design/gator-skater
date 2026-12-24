@@ -107,8 +107,8 @@ function build() {
   quay([[-11.7, -19.5], [5, -19]], 'bulkhead', 'cable');
   // A gate in the railing for the alligators: a slide of mud between rocks, and
   // a trunk stranded across the foot of it.
-  [4.1, 8.1].forEach((x) => bank([[x, -18.4], [x, -16.4]], 'boulders', ROCKS));
-  bank([[3.2, -15.9], [9, -16.3]], 'trunk', { name: 'Basking Log', kind: 'trunk', top: 1, w: 0.8 });
+  [4.1, 8.1].forEach((x) => bank([[x, -18.4], [x, -16.4]], 'boulders', { ...ROCKS, top: 1.5 }));
+  bank([[3.2, -15.9], [9, -16.3]], 'trunk', { name: 'Basking Log', kind: 'trunk', top: 1.3, w: 0.8 });
   world.rail([-4, 0.74, -23.1], [3.6, 0.74, -23.1], 'rail', 'Crossing Rail');
   quay([[7.1, -19], [23, -18.8], [31, -19]], 'stonewall', 'iron');
   bank([[32, -19], [36, -19.2], [41, -15.6]], 'cattails', REEDS);
