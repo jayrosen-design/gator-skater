@@ -24,21 +24,22 @@ export const words = (paper, lines) => (g, w, h) => {
   });
 };
 
-// Each board is { at: [x, y, z, yaw], size: [width, height], draw, lean }: the
-// middle of its foot, facing `yaw`, leaning back by `lean` metres at the top.
+// Each board is { at: [x, y, z, yaw], size: [width, height], draw, lean, fine }:
+// the middle of its foot, facing `yaw`, leaning back by `lean` metres at the
+// top. Something big that is only seen from afar makes do with a lower `fine`.
 export function placards(kit, list) {
   const canvas = document.createElement('canvas');
   canvas.width = SHEET;
   canvas.height = SHEET;
   const g = canvas.getContext('2d');
-  const area = list.reduce((sum, { size: [w, h] }) => sum + w * h, 0);
+  const area = list.reduce((sum, { size: [w, h], fine = 1 }) => sum + w * h * fine * fine, 0);
   const scale = Math.min(200, Math.sqrt((SHEET * SHEET * 0.62) / area));
   const boards = new Batch();
   let [x, y, row] = [0, 0, 0];
-  [...list].sort((a, b) => b.size[1] - a.size[1]).forEach(({
-    at, size, draw, lean = 0,
+  [...list].sort((a, b) => b.size[1] * (b.fine || 1) - a.size[1] * (a.fine || 1)).forEach(({
+    at, size, draw, lean = 0, fine = 1,
   }) => {
-    const [w, h] = size.map((v) => Math.floor(Math.min(v * scale, SHEET - 4)));
+    const [w, h] = size.map((v) => Math.floor(Math.min(v * scale * fine, SHEET - 4)));
     if (x + w > SHEET) {
       x = 0;
       y += row + 4;

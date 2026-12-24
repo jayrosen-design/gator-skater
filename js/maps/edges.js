@@ -164,6 +164,29 @@ export function drawEdges({ m }, world) {
   });
 }
 
+// A raised crossing: asphalt up, bars of white across the top. Not an edge, but
+// both parks have one.
+export function table(m, s) {
+  const [w, d, i] = [s.w / 2, s.d / 2, s.w / 2 - s.run];
+  place(m, s.x, 0, s.z, 0);
+  const TAR = [0.24, 0.24, 0.25];
+  [-1, 1].forEach((k) => {
+    const up = [[k * w, 0.005, k * d], [k * w, 0.005, -k * d], [k * i, s.top, -k * (d - s.run)], [k * i, s.top, k * (d - s.run)]];
+    m.concrete.poly(up, TAR);
+    const end = [[-k * w, 0.005, k * d], [k * w, 0.005, k * d], [k * i, s.top, k * (d - s.run)], [-k * i, s.top, k * (d - s.run)]];
+    m.concrete.poly(end, TAR);
+    // Teeth of white paint, so that it does not come as a surprise.
+    for (let z = -d + 2.3; z < d - 2; z += 1.1) {
+      const at = (t, v) => [k * (w - s.run * t), 0.012 + s.top * t, v];
+      const tooth = [at(0.15, z), at(0.15, z + 0.7), at(0.85, z + 0.35)];
+      m.concrete.poly(k < 0 ? tooth : tooth.reverse(), 1);
+    }
+  });
+  const j = d - s.run;
+  m.concrete.poly([[-i, s.top, j], [i, s.top, j], [i, s.top, -j], [-i, s.top, -j]], TAR);
+  for (let u = -i + 0.35; u < i - 0.3; u += 1.05) m.concrete.poly([[u, s.top + 0.008, j], [u + 0.55, s.top + 0.008, j], [u + 0.55, s.top + 0.008, -j], [u, s.top + 0.008, -j]], 1.05);
+}
+
 // Whether a point is within `r` of a path through these points.
 export const beside = (path, r) => {
   const legs = path.slice(1).map(([bx, bz], i) => {
