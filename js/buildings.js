@@ -1,10 +1,13 @@
 // Architectural parts, and the facades of the campus landmarks drawn over the
 // plain boxes in maps/campus.js.
 
-import { flat, place } from './batch.js';
-import { backdrop, gable } from './horizon.js';
+import { flat, onEnd, place } from './batch.js';
+import { backdrop, gable, quoins } from './horizon.js';
+import { mulberry } from './textures.js';
 
-export { flat, gable, place };
+export {
+  flat, gable, onEnd, place, quoins,
+};
 
 const CAP = 0.96;
 
@@ -22,10 +25,13 @@ export const face = (m, s, side) => {
   return width;
 };
 
-// A brick wall with real, recessed window openings.
+// A brick wall with real, recessed window openings. `lintel` is stone, or
+// 'brick' for bricks on end, or false for none; `lit` is how many windows have
+// a lamp on; `string` runs a course of bricks on end between the storeys.
 export function windowWall(m, {
-  x0, x1, y0, y1, cols, rows, w, h, sill = 0.9, depth = 0.24, panes = 2, bars = [0.62], wall = 'brick', lintel = true,
+  x0, x1, y0, y1, cols, rows, w, h, sill = 0.9, depth = 0.24, panes = 2, bars = [0.62], wall = 'brick', lintel = true, lit = 0.04, string = false,
 }) {
+  const rand = mulberry(Math.round(Math.abs(m.glass.ox * 71 + m.glass.oz * 37 + x0 * 13 + y0)));
   const cw = (x1 - x0) / cols;
   const ch = (y1 - y0) / rows;
   for (let r = 0; r < rows; r += 1) {
@@ -37,28 +43,33 @@ export function windowWall(m, {
       const lo = cy + sill;
       const hi = lo + h;
       const brick = m[wall];
-      flat(brick, cx, cy, a, cy + ch);
-      flat(brick, b, cy, cx + cw, cy + ch);
+      // Soot gathers under the eaves, where no rain gets.
+      const soot = r === rows - 1 ? 0.24 : 0;
+      const dim = 1 - (soot * (hi - cy)) / ch;
+      flat(brick, cx, cy, a, cy + ch, 0, [1, 1, 1 - soot, 1 - soot]);
+      flat(brick, b, cy, cx + cw, cy + ch, 0, [1, 1, 1 - soot, 1 - soot]);
       flat(brick, a, cy, b, lo);
-      flat(brick, a, hi, b, cy + ch);
+      flat(brick, a, hi, b, cy + ch, 0, [dim, dim, 1 - soot, 1 - soot]);
       const d = -depth;
       m.stone.poly([[a, lo, 0], [b, lo, 0], [b, lo, d], [a, lo, d]], 0.8);
       m.stone.poly([[a, hi, d], [b, hi, d], [b, hi, 0], [a, hi, 0]], 0.45);
       m.stone.poly([[a, lo, 0], [a, lo, d], [a, hi, d], [a, hi, 0]], 0.7);
       m.stone.poly([[b, lo, d], [b, lo, 0], [b, hi, 0], [b, hi, d]], 0.7);
-      const shade = 0.7 + ((r * 7 + c * 13) % 5) * 0.13;
-      flat(m.glass, a, lo, b, hi, d, shade);
+      flat(m.glass, a, lo, b, hi, d, 0.7 + rand() * 0.52);
       // Blinds, left at whatever height the last person left them.
-      const drawn = ((r * 5 + c * 11) % 9) / 9;
-      if (drawn > 0.4) flat(m.plaster, a, hi - h * (drawn - 0.3), b, hi, d + 0.012, [0.4, 0.37, 0.31]);
+      const drawn = rand();
+      if (rand() < lit) flat(m.glow, a, lo, b, hi, d + 0.012, [0.5, 0.34, 0.15]);
+      else if (drawn > 0.45) flat(m.plaster, a, hi - h * (drawn - 0.3), b, hi, d + 0.012, [0.4, 0.37, 0.31]);
       for (let p = 1; p < panes; p += 1) {
         const px = a + (w * p) / panes;
         flat(m.stone, px - 0.035, lo, px + 0.035, hi, d + 0.03, 0.92);
       }
       bars.forEach((t) => flat(m.stone, a, lo + h * t, b, lo + h * t + 0.06, d + 0.03, 0.92));
       m.stone.box(a - 0.08, lo - 0.14, 0, b + 0.08, lo, 0.1);
-      if (lintel) m.stone.box(a - 0.08, hi, 0, b + 0.08, hi + 0.2, 0.05);
+      if (lintel === 'brick') onEnd(brick, (on) => flat(on, a - 0.12, hi, b + 0.12, hi + 0.23, 0.012, dim));
+      else if (lintel) m.stone.box(a - 0.08, hi, 0, b + 0.08, hi + 0.2, 0.05);
     }
+    if (string && r) onEnd(m[wall], (on) => on.box(x0, y0 + ch * r - 0.1, 0, x1, y0 + ch * r + 0.12, 0.045, 0.92, { bottom: true }));
   }
 }
 
@@ -264,15 +275,18 @@ function smathers(m, s, sign) {
   gable(m, s, h, 6.5, 'x');
 }
 
-function hall(m, s, sides, cols, rows, name, sign) {
+// `look` goes to `windowWall`.
+function hall(m, s, sides, cols, rows, {
+  name, sign, ...look
+}) {
   sides.forEach((side) => {
     const w = face(m, s, side);
     windowWall(m, {
-      x0: -w / 2, x1: w / 2, y0: 0.9, y1: s.top - 0.6, cols: Math.round((cols * w) / Math.max(s.w, s.d)), rows, w: 1.35, h: 2.1, sill: 1,
+      x0: -w / 2, x1: w / 2, y0: 0.9, y1: s.top - 0.6, cols: Math.round((cols * w) / Math.max(s.w, s.d)), rows, w: 1.35, h: 2.1, sill: 1, ...look,
     });
     m.stone.box(-w / 2, 0, 0, w / 2, 0.9, 0.14);
     m.stone.box(-w / 2, s.top - 0.6, 0, w / 2, s.top, 0.32, 1, { bottom: true });
-    if (name && side === sides[0]) {
+    if (side === sides[0]) {
       m.stone.box(-2.4, 0, 0, 2.4, 4.6, 0.5);
       m.dark.box(-1.3, 0, 0.4, 1.3, 3, 0.55);
       sign(name, 0, 3.8, 0.54, 4.2, 0.46, '#3a332b');
@@ -417,25 +431,6 @@ function marston(m, s, sign) {
   flatRoof(m, s, h);
 }
 
-// A brick front seen from a long way off: windows in stone frames, a plinth
-// and a cornice.
-export function farWall(m, width, h) {
-  flat(m.brick, -width / 2, 0, width / 2, h);
-  const cols = Math.floor(width / 3.4);
-  for (let r = 0; r < Math.floor(h / 4); r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const cx = -width / 2 + (width / cols) * (c + 0.5);
-      const sill = r * 4 + 1.2;
-      flat(m.stone, cx - 0.85, sill - 0.2, cx + 0.85, sill + 2.25, 0.03, 0.95);
-      flat(m.glass, cx - 0.68, sill, cx + 0.68, sill + 2, 0.06, 0.8);
-      flat(m.stone, cx - 0.04, sill, cx + 0.04, sill + 2, 0.08);
-      flat(m.stone, cx - 0.68, sill + 0.97, cx + 0.68, sill + 1.05, 0.08);
-    }
-  }
-  m.stone.box(-width / 2, 0, 0, width / 2, 0.7, 0.12);
-  m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
-}
-
 // The football stadium, away to the north-west.
 function stadium(m) {
   place(m, -215, 0, -95, 0);
@@ -458,12 +453,10 @@ export function buildLandmarks(m, world, sign) {
     if (s.look === 'tower') tower(m, s, sign);
     if (s.look === 'marston') marston(m, s, sign);
     if (s.look === 'turlington') {
-      hall(m, s, ['N', 'E', 'W'], 14, 4, 'TURLINGTON HALL', sign);
+      hall(m, s, ['N', 'E', 'W'], 14, 4, {
+        name: 'TURLINGTON HALL', sign, wall: 'brickPale', lintel: 'brick', string: true,
+      });
       flatRoof(m, s, s.top);
-    }
-    if (s.look === 'hallEast' || s.look === 'hallWest') {
-      hall(m, s, [s.look === 'hallEast' ? 'W' : 'E', 'S', 'N'], 18, 3, null, sign);
-      gable(m, s, s.top, 6, 'z');
     }
   });
   // No two of the same kind in sight of each other.

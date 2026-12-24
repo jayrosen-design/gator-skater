@@ -32,7 +32,7 @@ const GROUND = {
     size: [1.2, 0.9], joint: 0.012, border: [0.9, 0.35], tilt: 0.014, tones: [[192, 183, 164], [181, 172, 153], [168, 162, 148], [98, 91, 74]],
   },
   SETTS: {
-    size: [0.12, 0.1], joint: 0.017, border: [0.24, 0.14], tilt: 0.12, tones: [[132, 128, 122], [114, 111, 108], [152, 140, 126], [74, 68, 56]],
+    size: [0.12, 0.1], joint: 0.013, border: [0.24, 0.14], tilt: 0.07, tones: [[130, 126, 120], [118, 115, 111], [146, 136, 123], [90, 84, 72]],
   },
   TAR: {
     size: [1, 1], joint: 0, border: [1.8, 0.3], tilt: 0, tones: [[74, 72, 70], [66, 64, 63], [82, 79, 75], [40, 38, 37]],
@@ -48,11 +48,11 @@ const KINDS = Object.keys(GROUND);
 const GRASS = KINDS.length;
 const WATER = GRASS + 1;
 
-const canvasOf = (size) => {
+const canvasOf = (size, willReadFrequently = true) => {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  return [canvas, canvas.getContext('2d', { willReadFrequently: true })];
+  return [canvas, canvas.getContext('2d', { willReadFrequently })];
 };
 
 // Drawing tools in world metres, for the ground textures of each map.
@@ -130,51 +130,64 @@ function paintKinds(map) {
   map.mask({ ...brush(g, n), ...Object.fromEntries([...KINDS, 'GRASS', 'WATER'].map((k, i) => [k, `rgb(${PAINT[i]})`])) });
   const px = g.getImageData(0, 0, n, n).data;
   const names = new Map(PAINT.map(([r, q, b], i) => [r * 65536 + q * 256 + b, i]));
-  const kind = new Int8Array(n * n);
-  for (let i = 0; i < n * n; i += 1) kind[i] = names.get(px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) ?? -1;
+  const plain = new Int8Array(n * n); // -1 where two kinds are blended
+  for (let i = 0, last = -1, name = -1; i < n * n; i += 1) {
+    const rgb = px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2];
+    if (rgb !== last) name = names.get(rgb) ?? -1;
+    last = rgb;
+    plain[i] = name;
+  }
+
+  // Of a blended texel: between which two kinds, and how much is the second.
+  const kind = plain.slice();
+  const share = new Float32Array(n * n);
+  const pairs = new Int16Array(n * n).fill(-1);
+  for (let i = 0; i < n * n; i += 1) {
+    if (plain[i] < 0) {
+      const found = [];
+      for (let dy = -2; dy <= 2; dy += 1) {
+        for (let dx = -2; dx <= 2; dx += 1) {
+          const k = plain[i + dy * n + dx];
+          if (k >= 0 && !found.includes(k)) found.push(k);
+        }
+      }
+      let least = Infinity;
+      let [a, b, t] = [found[0] ?? GRASS, found[0] ?? GRASS, 0];
+      for (let j = 0; j < found.length; j += 1) {
+        for (let k = j + 1; k < found.length; k += 1) {
+          const [p, q] = [PAINT[found[j]], PAINT[found[k]]];
+          let [along, len, off] = [0, 0, 0];
+          for (let c = 0; c < 3; c += 1) {
+            along += (q[c] - p[c]) * (px[i * 4 + c] - p[c]);
+            len += (q[c] - p[c]) ** 2;
+          }
+          const at = Math.max(0, Math.min(1, along / len));
+          for (let c = 0; c < 3; c += 1) off += (px[i * 4 + c] - p[c] - (q[c] - p[c]) * at) ** 2;
+          if (off < least) [least, a, b, t] = [off, found[j], found[k], at];
+        }
+      }
+      kind[i] = t < 0.5 ? a : b;
+      share[i] = t;
+      pairs[i] = a * 16 + b;
+    }
+  }
 
   // Seeds along the edges: where, between which two, and facing which way.
-  const seeds = [];
   const nearest = new Int32Array(n * n).fill(-1);
-  const share = new Float32Array(n * n); // of a blended texel, how much is the second kind
-  const pairs = new Int16Array(n * n).fill(-1);
-  const plain = kind.slice();
-  const blended = [];
-  for (let i = 0; i < n * n; i += 1) if (plain[i] < 0) blended.push(i);
-  blended.forEach((i) => {
-    const found = [];
-    for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const j = i + dy * n + dx;
-        if (j >= 0 && j < n * n && plain[j] >= 0 && !found.includes(plain[j])) found.push(plain[j]);
-      }
-    }
-    let best = [Infinity, found[0] ?? GRASS, found[0] ?? GRASS, 0];
-    found.forEach((a, k) => found.slice(k + 1).forEach((b) => {
-      const [p, q] = [PAINT[a], PAINT[b]];
-      const way = q.map((v, c) => v - p[c]);
-      const t = Math.max(0, Math.min(1, way.reduce((s, v, c) => s + v * (px[i * 4 + c] - p[c]), 0) / way.reduce((s, v) => s + v * v, 0)));
-      const off = way.reduce((s, v, c) => s + (px[i * 4 + c] - p[c] - v * t) ** 2, 0);
-      if (off < best[0]) best = [off, a, b, t];
-    }));
-    const [, a, b, t] = best;
-    kind[i] = t < 0.5 ? a : b;
-    share[i] = t;
-    pairs[i] = a * 16 + b;
-  });
-  const amount = (j, b, pair) => (pairs[j] === pair && share[j]) || (plain[j] === b ? 1 : 0);
+  const [xs, ys, as, bs, nxs, nys] = [[], [], [], [], [], []];
   const seed = (i, x, y, a, b, nx, ny) => {
-    nearest[i] = seeds.length;
-    seeds.push([x, y, a, b, nx, ny]);
+    nearest[i] = xs.length;
+    [xs, ys, as, bs, nxs, nys].forEach((list, k) => list.push([x, y, a, b, nx, ny][k]));
   };
   for (let y = 1; y < n - 1; y += 1) {
     for (let x = 1; x < n - 1; x += 1) {
       const i = y * n + x;
       if (pairs[i] >= 0) {
-        const [a, b] = [pairs[i] >> 4, pairs[i] & 15]; // eslint-disable-line no-bitwise
-        const v = (dx, dy) => amount(i + dy * n + dx, b, pairs[i]);
-        let nx = v(1, -1) + 2 * v(1, 0) + v(1, 1) - v(-1, -1) - 2 * v(-1, 0) - v(-1, 1);
-        let ny = v(-1, 1) + 2 * v(0, 1) + v(1, 1) - v(-1, -1) - 2 * v(0, -1) - v(1, -1);
+        const pair = pairs[i];
+        const [a, b] = [pair >> 4, pair & 15]; // eslint-disable-line no-bitwise
+        const v = (j) => (pairs[j] === pair && share[j]) || (plain[j] === b ? 1 : 0);
+        let nx = v(i - n + 1) + 2 * v(i + 1) + v(i + n + 1) - v(i - n - 1) - 2 * v(i - 1) - v(i + n - 1);
+        let ny = v(i + n - 1) + 2 * v(i + n) + v(i + n + 1) - v(i - n - 1) - 2 * v(i - n) - v(i - n + 1);
         const l = Math.hypot(nx, ny) || 1;
         nx /= l;
         ny /= l;
@@ -185,32 +198,36 @@ function paintKinds(map) {
       } else if (kind[i + n] !== kind[i] && pairs[i + n] < 0) seed(i, x, y + 0.5, kind[i], kind[i + n], 0, 1);
     }
   }
+  const [sx, sy, sa, sb, snx, sny] = [xs, ys, as, bs, nxs, nys].map((list) => Float32Array.from(list));
   // An edge's own direction wobbles from texel to texel, so take the mean of a
   // stretch of it.
-  const turned = seeds.map(([x, y, a, b, nx, ny]) => {
-    let [sx, sy] = [0, 0];
+  const turned = new Uint8Array(sx.length);
+  for (let s = 0; s < sx.length; s += 1) {
+    const mid = Math.round(sy[s]) * n + Math.round(sx[s]);
+    let [tx, ty] = [0, 0];
     for (let dy = -5; dy <= 5; dy += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
-        const s = seeds[nearest[(Math.round(y) + dy) * n + Math.round(x) + dx]];
-        if (s && s[2] + s[3] === a + b) {
-          const k = Math.sign(s[4] * nx + s[5] * ny);
-          sx += s[4] * k;
-          sy += s[5] * k;
+        const o = nearest[mid + dy * n + dx] ?? -1;
+        if (o >= 0 && sa[o] + sb[o] === sa[s] + sb[s]) {
+          const k = Math.sign(snx[o] * snx[s] + sny[o] * sny[s]);
+          tx += snx[o] * k;
+          ty += sny[o] * k;
         }
       }
     }
-    const turn = Math.atan2(sy, sx) / Math.PI;
-    return Math.round((turn - Math.floor(turn)) * 128) % 128;
-  });
+    const turn = Math.atan2(ty, tx) / Math.PI;
+    turned[s] = Math.round((turn - Math.floor(turn)) * 128) % 128;
+  }
 
   // Hands every texel its nearest seed, in four sweeps.
-  const [sx, sy] = [0, 1].map((k) => Float32Array.from(seeds, (s) => s[k]));
-  const far = new Float32Array(n * n).fill(1e9);
-  for (let i = 0; i < n * n; i += 1) if (nearest[i] >= 0) far[i] = Math.hypot(sx[nearest[i]] - (i % n), sy[nearest[i]] - Math.floor(i / n));
+  const far = new Float32Array(n * n).fill(1e9); // squared, in texels
+  for (let i = 0; i < n * n; i += 1) if (nearest[i] >= 0) far[i] = (sx[nearest[i]] - (i % n)) ** 2 + (sy[nearest[i]] - Math.floor(i / n)) ** 2;
   const ask = (i, x, y, j) => {
     const s = nearest[j];
-    if (s < 0) return;
-    const d = Math.hypot(sx[s] - x, sy[s] - y);
+    if (s < 0 || s === nearest[i]) return;
+    const dx = sx[s] - x;
+    const dy = sy[s] - y;
+    const d = dx * dx + dy * dy;
     if (d < far[i]) {
       far[i] = d;
       nearest[i] = s;
@@ -219,8 +236,7 @@ function paintKinds(map) {
   [1, -1].forEach((way) => {
     for (let r = 1; r < n - 1; r += 1) {
       const y = way > 0 ? r : n - 1 - r;
-      for (let x = 1; x < n - 1; x += 1) {
-        const i = y * n + x;
+      for (let x = 1, i = y * n + 1; x < n - 1; x += 1, i += 1) {
         ask(i, x, y, i - 1);
         ask(i, x, y, i - way * n);
         ask(i, x, y, i - way * n - 1);
@@ -233,30 +249,30 @@ function paintKinds(map) {
   // A stretch of ground is broad if there is room in it to be a good way from
   // every edge. Paths are not.
   const metres = FIELD / n;
-  const broad = new Uint8Array(n * n);
   const reach = Math.round(BROAD / metres);
-  const heart = Uint8Array.from(far, (d) => (d * metres > BROAD ? 1 : 0));
-  const sweep = (from, to, step, line) => {
+  const heart = Uint8Array.from(far, (d) => (d > (BROAD / metres) ** 2 ? 1 : 0));
+  const sweep = (from, step, line) => {
+    const to = new Uint8Array(n * n);
     for (let a = 0; a < n; a += 1) {
       for (let b = 0, since = 1e9; b < n; b += 1) {
         since = from[a * line + b * step] ? 0 : since + 1;
         if (since <= reach * 2) to[a * line + Math.max(0, b - reach) * step] = 1;
       }
     }
+    return to;
   };
-  const wide = new Uint8Array(n * n);
-  sweep(heart, wide, 1, n);
-  sweep(wide, broad, n, 1);
+  const broad = sweep(sweep(heart, 1, n), n, 1);
   const data = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i += 1) {
-    const s = seeds[nearest[i]];
+    const s = nearest[i];
     const own = kind[i];
-    const other = s ? s[s[2] === own ? 3 : 2] : own;
-    const d = s ? far[i] * metres : WIDE;
+    let other = own;
+    if (s >= 0) other = sa[s] === own ? sb[s] : sa[s];
+    const d = s >= 0 ? Math.sqrt(far[i]) * metres : WIDE;
     data[i * 4] = 128 + Math.round(Math.min(1, d / NEAR) * 127) * (own > other ? 1 : -1);
     data[i * 4 + 1] = Math.min(1, d / WIDE) * 255;
     data[i * 4 + 2] = own * 16 + other;
-    data[i * 4 + 3] = (s ? turned[nearest[i]] : 0) + broad[i] * 128;
+    data[i * 4 + 3] = (s >= 0 ? turned[s] : 0) + broad[i] * 128;
   }
   return field(data, n);
 }
@@ -271,12 +287,6 @@ function paintMask(map, world, size) {
     ...brush(g, size), ...Object.fromEntries(KINDS.map((k) => [k, '#000000'])), GRASS: '#ff0000', WATER: '#0000ff',
   });
   const color = g.getImageData(0, 0, size, size).data;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, size, size);
-  g.fillStyle = '#fff';
-  world.rooms.forEach((r) => !r.open && g.fillRect(X(r.x0), X(r.z0), L(r.x1 - r.x0), L(r.z1 - r.z0)));
-  const roofed = g.getImageData(0, 0, size, size).data;
-
   const smudge = (x, z, w, d, yaw, blur, shade) => {
     g.save();
     g.shadowColor = shade;
@@ -287,19 +297,23 @@ function paintMask(map, world, size) {
     g.fillRect(-L(w) / 2, -L(d) / 2, L(w), L(d));
     g.restore();
   };
-  // Wheel marks gather where there is something to skate.
+  // Green: wheel marks gather where there is something to skate. Red: a roof.
   g.fillStyle = '#000';
   g.fillRect(0, 0, size, size);
   world.solids.forEach((s) => {
     const foot = s.type === 'box' ? s.base : 0;
     if (FLUSH.has(s.look) || s.look === 'wall' || s.look === 'hedge' || s.top - foot > 4.5 || Math.max(s.w, s.d) > 40) return;
-    if (s.type !== 'box') smudge(s.x, s.z, s.w * 0.9, s.d + 3, s.yaw, 7, 'rgba(255,255,255,0.8)');
-    else if (s.top - world.grade < 1.3 && Math.max(s.w, s.d) > 2) smudge(s.x, s.z, s.w, s.d, s.yaw, 3.5, 'rgba(255,255,255,0.6)');
+    if (s.type !== 'box') smudge(s.x, s.z, s.w * 0.9, s.d + 3, s.yaw, 7, 'rgba(0,255,0,0.8)');
+    else if (s.top - world.grade < 1.3 && Math.max(s.w, s.d) > 2) smudge(s.x, s.z, s.w, s.d, s.yaw, 3.5, 'rgba(0,255,0,0.6)');
   });
   world.rails.forEach((r) => {
-    if (r.kind === 'rail') smudge((r.a[0] + r.b[0]) / 2, (r.a[2] + r.b[2]) / 2, 1, r.len + 4, Math.atan2(r.dir[0], r.dir[2]), 3.5, 'rgba(255,255,255,0.7)');
+    if (r.kind === 'rail') smudge((r.a[0] + r.b[0]) / 2, (r.a[2] + r.b[2]) / 2, 1, r.len + 4, Math.atan2(r.dir[0], r.dir[2]), 3.5, 'rgba(0,255,0,0.7)');
   });
-  const skated = g.getImageData(0, 0, size, size).data;
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = '#f00';
+  world.rooms.forEach((r) => !r.open && g.fillRect(X(r.x0), X(r.z0), L(r.x1 - r.x0), L(r.z1 - r.z0)));
+  g.globalCompositeOperation = 'source-over';
+  const marks = g.getImageData(0, 0, size, size).data;
 
   // Soft contact darkening round everything that stands on the ground.
   g.fillStyle = '#fff';
@@ -321,16 +335,16 @@ function paintMask(map, world, size) {
   const data = new Uint8Array(size * size * 4);
   for (let i = 0; i < data.length; i += 4) {
     data[i] = color[i];
-    data[i + 1] = skated[i];
+    data[i + 1] = marks[i + 1];
     data[i + 2] = ao[i];
-    data[i + 3] = 255 - color[i + 2] - (color[i + 2] < 128 && roofed[i] > 128 ? 64 : 0);
+    data[i + 3] = 255 - color[i + 2] - (color[i + 2] < 128 && marks[i] > 128 ? 64 : 0);
   }
   return field(data, size);
 }
 
 // Painted markings and floors that lie on the ground: colour and coverage.
 function paintDecals(map, size) {
-  const [canvas, g] = canvasOf(size);
+  const [canvas, g] = canvasOf(size, false);
   map.paint(brush(g, size));
   const decals = new CanvasTexture(canvas);
   decals.flipY = false;
@@ -426,8 +440,10 @@ export function buildGround(map, world, tex, scene, high, sheen) {
       .replace('#include <map_fragment>', `
         vec2 w = vGround;
         vec2 wx = dFdx(w), wy = dFdy(w);
-        vec3 near = texture2D(tWear, w / 5.3).rgb;
+        // Whatever repeats is pulled about by something that takes far longer to.
         vec3 far = texture2D(tWear, w / 27.0).rgb;
+        vec2 pull = far.rb * 0.7;
+        vec3 near = texture2D(tWear, SLANT * w / 5.3 + pull).rgb;
         vec2 spot = w / ${FIELD.toFixed(1)} + 0.5;
         vec4 mask = texture2D(tMask, spot);
         vec3 blades = texture2D(tGrass, w / 2.9).rgb;
@@ -469,22 +485,27 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec4 unit = UNIT[kind];
         vec2 border = BORDER[kind];
         bool loose = ${is('SHELL')} || ${is('TAR')};
-        bool edged = gap < border.y;
         vec2 ax = ${is('HERRING')} ? vec2(0.70711) : vec2(1.0, 0.0);
         bool slab = false;
-        if (${is('CONC')}) { // cast in bays: a grid where it is broad, straight across where it is a path
+        if (${is('CONC')} || ${is('SLAB')}) { // a pattern where it is broad, straight across where it is a path
           vec4 bay = texelFetch(tKinds, ivec2(((floor(w / 3.0) + 0.5) * 3.0 / ${FIELD.toFixed(1)} + 0.5) * ${EDGE_SIZE.toFixed(1)}), 0);
           slab = bay.a < 0.501 || int(bay.b * 255.0 + 0.5) >> 4 != kind;
         }
+        bool edged = !slab && gap < border.y;
+        // A path is cast in straight lengths, even round a bend.
+        float way = floor(turn * ${(16 / Math.PI).toFixed(5)} + 0.5);
+        if (slab) out1 = vec2(cos(way * ${(Math.PI / 16).toFixed(6)}), sin(way * ${(Math.PI / 16).toFixed(6)}));
         if (edged || slab) ax = vec2(-out1.y, out1.x);
         vec2 ay = vec2(-ax.y, ax.x);
         vec2 p = vec2(dot(w, ax), dot(w, ay)) + (near.rb - 0.5) * unit.z * 1.6;
         vec2 foot = max(abs(vec2(dot(wx, ax), dot(wx, ay))), abs(vec2(dot(wy, ax), dot(wy, ay))));
         vec2 size = unit.xy, at, id;
         if (slab) { // joints straight across a path
-          size = vec2(1.5);
-          id = vec2(floor(p.x / 1.5), floor(turn * 9.0));
-          at = vec2(p.x - id.x * 1.5, 0.75);
+          size = ${is('SLAB')} ? vec2(1.2, 0.9) : vec2(1.5, 100.0);
+          float row = floor(gap / size.y);
+          float x = p.x + row * 0.5;
+          id = vec2(floor(x / size.x), mod(way, 16.0) + row * 16.0);
+          at = vec2(x - id.x * size.x, row > 0.0 ? gap - row * size.y : max(gap, size.y * 0.5)); // no joint along the edge itself
         } else if (edged) { // the course along an edge
           size = border;
           id = vec2(floor(p.x / border.x), -40.0);
@@ -495,13 +516,13 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec2 comb = ${is('CONC')} && laid < 0.5 ? (slab || r.x > 0.5 ? vec2(p.x, p.y * 0.09) : vec2(p.x * 0.09, p.y)) : w;
         vec4 grit = texture2D(tWear, comb / 0.87);
         vec2 e = min(at, size - at) + (grit.r - 0.5) * unit.z * 0.7;
-        if (${is('CONC')} && gap < 0.6) e += abs(out1) * 9.0; // no joint alongside an edge
+        if (${is('CONC')} && !slab && gap < 0.6) e += abs(out1) * 9.0; // no joint alongside an edge
         float cover = 1.0;
         float crisp = 1.0 - smoothstep(0.35, 1.1, max(foot.x / size.x, foot.y / size.y));
         if (!loose || edged) {
           float joint = edged && loose ? 0.01 : unit.z;
           cover = clear(e.x, size.x, foot.x, joint) * clear(e.y, size.y, foot.y, joint);
-          if (!edged && border.y > 0.0) cover *= clear(gap - border.y, 9.0, max(foot.x, foot.y), joint);
+          if (!edged && !slab && border.y > 0.0) cover *= clear(gap - border.y, 9.0, max(foot.x, foot.y), joint);
         }
         int base = kind * 4;
         vec3 stone = mix(TONE[base], TONE[base + 1], r.x);
@@ -542,7 +563,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
           }
         } else if (${is('SHELL')}) {
           float bits = grit.a * 0.6 + grit.r * 0.4;
-          paving = mix(TONE[base + 3], paving, smoothstep(0.25, 0.6, near.r * 0.5 + grit.b * 0.5));
+          paving = mix(TONE[base + 3], paving, 0.55 + 0.45 * smoothstep(0.35, 0.6, near.b * 0.6 + far.r * 0.4));
           paving = mix(paving, TONE[base + 2] * 1.15, smoothstep(0.56, 0.62, bits) * (1.0 - smoothstep(0.004, 0.03, foot.y)));
           paving *= 0.72 + 0.56 * grit.a;
         } else if (${is('TILE')}) {
@@ -564,7 +585,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         if (!loose) paving = mix(paving, dirt, smoothstep(0.5, 0.75, far.r * 0.55 + near.r * 0.45 + (1.0 - walked) * 0.1 - 0.1) * 0.55);
         paving *= tint[kind] * (0.76 + 0.44 * far.b + 0.08 * walked);
         paving *= 1.0 - 0.6 * near.g * mask.g;
-        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.52, 0.62, far.b);
+        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w.yx / 13.7 + pull).r - 0.5)) * smoothstep(0.52, 0.62, far.b);
         if (${is('CONC')} || ${is('TAR')}) paving *= 1.0 - 0.45 * crack;
         float bald = smoothstep(0.5, 0.62, far.r * 0.7 + near.b * 0.3);
         vec3 sand = vec3(0.33, 0.275, 0.195) * (0.5 + near.b * 0.55 + grit.a * 0.32);
@@ -582,7 +603,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
         ground = ground * (1.0 - decal.a) + decal.rgb * (0.88 + grit.a * 0.24);` : ''}
         // Leaves lie thickest under the trees and along the foot of a wall.
-        vec4 fallen = texture2D(tLitter, w / 1.9);
+        vec4 fallen = texture2D(tLitter, w / 1.9 + pull);
         fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
         ground = ground * (1.0 - fallen.a) + fallen.rgb;
         // Puddles after rain, or where a pipe drips.
@@ -593,7 +614,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         // Every unit sits a little out of true, and drops away into its joints.
         vec2 lip = unit.z > 0.0 ? smoothstep(unit.z * 1.6, unit.z * 0.4, e) * (1.0 - smoothstep(0.3, 1.4, foot / max(unit.z, 0.001))) * (step(size * 0.5, at) * 2.0 - 1.0) * 0.6 : vec2(0.0);
         if (edged || slab) lip.y = 0.0;
-        if (${is('SETTS')}) lip += (at / size - 0.5) * 0.7 * crisp;
+        if (${is('SETTS')}) lip += (at / size - 0.5) * 0.4 * crisp;
         lip += (r.xy - 0.5) * 2.0 * unit.w * crisp;
         vec2 lean = (ax * lip.x + ay * lip.y) * (1.0 - smoothstep(0.35, 0.65, lawn))${decals ? ' * (1.0 - decal.a)' : ''} + (blades.gr - blades.rg) * lawn * 3.0;
         lean *= 1.0 - puddle;
