@@ -6,7 +6,7 @@ import {
   MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry, PMREMGenerator,
   Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from '../vendor/three.module.min.js';
-import { Batch, place } from './batch.js';
+import { Batch, onEnd, place } from './batch.js';
 import { drawCeilings, drawWalls } from './interiors.js';
 import { chainLink, LAID, masonry } from './masonry.js';
 import { buildGround } from './paving.js';
@@ -203,10 +203,10 @@ function drawQuarter(m, s) {
   for (let i = 0; i < steps; i += 1) {
     const [z0, y0] = at(i);
     const [z1, y1] = at(i + 1);
-    const v0 = (i / steps) * s.r * LIP_ANGLE * 0.42;
-    const v1 = ((i + 1) / steps) * s.r * LIP_ANGLE * 0.42;
-    const u = s.w * 0.42;
-    skin.poly([[hw, y0, z0], [-hw, y0, z0], [-hw, y1, z1], [hw, y1, z1]], 1, [[u, v0], [0, v0], [0, v1], [u, v1]]);
+    const v0 = (i / steps) * s.r * LIP_ANGLE * skin.uvScale;
+    const v1 = ((i + 1) / steps) * s.r * LIP_ANGLE * skin.uvScale;
+    const [u0, u1] = [skin.slide, skin.slide + s.w * skin.uvScale];
+    skin.poly([[hw, y0, z0], [-hw, y0, z0], [-hw, y1, z1], [hw, y1, z1]], 1, [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]);
     [1, -1].forEach((k) => {
       const pts = [[k * hw, 0, z0], [k * hw, 0, z1], [k * hw, y1, z1], [k * hw, y0, z0]];
       skin.poly(k > 0 ? pts.reverse() : pts, 0.62);
@@ -218,7 +218,7 @@ function drawQuarter(m, s) {
 function drawRamp(m, s) {
   const hw = s.w / 2;
   const hd = s.d / 2;
-  const skin = s.mat === 'wall' ? m.brick : m[s.mat];
+  const skin = s.mat === 'wall' ? m[s.skin || 'brick'] : m[s.mat];
   place(m, s.x, 0, s.z, s.yaw);
   skin.poly([[hw, s.base, -hd], [-hw, s.base, -hd], [-hw, s.top, hd], [hw, s.top, hd]]);
   skin.poly([[-hw, 0, hd], [hw, 0, hd], [hw, s.top, hd], [-hw, s.top, hd]], 0.7);
@@ -334,7 +334,11 @@ function drawBox(m, s, base) {
   else if (s.mat === 'wall' || s.mat === 'planter' || s.mat === 'terrace') {
     const cap = s.mat === 'terrace' ? 0.16 : 0.1;
     const over = 0.05;
-    m.brick.box(-hw, 0, -hd, hw, h - cap, hd, 1, { top: false, foot: 0.7 });
+    // `skin` is what it is built of. The top course stands on end.
+    const brick = m[s.skin || 'brick'];
+    const crown = h - cap > 0.45 ? 0.22 : 0;
+    brick.box(-hw, 0, -hd, hw, h - cap - crown, hd, 1, { top: false, foot: 0.7 });
+    if (crown) onEnd(brick, (b) => b.box(-hw, h - cap - crown, -hd, hw, h - cap, hd, 0.95, { top: false }));
     m.stone.box(-hw - over, h - cap, -hd - over, hw + over, h, hd + over, 1, { bottom: true, top: s.mat !== 'terrace' });
     if (s.mat === 'terrace') {
       m.concrete.poly([[-hw - over, h, hd + over], [hw + over, h, hd + over], [hw + over, h, -hd - over], [-hw - over, h, -hd - over]]);
@@ -876,7 +880,10 @@ const METRES = {
   hedge: 1.3,
   wire: 1, // chain-link, seen from both sides
 };
-const batches = () => Object.fromEntries(Object.entries(METRES).map(([k, metres]) => [k, new Batch(metres)]));
+// Brick keeps its size round a column, and one of stone is cut from a single
+// block: this much of the texture has no joint in it.
+const ROUND = { ...Object.fromEntries(LAID.map((k) => [k, null])), stone: [0.08, 0.37] };
+const batches = () => Object.fromEntries(Object.entries(METRES).map(([k, metres]) => [k, new Batch(metres, ROUND[k])]));
 
 const materials = (tex) => {
   const std = (opts) => new MeshStandardMaterial({ vertexColors: true, ...opts });

@@ -1,6 +1,6 @@
 // Outdoor pieces that more than one map uses.
 import { Mesh, MeshStandardMaterial } from '../vendor/three.module.min.js';
-import { flat, place } from './batch.js';
+import { flat, onEnd, place } from './batch.js';
 import { Gator } from './gator.js';
 import { Skater } from './skater.js';
 import { mulberry } from './textures.js';
@@ -20,7 +20,8 @@ const EDGES = {
   // Brick on a plinth, with a pier now and then, and a hedge behind that has
   // been clipped by more than one person.
   wall(m, a, c, height, rand) {
-    m.brick.box(a, 0, -1.2, c, height - 0.12, -0.5, 1, { top: false, foot: 0.8 });
+    m.brick.box(a, 0, -1.2, c, height - 0.34, -0.5, 1, { top: false, foot: 0.8 });
+    onEnd(m.brick, (b) => b.box(a, height - 0.34, -1.2, c, height - 0.12, -0.5, 0.95, { top: false }));
     m.stone.box(a, 0, -0.52, c, 0.16, -0.44, 0.85);
     m.stone.box(a - 0.05, height - 0.12, -1.26, c + 0.05, height, -0.44, 1, { bottom: true });
     pieces(a, c, 11, rand).slice(1).forEach(([x]) => {
