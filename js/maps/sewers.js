@@ -40,17 +40,17 @@ function build() {
 
   // --- The cistern -------------------------------------------------------------
   const side = ISLAND * 2 * Math.tan(Math.PI / 8);
-  [[side, ISLAND * 2, 0], [ISLAND * 2, side, 0], [side, ISLAND * 2, Math.PI / 4], [ISLAND * 2, side, Math.PI / 4]].forEach(([w, d, yaw]) => world.box(0, 0, w, d, DECK, { yaw, look: 'island' }));
+  [[side, ISLAND * 2, 0], [ISLAND * 2, side, 0], [side, ISLAND * 2, Math.PI / 4], [ISLAND * 2, side, Math.PI / 4]].forEach(([w, d, yaw]) => world.box(0, 0, w, d, DECK, { yaw, look: 'ground' }));
   COLUMNS.forEach(([x, z]) => world.box(x, z, 0.9, 0.9, 14, { look: 'none', yaw: Math.atan2(x, z) }));
   // Up onto it from six of its eight sides: over the bridges and the gratings.
   // `shift` widens a bridge on the side away from the pool, to meet the grating.
-  const slope = (yaw, w, shift, look) => {
+  const slope = (yaw, w, shift) => {
     const d = ISLAND + SKIRT / 2;
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    world.ramp(sin * d + cos * shift, cos * d - sin * shift, w, SKIRT, 0, DECK, yaw + Math.PI, { mat: 'stone', look });
+    world.ramp(sin * d + cos * shift, cos * d - sin * shift, w, SKIRT, 0, DECK, yaw + Math.PI, { mat: 'stone', look: 'ground' });
   };
-  [[N, -1], [S, -1], [E, 1], [W, 1]].forEach(([yaw, k]) => slope(yaw, BRIDGE + 4.8, k * 0.85, 'bridge'));
-  [SW, NE].forEach((yaw) => slope(yaw, 9.6, 0, 'grating'));
+  [[N, -1], [S, -1], [E, 1], [W, 1]].forEach(([yaw, k]) => slope(yaw, BRIDGE + 4.8, k * 0.85));
+  [SW, NE].forEach((yaw) => slope(yaw, 9.6, 0));
   // The other two sides look out over the pools.
   [1, -1].forEach((k) => {
     const out = k > 0 ? Math.PI / 4 : (-Math.PI * 3) / 4;
@@ -109,10 +109,10 @@ function build() {
       id: 'canal', name: 'Canal leap', points: 500, from: near, minY: -0.1, to: far, maxY: 0.6,
     });
   });
-  [[-34.4, 0.95, -2.6, 0.95], [2.6, 1.35, 34.4, 0.85]].forEach(([a, ya, b, yb], i) => {
-    world.rail([a, ya, 38], [b, yb, 38], 'beam', 'Canal Pipe');
-    world.quarter(i ? 22.5 : -22.5, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' });
-  });
+  // One pipe the whole length of it, up and over the crossing. Hold on.
+  const pipe = [[-34.4, 0.95], [-4.4, 0.95], [-2.4, 2.3], [2.4, 2.3], [4.4, 0.95], [34.4, 0.95]];
+  pipe.slice(1).forEach(([b, yb], i) => world.rail([pipe[i][0], pipe[i][1], 38], [b, yb, 38], 'beam', 'Canal Pipe'));
+  [-22.5, 22.5].forEach((x) => world.quarter(x, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' }));
   world.ledge(0, 47.2, 6, 0.9, 0.48, { look: 'bench', railKind: 'bench', name: 'Waiting Bench' });
 
   // --- The den, where the locals live ----------------------------------------------
@@ -226,7 +226,7 @@ export const sewers = {
   mask,
   paint,
   dress,
-  landmarks: ['pumps', 'kerb', 'railing', 'island', 'bridge', 'grating', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
+  landmarks: ['pumps', 'kerb', 'railing', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
   damp: 0, // the dress lays its own puddles, under its own drips
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],

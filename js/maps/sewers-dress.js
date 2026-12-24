@@ -5,11 +5,11 @@ import {
 } from '../../vendor/three.module.min.js';
 import { Batch, place } from '../batch.js';
 import { mulberry, rippleTexture } from '../textures.js';
+import { beam } from '../ways.js';
 import {
   BANKS, BERM, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, HALL, ISLAND, KERB, octagon, SHORE, SKIRT, TALL, VAULTS,
 } from './sewers-plan.js';
 import { DRIPS, furnish } from './sewers-props.js';
-import { beam } from '../ways.js';
 
 const WET = 0.1; // the surface of the pools and the canal
 const UNDER = -0.16; // and of the water below the gratings
@@ -587,7 +587,7 @@ export function paint({
   name('KEEP CLEAR', 46.3, -8.6, Math.PI, 0.9);
 
   // A compass on the island, for anyone who has gone round it twice.
-  disc(0, 0, 4.4, 'rgba(38,34,34,0.55)');
+  disc(0, 0, 4.4, 'rgba(38,34,34,0.4)');
   disc(0, 0, 4.1, 'rgba(214,202,176,0.32)');
   [0, 1, 2, 3].forEach((i) => {
     const yaw = (i * Math.PI) / 2;
