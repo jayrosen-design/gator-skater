@@ -452,8 +452,8 @@ export class Studio {
         });
       }
     });
-    // It rolls forward on a kick, and drifts back to the cross on the floor.
-    this.drift = (this.drift + sk.speed * dt) * Math.exp(-4 * dt);
+    // A kick takes it off its cross on the floor, but not out of the picture.
+    this.drift += (sk.speed * 0.05 - this.drift) * (1 - Math.exp(-4 * dt));
   }
 
   place() {
@@ -509,16 +509,22 @@ export class Studio {
     const { camera, model, to } = this;
     const { left, top, width, height } = this.box.getBoundingClientRect();
     const { clientWidth: w, clientHeight: h } = this.game.renderer.domElement;
+    let [high, back] = [0.17, 7.4];
+    const side = Math.abs(Math.sin(this.yaw)); // 1 is side on, 0 is nose or tail first
+    // The near end looks bigger and reaches lower, the far end smaller and higher.
+    const deep = (Math.abs(Math.cos(this.yaw)) * this.long) / 2;
+    const [big, small] = [back / (back - deep), back / (back + deep)];
+    const [below, above] = [big, small].map((k) => (this.tall / 2 + deep * high) * k);
     // Big ones look bigger, but nobody gets lost; and it creeps in on them end on.
-    const long = this.long ** 0.6 * LONGEST ** 0.4 * (0.6 + 0.46 * Math.abs(Math.sin(this.yaw)));
-    let [across, up, high, back] = [long, this.tall * 1.9 + 0.35, 0.17, 7.4];
+    let across = Math.max(this.long ** 0.6 * LONGEST ** 0.4 * (0.6 + 0.46 * side), this.long * 1.05 * side * big);
+    let up = (below + Math.max(above, (this.tall / 2) * big)) * 1.2 + 0.2 + model.root.position.y;
     if (at) {
       model[at.bone].getWorldPosition(to);
       to.x += Math.sin(this.yaw) * at.ahead * this.scale;
       to.z += Math.cos(this.yaw) * at.ahead * this.scale;
       across = at.span * (this.scale / 1.2);
       [up, high, back] = [across * 0.66, at.high, 5];
-    } else to.set(0, this.tall * 0.5 + 0.12 + this.model.root.position.y * 0.5, 0);
+    } else to.set(0, this.tall / 2 - (below - above) / 2 + model.root.position.y * 0.4, 0);
     const k = this.calm || !this.lens ? 1 : 1 - Math.exp(-4.5 * dt);
     const lens = this.lens || {};
     const near = (key, v) => {
