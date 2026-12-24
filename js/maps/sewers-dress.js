@@ -1,20 +1,19 @@
 // How the sewers look: a lining, a floor and a light for each part of them. One
 // rule holds everywhere: a green glow, and nothing else, means deep water.
 import {
-  AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, SRGBColorSpace,
+  AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, SRGBColorSpace,
 } from '../../vendor/three.module.min.js';
-import { Batch } from '../batch.js';
-import { place } from '../buildings.js';
+import { Batch, place } from '../batch.js';
 import { mulberry, rippleTexture } from '../textures.js';
 import {
   BANKS, BERM, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, HALL, ISLAND, KERB, octagon, SHORE, SKIRT, TALL, VAULTS,
 } from './sewers-plan.js';
-import { furnish } from './sewers-props.js';
+import { DRIPS, furnish } from './sewers-props.js';
+import { beam } from '../ways.js';
 
 const WET = 0.1; // the surface of the pools and the canal
 const UNDER = -0.16; // and of the water below the gratings
 const MARKER = "'Permanent Marker', Impact, sans-serif";
-const BLUE = [0.1, 0.2, 0.3]; // the stripe to Lake Alice
 
 // ------------------------------------------------------------------ linings
 const dark = (c, k) => c.map((v) => v * k);
@@ -122,49 +121,54 @@ function drawLinings(m) {
 }
 
 // -------------------------------------------------------------------- roofs
-// What each vault is made of: [batch, tint, ribs every so many metres, their tint].
+// What each vault is made of: [batch, tint, ribs every so many metres, their
+// batch, their tint].
 const VAULTED = {
-  main: ['smooth', [0.34, 0.33, 0.32], 9, 0.42],
-  pump: ['smooth', [0.4, 0.35, 0.27], 6, 0.3],
-  gallery: ['smooth', [0.42, 0.37, 0.29], 6, 0.3],
-  tile: ['smooth', [0.92, 0.92, 0.88], 5, 0.6],
-  spill: ['smooth', [0.5, 0.46, 0.39], 5, 0.62],
-  roots: ['rough', [0.42, 0.38, 0.3], 7.6, 0.5],
-  culvert: ['rough', [0.42, 0.38, 0.3], 4, 0.6],
-  canal: ['rough', [0.62, 0.56, 0.45], 9, 0.74],
+  main: ['concrete', [0.42, 0.41, 0.39], 9, 'concrete', 0.42],
+  pump: ['block', [0.42, 0.36, 0.26], 6, 'concrete', 0.3],
+  gallery: ['block', [0.42, 0.36, 0.26], 6, 'concrete', 0.3],
+  tile: ['tile', [0.8, 0.8, 0.77], 5, 'stone', 0.6],
+  spill: ['stone', [0.5, 0.46, 0.39], 5, 'stone', 0.62],
+  roots: ['brickOld', [0.62, 0.56, 0.46], 7.6, 'brickOld', 0.8],
+  culvert: ['brickOld', [0.7, 0.64, 0.52], 4, 'brickOld', 0.9],
+  canal: ['brickPale', [0.62, 0.56, 0.45], 9, 'stone', 0.6],
 };
+const STEP = { brickOld: 2.1, brickPale: 2.1, tile: 1.2, block: 2.4, concrete: 4, stone: 3 }; // as in scene.js
 
-// The curved roof of a tunnel, with ribs, and the wall over each mouth.
-function vault(roofs, [x0, z0, x1, z1, axis, spring, crown, zone]) {
-  const [skin, tint, bay, rib] = VAULTED[zone];
-  const b = roofs[skin];
+// The curved roof of a tunnel, with ribs, and the wall over each mouth. The
+// courses run along it and close up over your head.
+function vault(m, [x0, z0, x1, z1, axis, spring, crown, zone]) {
+  const [skin, tint, bay, ribs, rib] = VAULTED[zone];
   const across = axis === 'x' ? z1 - z0 : x1 - x0;
   const along = axis === 'x' ? x1 - x0 : z1 - z0;
-  Object.values(roofs).forEach((r) => r.at((x0 + x1) / 2, 0, (z0 + z1) / 2, axis === 'x' ? Math.PI / 2 : 0));
+  place(m, (x0 + x1) / 2, 0, (z0 + z1) / 2, axis === 'x' ? Math.PI / 2 : 0);
   const steps = 14;
   const at = (i, grow = 0) => {
     const a = (i / steps) * Math.PI;
     return [-Math.cos(a) * (across / 2 - grow), spring + Math.sin(a) * (crown - spring - grow)];
   };
   const half = along / 2;
-  const ribs = Math.max(1, Math.round(along / bay));
+  const count = Math.max(1, Math.round(along / bay));
+  let up = 0;
   for (let i = 0; i < steps; i += 1) {
     const [xa, ya] = at(i);
     const [xb, yb] = at(i + 1);
-    const k = 0.75 + 0.35 * Math.abs((2 * i + 1) / steps - 1);
-    b.poly([[xb, yb, -half], [xb, yb, half], [xa, ya, half], [xa, ya, -half]], dark(tint, k));
-    for (let r = 0; r <= ribs; r += 1) {
-      const z = -half + 0.35 + ((along - 0.7) * r) / ribs;
+    const next = up + Math.hypot(xb - xa, yb - ya);
+    const [u, v, w] = [along / STEP[skin], up / STEP[skin], next / STEP[skin]];
+    up = next;
+    m[skin].poly([[xb, yb, -half], [xb, yb, half], [xa, ya, half], [xa, ya, -half]], tint, [[0, w], [u, w], [u, v], [0, v]]);
+    for (let r = 0; r <= count; r += 1) {
+      const z = -half + 0.35 + ((along - 0.7) * r) / count;
       const [ia, ja] = at(i, 0.3);
       const [ib, jb] = at(i + 1, 0.3);
-      b.poly([[ib, jb, z - 0.3], [ib, jb, z + 0.3], [ia, ja, z + 0.3], [ia, ja, z - 0.3]], rib);
-      b.poly([[ib, jb, z + 0.3], [xb, yb, z + 0.3], [xa, ya, z + 0.3], [ia, ja, z + 0.3]], rib * 0.7);
-      b.poly([[xb, yb, z - 0.3], [ib, jb, z - 0.3], [ia, ja, z - 0.3], [xa, ya, z - 0.3]], rib * 0.7);
+      m[ribs].poly([[ib, jb, z - 0.3], [ib, jb, z + 0.3], [ia, ja, z + 0.3], [ia, ja, z - 0.3]], rib);
+      m[ribs].poly([[ib, jb, z + 0.3], [xb, yb, z + 0.3], [xa, ya, z + 0.3], [ia, ja, z + 0.3]], rib * 0.7);
+      m[ribs].poly([[xb, yb, z - 0.3], [ib, jb, z - 0.3], [ia, ja, z - 0.3], [xa, ya, z - 0.3]], rib * 0.7);
     }
     // Over the mouths, up to whatever is next door.
     [1, -1].forEach((side) => {
-      const lid = [[xa, HALL, side * half], [xa, ya, side * half], [xb, yb, side * half], [xb, HALL, side * half]];
-      roofs.smooth.poly(side > 0 ? lid : lid.reverse(), [0.4, 0.37, 0.31]);
+      const lid = [[xa, ya, side * half], [xb, yb, side * half], [xb, HALL, side * half], [xa, HALL, side * half]];
+      m.concrete.poly(side > 0 ? lid : lid.reverse(), [0.5, 0.46, 0.38]);
     });
   }
 }
@@ -176,11 +180,9 @@ const LIDS = {
 // Lids on the chambers and the hall, and the lantern over the island: an
 // arcade on eight columns, a drum, and a round hole with the sky in it.
 function drawRoofs(kit) {
-  const { m, tex } = kit;
-  const roofs = { smooth: new Batch(4), rough: new Batch(2.1) };
-  VAULTS.forEach((v) => vault(roofs, v));
-  const { smooth } = roofs;
-  smooth.at(0, 0, 0, 0);
+  const { m } = kit;
+  VAULTS.forEach((v) => vault(m, v));
+  const smooth = new Batch(3);
   CHAMBERS.forEach(([a, b, c, d, zone]) => {
     smooth.poly([[a, TALL, b], [c, TALL, b], [c, TALL, d], [a, TALL, d]], LIDS[zone]);
     for (let x = a + 3; x < c; x += 6) smooth.box(x - 0.2, TALL - 0.6, b, x + 0.2, TALL, d, 0.13, { bottom: true, top: false });
@@ -216,9 +218,7 @@ function drawRoofs(kit) {
   m.glow.at(0, 0, 0, 0);
   m.glow.poly(hole.map(([x, z]) => [x, 14.45, z]), [2.7, 2.6, 2.2]);
 
-  const shell = (map) => new MeshLambertMaterial({ map, vertexColors: true, side: DoubleSide });
-  kit.add(smooth.mesh(shell(tex.concrete)), { shadow: false });
-  kit.add(roofs.rough.mesh(shell(tex.brick.map)), { shadow: false });
+  kit.add(smooth.mesh(new MeshLambertMaterial({ map: kit.tex.stone, vertexColors: true, side: DoubleSide })), { shadow: false });
 }
 
 // -------------------------------------------------------------------- water
@@ -375,6 +375,17 @@ function drawWater(kit) {
   // And one from the swamp.
   sheet(-36.9, 7.6, -36.3, 11.8, -0.1, TEAL, 'z');
 
+  // A puddle under every drip, too thin to shine by itself.
+  DRIPS.forEach(([x, z], k) => {
+    const pts = [];
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 0.9 + 0.22 * Math.sin(a * 3 + k) + 0.14 * Math.sin(a * 5 + k * 2);
+      pts.push([x + Math.cos(a) * r * 1.3, 0.008, z - Math.sin(a) * r * 0.8]);
+    }
+    water.poly(pts, [0.02, 0.024, 0.022], pts.map(([px, , pz]) => [px, pz]));
+  });
+
   // The bridges and the gratings, up to the island.
   const [low, high] = [around(ISLAND + SKIRT), around(ISLAND)];
   [1, 2, 3, 5, 6, 7, 0, 4].forEach((i) => {
@@ -395,8 +406,7 @@ function drawWater(kit) {
     falls.at(x, 0, z, yaw);
     falls.poly([[-w / 2, foot, 0], [w / 2, foot, 0], [w / 2, top, 0], [-w / 2, top, 0]], tint, [[0, 0], [1, 0], [1, top - foot], [0, top - foot]]);
   };
-  [0.3, 1.3, 2.4].forEach((yaw) => curtain(9.5, 5.3, yaw, 0.62, 5.7, WET, [0.7, 0.95, 0.8]));
-  [0, 1.5].forEach((yaw) => curtain(-53.2, 5.6, yaw + 0.8, 0.5, 2.6, 0.6, [0.75, 0.8, 0.66]));
+  [0.3, 1.3, 2.4].forEach((yaw) => curtain(8.95, 5.2, yaw, 0.56, 5.6, WET, [0.2, 0.36, 0.28]));
 
   const shine = waterMaterial(kit);
   const mesh = water.mesh(shine);
@@ -461,35 +471,38 @@ function drawEdges(m, world) {
     m.stone.tube([[0, 4.7, 0, 0.42], [0, 4.85, 0, 0.5], [0, 5, 0, 0.5]], 12, 0.7, { cap: false });
     m.stone.box(-0.66, 5, -0.66, 0.66, 5.32, 0.66, 0.74, { bottom: true });
   });
-  // The banks of the canal under its gratings, and its way across.
-  place(m, 0, 0, 0, 0);
 }
 
 // ------------------------------------------------------------ light and paint
-// Every lamp there is: [x, y, z, colour, reach on the floor, on a wall behind it].
+// Every light there is: [x, z, colour, how far it reaches across the floor, how
+// strong, what sort of lamp, how high].
 const WARM = [1, 0.72, 0.38];
 const PALE = [0.95, 0.92, 0.8];
 const AMBER = [1, 0.52, 0.16];
-const PINK = [1, 0.26, 0.42];
+const PINK = [1, 0.26, 0.3];
 const GREEN = [0.16, 0.9, 0.5];
 const DAY = [1, 0.95, 0.78];
-const POOLS = [
-  // Daylight down the shafts and through the lantern.
-  [0, -39, DAY, 9, 0.6], [-45, -39, DAY, 7, 0.4], [45, -39, DAY, 7, 0.4], [-49, 0, DAY, 8, 0.5], [-45, 39, DAY, 7, 0.4], [0, 33.4, DAY, 7, 0.45], [48, 35, DAY, 14, 0.9],
-  // Strip lights over the half pipes.
-  [-29, -39, PALE, 8, 0.3], [-17, -39, PALE, 8, 0.3], [17, -39, PALE, 8, 0.3], [29, -39, PALE, 8, 0.3],
+const LIGHTS = [
+  // Daylight down the shafts, and in at the breach and the outfall.
+  [0, -39, DAY, 9, 0.6], [-45, -39, DAY, 7, 0.4], [45, -39, DAY, 7, 0.4], [-49, 0, DAY, 9, 0.6], [-45, 39, DAY, 7, 0.4], [0, 33.4, DAY, 7, 0.45], [50, 35, DAY, 12, 0.4],
+  // And down through the lantern, onto the island.
+  [0, 0, DAY, 10, 0.5],
+  // The Main Line.
+  ...[-29, -17, 17, 29].map((x) => [x, -39, PALE, 8.5, 0.3, 'strip', 6.7]),
   // The Tile Walk.
-  [0, -25, PALE, 9, 0.5],
-  // The hall: lanterns at the bridges.
-  [0, -13.4, WARM, 7, 0.4], [0, 13.4, WARM, 7, 0.4], [-13.4, 0, WARM, 7, 0.4], [13.4, 0, WARM, 7, 0.4], [-18, 14, WARM, 7, 0.35], [19, -13, WARM, 7, 0.35],
-  // The canal, along its south wall.
-  [-30, 43, WARM, 6, 0.3], [-15, 43, WARM, 6, 0.3], [15, 43, WARM, 6, 0.3], [30, 43, WARM, 6, 0.3],
+  [0, -25, PALE, 9.5, 0.5, 'globes', 2.9],
+  // The hall.
+  ...[[0, -14.2], [0, 14.2], [-14.2, 0], [14.2, 0]].map(([x, z]) => [x, z, WARM, 7.5, 0.4, 'lantern', 5.4]),
+  [-19, 12.6, WARM, 6, 0.4, 'pendant', 3.9], [21, -10.4, WARM, 6, 0.4],
+  // The canal.
+  ...[-30, -18.5, 18.5, 30].map((x) => [x, 41.6, WARM, 6.5, 0.32, 'pendant', 5.2]),
   // Pump Street.
-  [48, -26, AMBER, 6, 0.4], [48, -18.5, AMBER, 6, 0.4], [48, -11, AMBER, 6, 0.4], [39, 0, WARM, 7, 0.3], [42, 16, AMBER, 7, 0.3], [30, 0, AMBER, 6, 0.3],
+  ...[-23.5, -18.5, -13.5].map((z) => [48.6, z, AMBER, 6, 0.4, 'work', 3.5]),
+  [40, 0, WARM, 7, 0.3, 'pendant', 5.2], [42, 17, AMBER, 7, 0.3, 'pendant', 5.2], [30, 0, AMBER, 6, 0.3, 'pendant', 4.4],
   // The den.
-  [24, 25, WARM, 6, 0.5], [16, 25, PINK, 7, 0.4],
+  [24.8, 25, WARM, 6, 0.45, 'pendant', 2.9], [16.4, 25, PINK, 7, 0.4, 'heat', 2.9],
   // The Roots.
-  [-40, 16, WARM, 6, 0.2], [-41, -22, WARM, 6, 0.2], [-30, 0, WARM, 6, 0.25],
+  [-41, 17, WARM, 6, 0.2, 'hurricane', 3.4], [-41, -22, WARM, 6, 0.2, 'hurricane', 3.4], [-30, -2, WARM, 6, 0.25, 'hurricane', 3.2],
 ];
 
 export function paint({
@@ -504,7 +517,7 @@ export function paint({
   n.fillStyle = 'rgba(13,12,14,0.66)';
   n.fillRect(0, 0, 512, 512);
   n.globalCompositeOperation = 'destination-out';
-  POOLS.forEach(([x, z, , r]) => {
+  LIGHTS.forEach(([x, z, , r]) => {
     const [cx, cz] = [(x + 75) * k, (z + 75) * k];
     const lit = n.createRadialGradient(cx, cz, 0, cx, cz, r * k);
     lit.addColorStop(0, 'rgba(0,0,0,0.95)');
@@ -539,6 +552,39 @@ export function paint({
   name('MAIN LINE', 0, -31.6, toN, 1.4);
   name('LOCALS ONLY', 17.2, 18.2, toS, 1.1);
   name('(YOU ARE FINE)', 17.2, 19.3, toS, 0.5);
+
+  // Where to take off over a pool, and where you come down.
+  const yellow = 'rgba(214,160,40,0.9)';
+  [1, -1].forEach((k) => {
+    const out = k > 0 ? Math.PI / 4 : (-Math.PI * 3) / 4;
+    [3.2, 4.2].forEach((d) => arrow(d * k, d * k, out, 0.55, yellow));
+    [8.3, 9.5, 10.7].forEach((d) => arrow(d * k, d * k, out + Math.PI, 0.8, yellow));
+  });
+  // The den's rug, which was somebody's grandmother's.
+  const rug = (x0, z0, x1, z1) => {
+    const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    const diamond = (x, z, a, b, color) => shape([[x - a, z], [x, z - b], [x + a, z], [x, z + b]], color);
+    [[0, 'rgb(150,132,100)'], [0.14, 'rgb(98,34,36)'], [0.5, 'rgb(34,44,58)'], [0.68, 'rgb(124,44,42)']].forEach(([in1, color]) => shape([[x0 + in1, z0 + in1], [x1 - in1, z0 + in1], [x1 - in1, z1 - in1], [x0 + in1, z1 - in1]], color));
+    diamond(mx, mz, (x1 - x0) / 2 - 0.9, (z1 - z0) / 2 - 0.9, 'rgb(34,44,58)');
+    diamond(mx, mz, (x1 - x0) / 2 - 1.4, (z1 - z0) / 2 - 1.3, 'rgb(176,140,84)');
+    diamond(mx, mz, (x1 - x0) / 2 - 1.8, (z1 - z0) / 2 - 1.7, 'rgb(98,34,36)');
+    for (let x = x0 + 0.32; x < x1 - 0.2; x += 0.44) [z0 + 0.32, z1 - 0.32].forEach((z) => diamond(x, z, 0.13, 0.1, 'rgb(176,140,84)'));
+  };
+  rug(14.4, 21.9, 19.4, 28.1);
+  rug(17.6, -13, 21.4, -9);
+  // Sand, as far up the outfall as the last big storm could carry it.
+  const drift = (x, z, w, d, turn, color) => shape(Array.from({ length: 26 }, (_, i) => {
+    const a = (i / 26) * Math.PI * 2;
+    const r = 1 + 0.12 * Math.sin(a * 3 + turn) + 0.07 * Math.sin(a * 7 + turn * 2);
+    return [x + Math.cos(a) * r * w, z + Math.sin(a) * r * d];
+  }), color);
+  drift(49.5, 36, 6.4, 5.2, 1, 'rgba(122,98,62,0.55)');
+  drift(50.6, 35.4, 4.4, 3.5, 2, 'rgba(150,122,80,0.75)');
+  drift(39.4, 45.6, 3.4, 1.9, 4, 'rgba(136,110,70,0.7)');
+  // Pump Street, where somebody once cared.
+  line([[48.7, -26.6], [48.7, -10.4]], 0.14, yellow);
+  for (let z = -26; z < -11; z += 1.1) line([[48.75, z], [49.3, z + 0.55]], 0.14, yellow);
+  name('KEEP CLEAR', 46.3, -8.6, Math.PI, 0.9);
 
   // A compass on the island, for anyone who has gone round it twice.
   disc(0, 0, 4.4, 'rgba(38,34,34,0.55)');
@@ -576,7 +622,7 @@ function drawLight(kit) {
     light.at(x, y, z, 0);
     light.poly([[-r, 0, r], [r, 0, r], [r, 0, -r], [-r, 0, -r]], tint, WHOLE);
   };
-  POOLS.forEach(([x, z, color, r, k]) => floor(x, z, r, dark(color, k * 0.55)));
+  LIGHTS.forEach(([x, z, color, r, k]) => floor(x, z, r, dark(color, k * 0.55)));
   // The pools and the canal throw theirs on everything round them.
   [1, -1].forEach((k) => floor(7.4 * k, 7.4 * k, 7.6, dark(GREEN, 0.3)));
   CANAL.forEach(([a, b]) => {
@@ -610,8 +656,10 @@ export function dress(kit, world) {
   drawWater(kit);
   drawEdges(kit.m, world);
   const light = drawLight(kit);
-  furnish(kit, world, {
-    ...light, WARM, PALE, AMBER, PINK, DAY, BLUE,
-  });
+  furnish(kit, world, LIGHTS.filter((l) => l[5]).map(([x, z, , , , kind, y]) => [x, z, kind, y]), light);
   light.finish();
+  const day = beam(kit.scene, 0, 0, DECK, 14.4, 5, 2.9, [0.2, 0.185, 0.14], [0.25, 1]);
+  kit.tick((time) => {
+    day.material.uniforms.time.value = time;
+  });
 }

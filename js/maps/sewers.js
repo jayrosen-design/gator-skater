@@ -91,6 +91,11 @@ function build() {
   world.rail([-46.6, 0.7, 10], [-42, 1.4, 27], 'log', 'Cypress Root');
   world.ledge(-37, 18.5, 1.6, 12, 0.55, { look: 'moss', name: 'Moss Ledge' });
 
+  // --- What the locals keep in the hall --------------------------------------------
+  world.ledge(-21.2, 12.6, 0.8, 3.6, 0.9, { look: 'desk', name: 'Lost Property' });
+  world.box(-23.55, 12, 0.8, 7, 2.4, { look: 'shelves' });
+  world.box(22.4, -11, 1.1, 1.3, 0.92, { look: 'armchair' });
+
   // --- The canal ----------------------------------------------------------------
   CANAL.forEach(([a, b]) => {
     lip((a + b) / 2, BANKS[0] - 0.25, b - a + 1, S, KERB, 'Canal Kerb');
@@ -127,6 +132,9 @@ function build() {
   world.box(51.6, -18.5, 4.8, 15, 2.6, { look: 'pumps' });
   world.rail([47.6, 0.65, -27], [47.6, 0.65, -10], 'beam', 'Pump Pipe');
   world.climb('Mind the drip', 51.9, 28, N, 3.8, { gap: 5, second: 5.4, pipe: 'High Pipe' });
+
+  // --- The outfall ------------------------------------------------------------------
+  world.ledge(38.4, 46.6, 3.4, 1.5, 0.6, { look: 'swan', name: 'Swan Boat' });
 
   // --- The four corners --------------------------------------------------------------
   BERMS.forEach(([i, j]) => {
@@ -174,16 +182,16 @@ const RIDERS = [
     kind: 'turtle', name: 'Half Shell', pace: 10, line: [[14, -39], [14, -30.6, 'lip'], [20, -47.4, 'lip'], [26, -30.6, 'lip'], [31, -47.4, 'lip'], [24, -30.6, 'lip'], [18, -47.4, 'lip']],
   },
   {
-    kind: 'gator', name: 'Sludge', look: 'dark', size: 1.15, pace: 9, line: [[-19, 2], [-16, 19, 'lip'], [-3, 12], [8, 15], [16, 19, 'lip'], [19.5, 2], [19.5, -8], [16, -19, 'lip'], [3, -12], [-8, -15], [-16, -19, 'lip'], [-19.5, -6]],
+    kind: 'gator', name: 'Sludge', look: 'dark', size: 1.15, pace: 9, line: [[-19, 2], [-16, 19, 'lip'], [-3, 13], [8, 15], [17, 17], [18, 25], [16, 17], [19.5, 2], [19.5, -8], [16, -19, 'lip'], [3, -13], [-8, -15], [-16, -19, 'lip'], [-19.5, -6]],
   },
   {
-    kind: 'gator', name: 'Moss', look: 'moss', size: 0.95, pace: 13.7, line: [[8.7, 16.5], [8.3, 9.3], [7.7, 5.2, 'hop'], [8.9, -10.5], [12.7, -11.7], [18.4, -4.8], [18.1, 6.9], [13.7, 14.3]],
+    kind: 'gator', name: 'Moss', look: 'moss', size: 0.95, pace: 13.7, line: [[-14, 0], [-4, 0], [2.4, 2.4], [4.2, 4.2, 'hop'], [11, 11], [6, 15.5], [-8, 14.4], [-14, 8]],
   },
   {
-    kind: 'snake', name: 'Noodle', pace: 8.5, line: [[-17.8, 9], [-12.3, 6.5], [-9.6, 6.3, 'grind'], [10.6, -6.2], [14.3, -8.2], [19.7, -4.8], [21.3, 7.9], [7.9, 13.2], [-9, 16.2]],
+    kind: 'snake', name: 'Noodle', pace: 8.5, line: [[-18, 7], [-14.4, 13.2], [-11.4, 11.4, 'grind'], [0, 0], [10, -10], [17, -11], [19, 0], [15, 13], [2, 15], [-9, 12.4], [-13.5, 4]],
   },
   {
-    kind: 'gator', name: 'Outfall Annie', look: 'mud', size: 1.05, pace: 12.5, line: [[-45, 0], [-45, 24], [-40, 34], [-30.6, 34], [-10, 33], [0, 32], [10, 33], [32, 33.4], [42, 32], [44, 14], [44, 0], [41, -14], [42, -34], [33, -39], [0, -38], [-33, -39], [-42, -34], [-40.6, -14]],
+    kind: 'gator', name: 'Outfall Annie', look: 'mud', size: 1.05, pace: 12.5, line: [[-45, 0], [-45, 24], [-40, 34], [-30.6, 34], [-10, 33], [0, 32], [10, 33], [32, 33.4], [42, 32], [44, 14], [42, 0], [38.6, -9], [38.6, -28], [33, -39], [0, -38], [-33, -39], [-42, -34], [-40.6, -14]],
   },
   {
     kind: 'iguana', name: 'Iggy', pace: 9, line: [[-39, -11], [-43.6, -18.5, 'hop'], [-46, -25], [-53.4, -21, 'lip'], [-44, -13], [-53.4, -15, 'lip'], [-42, -26]],
@@ -192,7 +200,7 @@ const RIDERS = [
     kind: 'gator', name: 'Culvert', look: 'dark', size: 1, pace: 10, line: [[43, -33], [43, -28], [43, -22.6, 'hop'], [43, -8], [41, 0], [38.4, -9], [38.4, -27]],
   },
   {
-    kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[16, 41.8], [21.5, 47.4, 'lip'], [27, 42.4], [35.6, 45.6], [40, 43], [34, 41.8]],
+    kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[16, 41.8], [21.5, 47.4, 'lip'], [27, 42.4], [35, 43], [39.4, 42], [34, 41.4]],
   },
   {
     kind: 'gator', name: 'Tadpole', look: 'croc', size: 0.55, pace: 9.5, line: [[-12, 42.6], [-20, 47.4, 'lip'], [-26, 42.6], [-31, 47.4, 'lip'], [-24, 42.4]],
@@ -209,7 +217,7 @@ export const sewers = {
     count: 9,
     spots: [
       [-4, -24, 'phone'], [4, -26, 'photo', 0, 0], [-30, 3, 'talk'], [30, -3, 'phone'], [-19, 9, 'photo', 0, 0], [20, 1, 'talk'],
-      [-40, 0, 'photo', -46, -14], [44, 0, 'phone'], [4, 27, 'read'], [-42, 34, 'talk'], [42, -34, 'photo', 22, -39], [-41, -36, 'phone'], [10, 33, 'talk'], [-10, 32, 'phone'],
+      [-40, 0, 'photo', -46, -14], [44, 0, 'phone'], [4, 27, 'read'], [15.4, 27.6, 'talk'], [24.6, 22.4, 'phone'], [-42, 34, 'talk'], [42, -34, 'photo', 22, -39], [-41, -36, 'phone'], [10, 33, 'talk'], [-10, 32, 'phone'],
       [46, 42, 'photo', 53, 34],
     ],
   },
@@ -218,25 +226,25 @@ export const sewers = {
   mask,
   paint,
   dress,
-  landmarks: ['pumps', 'kerb', 'railing', 'island', 'bridge', 'grating', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm'],
-  damp: 0.9,
+  landmarks: ['pumps', 'kerb', 'railing', 'island', 'bridge', 'grating', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
+  damp: 0, // the dress lays its own puddles, under its own drips
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],
   treeline: null,
   mood: {
-    sun: [0.22, 1, 0.3],
+    sun: [0.07, 1, 0.1], // nearly overhead, so that no wall draws a hard line across a floor
     light: 0xffd694,
     strength: 1.7,
-    above: 0xa2ceb2,
-    below: 0x7c4a70,
+    above: 0xb4bbc2,
+    below: 0x74505e,
     ambient: 1.5,
-    haze: 0x1c3a30,
+    haze: 0x1f2a30,
     fog: [14, 110],
     air: 'firefly',
-    low: [0.13, 0.13, 0.07],
-    high: [0.05, 0.07, 0.04],
-    glow: [0.3, 0.32, 0.16],
-    clouds: [[0.08, 0.1, 0.06], [0.2, 0.24, 0.13]],
+    low: [0.14, 0.12, 0.09],
+    high: [0.055, 0.056, 0.06],
+    glow: [0.33, 0.29, 0.19],
+    clouds: [[0.09, 0.09, 0.08], [0.22, 0.21, 0.17]],
     exposure: 1,
   },
 };
