@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, Group, PCFShadowMap, WebGLRenderer,
+  ACESFilmicToneMapping, Group, PCFShadowMap, Vector3, WebGLRenderer,
 } from '../vendor/three.module.min.js';
 import { MAPS } from './maps/index.js';
 import { Skater } from './skater.js';
@@ -26,6 +26,7 @@ import { buildPlayer, chosen } from './player.js';
 import { Riders } from './riders.js';
 import { Post } from './post.js';
 import { Rides } from './rides.js';
+import { Studio } from './studio.js';
 import { Traffic } from './traffic.js';
 import { arrival, plantWays, wayNear } from './ways.js';
 import { tagSheet, wearMap } from './wear.js';
@@ -36,6 +37,7 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = window.matchMedia('(pointer: coarse)').matches;
 const high = !phone && (navigator.hardwareConcurrency || 4) >= 4;
 
+const BEHIND = new Vector3(0, 0, 1); // a sun nobody will see
 const DUST = [0.62, 0.55, 0.44];
 const TURF = [0.3, 0.36, 0.14];
 const SPARK = [[1, 0.85, 0.45], [1, 0.62, 0.2], [1, 0.95, 0.8]];
@@ -126,6 +128,10 @@ class Game {
     this.who = chosen(this.save.data);
     this.gator = buildPlayer(this.who, this.tex, this.save.data.mine);
     this.sk.ride = this.who.ride;
+    if (this.riders) {
+      this.riders.welcome(this.who);
+      this.rides.dress();
+    }
     if (!old) return;
     if (old.root.parent) old.root.parent.add(this.gator.root);
     old.root.removeFromParent();
@@ -173,6 +179,7 @@ class Game {
     // Other skaters, fewer of them on small machines.
     const locals = this.map.riders || [];
     this.riders = new Riders(world, high ? locals : locals.filter((r, i) => r.rival || i % 3 < 2));
+    this.riders.welcome(this.who);
     this.rides = new Rides(this.riders.list, this.tex, high);
     this.actors.add(this.people.group, this.wheels.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
@@ -398,6 +405,7 @@ class Game {
     const dt = Math.min(ms / 1000, 0.05);
     this.quality.frame(ms);
     this.input.poll();
+    if (this.mode === 'title' && this.front.live) this.pose(dt);
     if (this.mode === 'loading' || (this.mode === 'title' && this.front.covered)) return;
     if (this.mode === 'talk') this.play(dt);
     else if (this.mode !== 'paused') this.advance(dt);
@@ -407,13 +415,30 @@ class Game {
   draw() {
     this.stage.dome.position.copy(this.chase.camera.position);
     this.renderer.toneMappingExposure = this.stage.mood.exposure * (1 + this.indoors * 0.45);
-    if (!this.post || !this.quality.fancy) {
-      this.renderer.render(this.stage.scene, this.chase.camera);
-      return;
-    }
     const { sun, glow, shafts = 0.5 } = this.stage.mood;
-    this.post.render(this.stage.scene, this.chase.camera, {
+    this.shoot(this.stage.scene, this.chase.camera, {
       sun, beam: glow.map((v) => v * shafts), time: this.clock, rush: calm || this.mode === 'title' ? 0 : Math.max(0, Math.min(1, (this.sk.speed - 9) / 9)),
+    });
+  }
+
+  // Straight to the screen, or by way of the film look.
+  shoot(scene, camera, look) {
+    if (this.post && this.quality.fancy) this.post.render(scene, camera, look);
+    else this.renderer.render(scene, camera);
+  }
+
+  // The garage behind the skater pages, built the first time somebody looks in.
+  get studio() {
+    if (!this.garage) this.garage = new Studio(this, calm);
+    return this.garage;
+  }
+
+  pose(dt) {
+    this.clock += dt;
+    this.studio.update(dt);
+    this.renderer.toneMappingExposure = 1.05;
+    this.shoot(this.studio.scene, this.studio.camera, {
+      sun: BEHIND, beam: [0, 0, 0], time: this.clock, rush: 0,
     });
   }
 
@@ -455,8 +480,8 @@ class Game {
       this.judge();
       if (session.over) this.finish();
     }
-    this.gator.root.position.copy(sk.pos);
-    this.gator.root.quaternion.copy(sk.quat);
+    this.gator.root.position.copy(sk.view.pos);
+    this.gator.root.quaternion.copy(sk.view.quat);
     this.gator.root.visible = this.mode !== 'title'; // the title screen has its own
     this.gator.update(sk, dt);
     if (this.struggle) this.thrash();

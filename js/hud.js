@@ -2,6 +2,7 @@
 import { Vector3 } from '../vendor/three.module.min.js';
 import { JOB_TIME, RUNS } from './runs.js';
 import { JOBS } from './jobs.js';
+import { fill } from './talk.js';
 import { WAYS, wayLabel } from './ways.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,13 +73,13 @@ const head = new Vector3();
 // A box drawn by hand, and the cross that goes through it.
 const BOX = '<svg viewBox="0 0 28 26" aria-hidden="true"><path d="M5 6.5 22.5 5 23 21.5 5.5 22.5 4.6 5.5"/><path d="M1.5 3.5 26 25M27 2 2.5 24.5"/></svg>';
 
-// Moves the focus to the nearest button in a direction.
+// Moves the focus to the nearest button in a direction, passing over any in `skip`.
 const HEADING = {
   left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1],
 };
-export function steer(root, dir) {
-  const list = [...root.querySelectorAll('button')].filter((b) => b.offsetParent);
+export function steer(root, dir, skip = null) {
   const here = document.activeElement;
+  const list = [...root.querySelectorAll('button, input')].filter((b) => b.offsetParent && (b === here || !skip || !skip.contains(b)));
   let to = list[0];
   if (list.includes(here)) {
     const middle = (el) => {
@@ -216,7 +217,7 @@ export class Hud {
     const prize = job.spot ? 'Get there' : `Fetch all ${job.fetch.length}`;
     const timed = Number.isFinite(this.game.session.timeLeft);
     head.set(...job.at).project(this.game.chase.camera);
-    this.openMenu(job.name, job.ask, [make('p', 'terms', `${prize} in ${job.time} seconds.${timed ? ` Your run waits, and gains ${JOB_TIME} seconds if you make it.` : ''}`)], [
+    this.openMenu(job.name, fill(job.ask, this.game.sk.ride), [make('p', 'terms', `${prize} in ${job.time} seconds.${timed ? ` Your run waits, and gains ${JOB_TIME} seconds if you make it.` : ''}`)], [
       ['Deal!', accept, true],
       ['Not now', decline],
     ], { look: head.x < 0 ? 'card' : 'card left', controls: false, leave: decline });
@@ -235,6 +236,7 @@ export class Hud {
     this.resume();
     this.shown = {};
     this.shownScore = 0;
+    this.boardWait = 0;
     el.toasts.replaceChildren();
     el.combo.className = '';
     this.hush();
@@ -303,7 +305,7 @@ export class Hud {
     else cell('Best run', number(this.game.save.data.best[run.id] || 0));
     const left = run.goals.length - this.game.save.done(run).length;
     const [top] = contest ? contest.table : [];
-    const lead = (top && (top.you ? 'You won the jam! The possum has fainted.' : `${top.name} takes the jam with ${number(top.points)}. Rematch?`))
+    const lead = (top && (top.you ? 'You won the jam! The old possum has fainted.' : `${top.name} takes the jam with ${number(top.points)}. Rematch?`))
       || (caught && 'The gator catcher got you. Keep moving, jump the snare, and if it lands, tap like mad.')
       || (session.fresh.length && `${session.fresh.length} new ${session.fresh.length === 1 ? 'goal' : 'goals'} done${left ? `, ${left} to go` : '. That is all of them'}.`)
       || (record && 'Your best score yet.')
@@ -313,6 +315,7 @@ export class Hud {
       ['Skate again', () => this.game.startRun(run), true],
       [next.name, () => this.game.startRun(next)],
       ['Pick a spot', () => this.game.showTitle('spots')],
+      ['Your skater', () => this.game.showTitle('skaters')],
     ], {
       full: true, controls: false, look: caught ? 'over caught' : 'over', leave: () => this.game.showTitle('spots'),
     });

@@ -29,8 +29,8 @@ export const RUNS = [
       ...put('book', [
         [-28.4, 2.2, -43.2], // over the stairs
         [-54.2, 5.4, -51.2], // above the terrace quarter pipe
-        [1, 1.5, -40], // access ramp
-        [8, 4.3, -67], // above the book-drop quarter pipe
+        [5.3, 1.6, -49], // access ramp
+        [9.6, 4.3, -67], // above the book-drop quarter pipe
         [37, 1.8, -51.4], // Smathers stoop
         [-45, 2.9, -46.2], // terrace ledge
         [0, 2.7, -5], // plaza hub
@@ -39,7 +39,7 @@ export const RUNS = [
         [-3.5, 2.1, 27.6], // between the kickers
       ]),
       ...spell('GATOR', [
-        [0, 1.6, -37.4], // flat rail
+        [0, 1.6, -36.7], // flat rail
         [-57.5, 4.4, -5], // above the west quarter pipe
         [-9, 2.9, -46.2], // terrace ledge
         [-20, 1.5, -1.7], // plaza wall
@@ -69,7 +69,7 @@ export const RUNS = [
     place: 'Century Tower and Turlington Plaza',
     blurb: 'Ten letters, one tower, plenty of yellow steel.',
     time: 120,
-    spawn: [24, 0, 28, -2.42],
+    spawn: [16, 0, 29.5, -0.92],
     word: 'UNIVERSITY',
     items: spell('UNIVERSITY', [
       [0, 1.6, 44], // tower steps
@@ -77,11 +77,11 @@ export const RUNS = [
       [28, 1.6, 42.8], // auditorium stoop
       [47.5, 4.4, 43.9], // above the auditorium quarter pipe
       [-21, 2.6, 42], // planter hop
-      [-41.7, 2, 47], // yellow beam
+      [-41.7, 2, 48], // yellow beam
       [-38, 4.4, 67.5], // above the Turlington quarter pipe
-      [-58.5, 4.4, 49], // above the Marston quarter pipe
-      [-35.5, 1.6, 38], // flat rail
-      [-30, 1.5, 59], // Turlington ledge
+      [-58.5, 4.4, 42], // above the Marston quarter pipe
+      [-40, 1.6, 42], // flat rail
+      [-26, 1.5, 58.5], // Turlington ledge
     ]),
     goals: [
       { id: 'word', label: 'Spell UNIVERSITY', type: 'word' },
@@ -419,7 +419,7 @@ export const RUNS = [
     map: 'possum',
     name: 'Possum Creek',
     place: 'Possum Creek Skatepark, jam night',
-    blurb: 'Two minutes, four rivals, one scoreboard. Beat the possum, the turtle, the armadillo and the other alligator.',
+    blurb: 'Two minutes, four rivals, one scoreboard. The locals have had all year to get ready, and none of them has a job.',
     time: 120,
     spawn: [0, 0, 6, Math.PI],
     prize: 'popcorn',

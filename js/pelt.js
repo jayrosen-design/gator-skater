@@ -1,7 +1,7 @@
 // Coats for the animals: fur, feathers, scales and plain leather. A small
 // drawn texture gives each its grain; on bigger machines fur also stands up.
 import {
-  CanvasTexture, Color, InstancedMesh, Matrix4, MeshStandardMaterial, RepeatWrapping, Vector2,
+  CanvasTexture, Color, InstancedBufferGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, RepeatWrapping, SkinnedMesh, Vector2,
 } from '../vendor/three.module.min.js';
 import { mulberry } from './textures.js';
 
@@ -246,8 +246,16 @@ export function pelt(id, high) {
     skin,
     face,
     grow(mesh) {
-      const fur = new InstancedMesh(mesh.geometry, pile, LAYERS);
-      for (let i = 0; i < LAYERS; i += 1) fur.setMatrixAt(i, new Matrix4());
+      let fur;
+      if (mesh.isSkinnedMesh) { // the same bones, and the same vertices nine times over
+        const { geometry } = mesh;
+        geometry.userData.pile ||= Object.assign(new InstancedBufferGeometry(), { attributes: geometry.attributes, index: geometry.index, instanceCount: LAYERS });
+        fur = new SkinnedMesh(geometry.userData.pile, pile);
+        fur.bind(mesh.skeleton, mesh.bindMatrix);
+      } else {
+        fur = new InstancedMesh(mesh.geometry, pile, LAYERS);
+        for (let i = 0; i < LAYERS; i += 1) fur.setMatrixAt(i, new Matrix4());
+      }
       fur.receiveShadow = true;
       fur.frustumCulled = false;
       mesh.add(fur);

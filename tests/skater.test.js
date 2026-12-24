@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { World } from '../js/world.js';
 import { build, play, spawn } from './helpers.js';
 
 const types = (log) => log.map((e) => e.type);
@@ -187,4 +188,143 @@ test('mashing jump gets the gator up sooner', () => {
     return up;
   };
   assert.ok(down(true) < 0.95 && down(false) > 1.3, `${down(true)} against ${down(false)}`);
+});
+
+// A long jump on open ground. `landing` is when it touches down.
+const LEAP = { from: 0.1, to: 0.6 };
+const leap = (control) => {
+  const sk = lawnless();
+  return { sk, log: play(sk, 2.2, (s, t) => ({ jump: t > LEAP.from && t < LEAP.to, ...control(s, t) })) };
+};
+let landing = 0;
+leap((s, t) => {
+  if (s.mode === 'air') landing = t;
+});
+const fell = ({ log }) => types(log).includes('bail');
+
+test('a flip a few hundredths short of done, or a grab let go as late, is landed', () => {
+  const flip = (ago) => leap((s, t) => ({ flip: t > landing - ago && t < landing - ago + 0.05 }));
+  assert.ok(!fell(flip(0.29)), 'nearly there');
+  assert.ok(fell(flip(0.22)), 'half way round');
+  const grab = (late) => leap((s, t) => ({ grab: t > 0.7 && t < landing + late }));
+  assert.ok(!fell(grab(0.05)) && grab(0.05).sk.score > 0, 'let go on touching down');
+  assert.ok(fell(grab(0.15)), 'never let go');
+});
+
+test('a trick pressed just before take-off comes off, but not by rolling off a kerb', () => {
+  const thrown = ({ log }) => types(log).includes('trick');
+  const flip = (ago) => leap((s, t) => ({ flip: t > LEAP.to - ago && t < LEAP.to - ago + 0.05 }));
+  assert.ok(thrown(flip(0.15)) && !fell(flip(0.15)));
+  assert.ok(!thrown(flip(0.4)), 'long forgotten');
+  const steps = new World('steps', {
+    x0: -50, x1: 50, z0: -50, z1: 50,
+  });
+  steps.box(0, 0, 20, 20, 0.5);
+  const sk = spawn(steps, 0, 0.5, 4, 0);
+  sk.speed = 9;
+  const log = play(sk, 1.5, (s) => ({ flip: s.pos.z > 9 && s.pos.z < 9.8 }));
+  assert.ok(sk.pos.y < 0.1 && !thrown({ log }) && !fell({ log }));
+});
+
+test('an ollie let go a touch early keeps its wind-up', () => {
+  const second = (early) => {
+    let top = 0;
+    leap((s, t) => {
+      if (t > landing + 0.1) top = Math.max(top, s.pos.y);
+      return t > LEAP.to ? { jump: t > 0.8 && t < landing - early } : {};
+    });
+    return top;
+  };
+  assert.ok(second(0.1) > 1.5 && Math.abs(second(0.1) - second(-0.03)) < 0.1, `${second(0.1)} against ${second(-0.03)}`);
+});
+
+test('jump pressed too soon after a fall still gets the gator up at the first chance', () => {
+  const sk = lawnless();
+  sk.clip(9);
+  let up = 0;
+  play(sk, 2, (s, t) => {
+    if (!up && s.mode !== 'bail') up = t;
+    return { jump: t > 0.45 && t < 0.55 };
+  });
+  assert.ok(up < 0.75, `up at ${up}`);
+});
+
+test('grind pressed a touch after landing on a ledge still takes it', () => {
+  const ledge = new World('ledge', {
+    x0: -50, x1: 50, z0: -50, z1: 50,
+  });
+  ledge.ledge(0, 20, 0.6, 14, 0.5);
+  const after = (late) => {
+    const sk = spawn(ledge, 0, 0, 3, 0);
+    sk.speed = 9.5;
+    let down = Infinity;
+    return types(play(sk, 2, (s, t) => {
+      if (s.mode === 'ground' && s.pos.z > 13 && down === Infinity) down = t;
+      return { jump: t > 0.4 && t < 0.78, grind: t > down + late && t < down + late + 0.2 };
+    }));
+  };
+  assert.ok(after(0.05).includes('grind'));
+  assert.ok(!after(0.2).includes('grind') && after(0.2).includes('manual'), 'later than that it is a manual');
+});
+
+test('leaning on a wall or a low kerb slides along it without losing speed', () => {
+  [4, 0.4, 0.33].forEach((top) => [[5, 1], [15, 1], [30, 0]].forEach(([degrees, lean]) => {
+    const street = new World('street', {
+      x0: -50, x1: 50, z0: -50, z1: 200,
+    });
+    street.box(-3, 75, 4, 250, top);
+    const sk = spawn(street, -0.4, 0, 0, (-degrees * Math.PI) / 180);
+    sk.speed = 9.5;
+    let slowest = Infinity;
+    const log = play(sk, 1.5, (s) => {
+      slowest = Math.min(slowest, s.speed);
+      return { x: lean };
+    });
+    const found = `${top} m at ${degrees} degrees, leaning ${lean}: down to ${slowest}, ${sk.pos.z} m along`;
+    assert.ok(slowest > 7.5 && sk.pos.z > 12 && !types(log).includes('bail'), found);
+    assert.ok(sk.pos.x > -0.8, `keeps its shoulder out: ${sk.pos.x}`);
+  }));
+});
+
+test('a corner between two solids lets go of a gator that steers into it', () => {
+  const nook = new World('nook', {
+    x0: -50, x1: 50, z0: -50, z1: 50,
+  });
+  nook.box(-17.65, -28, 33.3, 0.6, 12);
+  nook.box(2, -30.6, 12, 4.6, 0.9);
+  const sk = spawn(nook, -0.943, 0, -28.299, -Math.PI / 2);
+  sk.speed = 12;
+  sk.steer = 0.8;
+  play(sk, 1, () => ({ x: 0.8, y: 1 }));
+  assert.ok(Math.hypot(sk.pos.x + 0.943, sk.pos.z + 28.299) > 1, `still at ${sk.pos.x}, ${sk.pos.z}`);
+});
+
+test('ramps have no slit between them and their decks', () => {
+  // Turned like this, the two edges miss each other by a rounding error.
+  [0, Math.PI / 2, -Math.PI / 2, Math.PI, 0.7].forEach((yaw) => [-10.4, 3.3, 27.1].forEach((x) => {
+    const bowl = new World('bowl', {
+      x0: -60, x1: 60, z0: -60, z1: 60,
+    });
+    bowl.quarter(x, 22, 20, 4.2, yaw);
+    const [{ a, dir, len }] = bowl.rails;
+    for (let s = 0; s < len; s += 0.25) {
+      const { h } = bowl.sample(a[0] + dir[0] * s, a[2] + dir[2] * s, {});
+      assert.ok(h > a[1] - 0.1, `ground at ${h} under the coping at ${a[1]}`);
+    }
+  }));
+});
+
+test('a slide turn comes on and goes off without a lurch', () => {
+  const sk = lawnless();
+  let was = heading(sk);
+  let rate = 0;
+  let lurch = 0;
+  play(sk, 1.6, (s, t) => {
+    const now = (Math.atan2(Math.sin(heading(s) - was), Math.cos(heading(s) - was))) * 60;
+    if (t > 0.4) lurch = Math.max(lurch, Math.abs(now - rate));
+    rate = now;
+    was = heading(s);
+    return { x: 1, y: t > 0.6 && t < 1.1 ? -1 : 0 };
+  });
+  assert.ok(lurch < 1, `turning rate jumps by ${lurch} radians a second`);
 });
