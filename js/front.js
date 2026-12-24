@@ -19,11 +19,11 @@ import { PLACES, WAYS } from './ways.js';
 const FILMS = [['trailer', 'From the lake'], ['one-shot-left', 'One shot left'], ['overdue', 'Overdue']];
 const TABS = [['map', 'Map'], ['spots', 'Spots'], ['skaters', 'Skaters'], ['crew', 'Crew'], ['skills', 'How to']];
 const LIVE = ['skaters', 'garage']; // pages with somebody real behind them
-const HANDLING = {
+export const HANDLING = {
   top: 'Speed', kick: 'Push', turn: 'Turn', pop: 'Pop', spin: 'Spin', steady: 'Balance',
 };
 // For anybody without a keyboard, or without an idea.
-const NAMES = ['Chomp', 'Bitey', 'Kevin', 'Lunchbox', 'Sir Snaps', 'Mudflap', 'Toothache', 'Gnasher', 'No Refunds', 'Pancake', 'Swamp Mom', 'Bad Idea', 'Doug', 'Crouton', 'Ex-Handbag', 'Wheelie Bin'];
+export const NAMES = ['Chomp', 'Bitey', 'Kevin', 'Lunchbox', 'Sir Snaps', 'Mudflap', 'Toothache', 'Gnasher', 'No Refunds', 'Pancake', 'Swamp Mom', 'Bad Idea', 'Doug', 'Crouton', 'Ex-Handbag', 'Wheelie Bin'];
 const TINTS = {
   library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', jam: 'pink',
 };

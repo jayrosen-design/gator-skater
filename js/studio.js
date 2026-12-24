@@ -28,12 +28,12 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 // What a player would be holding down, `t` seconds into showing off. Between
 // times the brakes are on.
-const ACTS = [
+export const ACTS = [
   (t, [x, y]) => (t < 0.6 ? { jump: t < 0.32, flip: t > 0.4, x: t > 0.38 ? x : 0, y: t > 0.38 ? y : 0 } : null),
   (t, [x, y]) => (t < 0.86 ? { jump: t < 0.36, grab: t > 0.44, x: t > 0.42 && t < 0.5 ? x : 0, y: t > 0.42 ? y : 0 } : null),
   (t) => (t < 1.3 ? { y: 0 } : null),
 ];
-const STICKS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+export const STICKS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // Close-ups: the joint to look at, how far in front of it, how many metres to show
 // round that, which side to see it from, and how far to look down on it.
@@ -46,7 +46,7 @@ const BACK = {
 const DECK = {
   bone: 'body', ahead: 0, span: 1.65, yaw: Math.PI / 2, high: 0.05, flash: true,
 };
-const CLOSE = {
+export const CLOSE = {
   head: FACE,
   hat: FACE,
   face: FACE,
@@ -59,9 +59,6 @@ const CLOSE = {
   },
   legs: {
     bone: 'blLower', ahead: 0, span: 1.35, yaw: -1.9, high: 0.2,
-  },
-  tail: {
-    bone: 'tail2', ahead: 0, span: 2.2, yaw: -2, high: 0.24,
   },
   paint: DECK,
   name: DECK,
