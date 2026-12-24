@@ -169,14 +169,20 @@ export function paint(brush) {
   });
 
   // Gates: a band of their own colour, the number outside and again within.
+  // How far out the band and the number lie, and its height: each keeps to its
+  // own pavement.
+  const walk = {
+    [N]: [1.9, 4.4, 3], [E]: [1.9, 4.4, 3], [W]: [1.5, 3.3, 2.2], [S]: [1.2, 2.2, 1.3],
+  };
   GATES.forEach(({
     n, x, z, yaw, wide, css,
   }) => {
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const at = (side, out) => [x + c * side + s * out, z - s * side + c * out];
     const ink = `rgba(${css},0.9)`;
-    line([at(-wide / 2, 1.9), at(wide / 2, 1.9)], 0.7, ink);
-    words(n, ...at(0, 4.4), 3, yaw + Math.PI, ink);
+    const [band, far, h] = walk[yaw];
+    line([at(-wide / 2, band), at(wide / 2, band)], 0.5, ink);
+    if (n !== '5') words(n, ...at(0, far), h, yaw + Math.PI, ink); // a manhole has that spot
     words(n, ...at(0, -3), 2.6, yaw, ink);
   });
 
@@ -184,9 +190,9 @@ export function paint(brush) {
   [-1, 1].forEach((k) => [-17, 17].forEach((z) => {
     ['WAIT HERE', 'OR HERE', 'NOT HERE'].forEach((string, i) => {
       const at = z + (i - 1) * 3.6 * -k;
-      line([[38.4 * k, at + 1.8], [35 * k, at + 1.8]], 0.12, LINE);
-      line([[38.4 * k, at - 1.8], [35 * k, at - 1.8]], 0.12, LINE);
-      words(string, 36.5 * k, at, 0.46, (k * Math.PI) / 2, i === 2 ? 'rgba(196,86,109,0.9)' : LINE);
+      line([[38.4 * k, at + 1.8], [34.9 * k, at + 1.8]], 0.12, LINE);
+      line([[38.4 * k, at - 1.8], [34.9 * k, at - 1.8]], 0.12, LINE);
+      words(string, 35.3 * k, at, 0.56, (k * Math.PI) / 2, i === 2 ? 'rgba(196,86,109,0.9)' : LINE);
     });
   }));
 
@@ -658,6 +664,9 @@ function tailgate(kit, sheet, world) {
   tent(m, -59.4, G, -28.4, 0.2, BONE, 2.6);
   place(m, -59.4, G, -28.4, 0.2 + E);
   sheet.hang(lines('#4d6674', [['VISITORS', 0.36, 0.42], ['PLEASE DO NOT FEED', 0.76, 0.18]], { ink: '#f4ead2', font: BLOCK }), 0, 2.2, 1.34, 1.7, 0.42);
+  campChair(m, -59.6, -28.2, 1.9, [0.16, 0.24, 0.28]);
+  place(m, -59, G, -29.2, 0.4);
+  m.paint.box(-0.24, 0, -0.16, 0.24, 0.3, 0.16, [0.16, 0.24, 0.28]);
 }
 
 // A trestle and what is on it: no two tables brought the same dish.
@@ -717,7 +726,25 @@ function television({ m }, sheet, s) {
 }
 
 // --------------------------------------------------------------- on the grass
-function matchDay({ m }, world) {
+function matchDay({ m }, sheet, world) {
+  // Yard markers down both touchlines, and what the teams keep by the benches.
+  const wedge = {};
+  for (let y = -40; y <= 40; y += 10) {
+    const n = 50 - Math.abs(y);
+    [-1, 1].forEach((k) => {
+      place(m, 17.45 * k, 0, y * YARD, k * W);
+      m.paint.poly([[-0.24, 0, 0.12], [0.24, 0, 0.12], [0.24, 0.34, -0.02], [-0.24, 0.34, -0.02]], ORANGE);
+      m.paint.poly([[0.24, 0, -0.12], [-0.24, 0, -0.12], [-0.24, 0.34, -0.02], [0.24, 0.34, -0.02]], ORANGE);
+      wedge[n] = sheet.hang(wedge[n] || lines(null, [[String(n), 0.54, 0.84, '#fff4dc']], { font: BLOCK }), 0, 0.17, 0.09, 0.4, 0.26, { dense: 130 });
+    });
+  }
+  [-1, 1].forEach((k) => [-9, 9].forEach((z) => {
+    place(m, 19.55 * k, 0, z, 0);
+    const tint = k > 0 ? BLUE : ORANGE;
+    m.paint.box(-0.2, 0, -3.2, 0.2, 0.3, -2.3, tint);
+    m.paint.box(-0.2, 0, 1.4, 0.2, 0.28, 2, [0.05, 0.05, 0.05], { top: false });
+    for (let i = 0; i < 6; i += 1) m.plaster.box((i % 2) * 0.17 - 0.13, 0.05, 1.47 + Math.floor(i / 2) * 0.18, (i % 2) * 0.17 - 0.04, 0.33, 1.56 + Math.floor(i / 2) * 0.18, [WHITE, ORANGE][i % 2]);
+  }));
   world.solids.filter((s) => s.look === 'dummy').forEach((s) => {
     place(m, s.x, 0, s.z, 0);
     m.paint.tube([[0, 0.02, 0, 0.36], [0, 0.12, 0, 0.36]], 12, [0.05, 0.05, 0.05]);
@@ -751,7 +778,7 @@ export function dress(kit, world) {
   gatorWalk(kit, sheet, world);
   tailgate(kit, sheet, world);
   television(kit, sheet, world.solids.find((s) => s.look === 'van'));
-  matchDay(kit, world);
+  matchDay(kit, sheet, world);
 
   // Upper decks with a full house.
   const crowd = new Batch(1);

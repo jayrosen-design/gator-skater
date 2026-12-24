@@ -111,6 +111,8 @@ function build() {
   PIERS.side.forEach((z) => [-1, 1].forEach((k) => world.box(43 * k, z, 0.9, 0.8, G + 14, { look: 'none' })));
   PIERS.north.forEach((x) => world.box(x, -58, 0.8, 0.9, G + 14, { look: 'none' }));
   PIERS.south.forEach((x) => world.box(x, 58, 0.8, 0.9, G + 14, { look: 'none' }));
+  // The masts of the floodlights come down through the four corners.
+  [-38, 38].forEach((x) => [-53, 53].forEach((z) => world.box(x, z, 0.7, 0.7, G + 26, { look: 'none' })));
   [[30, -57, 42, 57], [-42, -57, -30, 57], [-30, 48, 30, 57], [-30, -57, 30, -48]].forEach((r) => {
     world.room('concourse', ...r, G + 4.4, { bare: true });
   });
