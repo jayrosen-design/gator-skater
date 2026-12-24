@@ -35,15 +35,17 @@ function build() {
   ground(TUNNEL - 4.8, -75, TUNNEL + 4.8, -62);
 
   // --- Lower stands, banked all the way round -----------------------------
-  const stand = (x, z, w, yaw) => world.ramp(x, z, w, 10, 0, G, yaw, { look: 'bleachers' });
-  stand(25, 0, 96, E);
-  stand(-25, 0, 96, W);
-  stand(0, 43, 60, S);
-  stand(-23.4, -43, 13.2, N);
-  stand(11.4, -43, 37.2, N);
+  // Just gentle enough to push on: a hair steeper, and whoever stops along a row
+  // stays there.
+  const stand = (x, z, w, yaw) => world.ramp(x, z, w, 10.2, 0, G, yaw, { look: 'bleachers' });
+  stand(24.9, 0, 96, E);
+  stand(-24.9, 0, 96, W);
+  stand(0, 42.9, 60, S);
+  stand(-23.4, -42.9, 13.2, N);
+  stand(11.4, -42.9, 37.2, N);
   AISLES.forEach(([x, z, dx, dz]) => world.rail(
     [x + dx * 29.7, G + 0.55, z + dz * 47.7],
-    [x + dx * 20.8, 0.87, z + dz * 38.8],
+    [x + dx * 20.8, 0.94, z + dz * 38.8],
     'rail',
     'Aisle Rail',
   ));
