@@ -20,7 +20,7 @@ const PATHS = [
   [-43, -5, 43, -5, 6.8],
 ];
 // Where feet have won against the grass: [x, z, radius].
-const WORN = [[-27, -31, 4], [27, 21, 4], [37, -31, 4], [-37, 21, 4], [30.8, 9.6, 5], [-9.6, 18.4, 4.2], [-5, 18.4, 4.2]];
+const WORN = [[-24.4, -29.4, 4.2], [24.4, 19.4, 4.2], [33.4, -29.4, 4.2], [-33.4, 19.4, 4.2], [30.8, 9.6, 5], [-9.6, 18.4, 4.2], [-5, 18.4, 4.2]];
 // The short cut to the tower, round the oak that stands in the way.
 const CUT = [[6, 22], [4.4, 14], [3.6, 3]];
 
@@ -111,7 +111,7 @@ function build() {
   const seat = (x, z, yaw = 0, name = 'Bench') => world.ledge(x, z, 2.6, 0.55, 0.48, {
     look: 'bench', railKind: 'bench', name, yaw,
   });
-  [-13, 13.4, 32].forEach((x) => seat(x, -36.3));
+  [-10.4, 14.4, 30].forEach((x) => seat(x, -34.1)); // off the line, against the kerb
   world.rail([-5, 0.5, -36.7], [5, 0.5, -36.7], 'rail', 'Flat Rail');
   world.ledge(22.6, -36.3, 6.4, 0.7, 0.95, { look: 'catalogue', mat: 'wood', name: 'Card Catalogue' });
   bend(world, 41.3, -30.3, 6, Math.PI, Math.PI / 2, { mat: 'wall', name: 'Corner Wall' });
@@ -148,7 +148,7 @@ function build() {
   world.ramp(-57.2, -28, 14, 4.2, 0, 2.1, W, { mat: 'concrete' });
   world.box(-60, -28, 1.6, 14, 2.1, { mat: 'concrete' });
   world.ramp(-46.6, 10, 3.4, 3.4, 0, 1, N, { mat: 'wood' });
-  world.ledge(-46.6, -18, 1, 6.6, 0.6, { look: 'pallets', name: 'Block Pallets' });
+  world.ledge(-46.6, -18, 0.96, 6.6, 0.6, { look: 'pallets', name: 'Block Pallets' });
   world.box(-60, 17, 2, 24, 2.3, { look: 'hoarding' });
   world.ledge(-53.1, 23.4, 1.7, 3.6, 1.2, { look: 'container', name: 'Dumpster' });
   solid(-59.9, -17.5, 1.6, 3.8, 2);
@@ -239,7 +239,7 @@ function build() {
   [[-32, -34], [-21.6, -34], [31.6, -34], [42.4, -39], [21.4, 23.4], [32.6, 23.4], [-42.4, 23.4], [-31.4, 23.4],
     [44.4, -10], [44.4, 0], [-44.4, -10], [-44.4, 0], [6.6, 38.4], [-6.6, 38.4]].forEach(([x, z], i) => {
     world.props.push({
-      kind: 'lamp', x, z, tone: (i >> 1) % 2, // eslint-disable-line no-bitwise
+      kind: 'lamp', x, z, tone: Math.floor(i / 2) % 2,
     });
   });
 
@@ -342,6 +342,7 @@ function mask({
     [x0 + r, x1 - r].forEach((x) => [z0 + r, z1 - r].forEach((z) => disc(x, z, r, kind)));
   });
   WORN.forEach(([x, z, r]) => disc(x, z, r, SHELL));
+  WORN.slice(0, 4).forEach(([x, z, r]) => disc(x, z, r - 1, SLAB)); // where the diagonals set out
   line(CUT, 1.6, SHELL);
   const [one, two, axis] = PATHS;
   [one, two].forEach(([ax, az, bx, bz, wide]) => {

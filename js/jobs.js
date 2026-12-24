@@ -14,7 +14,7 @@ export const JOBS = {
       ask: 'I had five fish lined up for lunch. I blinked, and now they are all over the plaza. You have the speed. I have the patience. Deal?',
       thanks: 'Straight down the hatch!',
       time: 55,
-      fetch: fetch('fish', [[-37, 1.5, -30], [-13, 1.7, -36.3], [-20, 1.7, -8.3], [12, 1.5, -15], [22.6, 1.9, -36.3]]),
+      fetch: fetch('fish', [[-37, 1.5, -30], [-10.4, 1.7, -34.1], [-20, 1.7, -8.3], [12, 1.5, -15], [22.6, 1.9, -36.3]]),
     },
     {
       id: 'raccoon',
