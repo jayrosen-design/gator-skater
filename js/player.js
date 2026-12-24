@@ -8,7 +8,7 @@ import { rider, sized } from './roster.js';
 
 export function buildPlayer({ id, kind, look, ride }, tex, mine) {
   if (kind !== 'gator') return new Critter(kind, ride.size, true);
-  const model = new Gator(tex, id === 'mine' ? lookOf(mine) : LOOKS[look]);
+  const model = new Gator(tex, id === 'mine' ? lookOf(mine) : { ...LOOKS[look], size: ride.size });
   model.root.scale.multiplyScalar(ride.size);
   return model;
 }

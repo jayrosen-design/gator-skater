@@ -144,7 +144,7 @@ export class Rides {
     this.group = new Group();
     this.list = list.map((rider) => {
       const { kind, look, size = 1 } = rider;
-      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high);
+      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], size, lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high);
       if (kind === 'gator') model.root.scale.multiplyScalar(size);
       this.group.add(model.root);
       return { rider, model };
