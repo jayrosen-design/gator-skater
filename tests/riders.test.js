@@ -50,6 +50,14 @@ Object.values(MAPS).filter((m) => m.riders).forEach((map) => {
   });
 });
 
+test('a gator of your own that shares a local’s name does not chase them off', () => {
+  const map = MAPS.possum;
+  const riders = new Riders(build(map.id), map.riders, rng(4));
+  const before = riders.list.map((r) => r.name);
+  riders.welcome({ id: 'mine', name: before[0] });
+  assert.deepEqual(riders.list.map((r) => r.name), before);
+});
+
 test('nobody meets themselves: The Gator takes the place of whoever you are', () => {
   let met = 0;
   Object.values(MAPS).filter((m) => m.riders).forEach((map) => {

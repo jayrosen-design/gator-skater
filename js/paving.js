@@ -274,8 +274,9 @@ function paintKinds(map) {
     data[i * 4 + 2] = own * 16 + other;
     data[i * 4 + 3] = (s >= 0 ? turned[s] : 0) + broad[i] * 128;
   }
-  return field(data, n);
+  return data;
 }
+const worked = new WeakMap(); // what that found for each map, which takes a while
 
 // Red = grass, green = how much people skate here, blue holds the ambient
 // occlusion. Alpha is clear where there is water instead of ground, and a
@@ -403,7 +404,8 @@ const LAY = `
 
 export function buildGround(map, world, tex, scene, high, sheen) {
   const mask = paintMask(map, world, high ? 2048 : 1024);
-  const kinds = paintKinds(map);
+  if (!worked.has(map)) worked.set(map, paintKinds(map));
+  const kinds = field(worked.get(map), EDGE_SIZE);
   const decals = map.paint ? paintDecals(map, high ? 4096 : 2048) : null;
   const material = new MeshLambertMaterial();
   const rows = Object.entries(GROUND);

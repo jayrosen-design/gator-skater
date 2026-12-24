@@ -417,7 +417,7 @@ export class Front {
 
   // ------------------------------------------------------- the live skater
   // The part of a page with nothing in it, for the garage to be seen through. Drag
-  // whoever is in there round, or poke them for a trick.
+  // whoever is in there round, or poke them for a trick. Left and right do it too.
   stage() {
     const { studio } = this.game;
     const stage = make('div', 'stage');
@@ -435,6 +435,17 @@ export class Front {
       x = e.clientX;
     });
     stage.addEventListener('pointerup', () => far < 8 && studio.trick());
+    Object.assign(stage, { tabIndex: 0, role: 'slider', ariaLabel: 'Turn them round', ariaValueMin: -180, ariaValueMax: 180 });
+    const turned = () => { stage.ariaValueNow = Math.round((Math.atan2(Math.sin(studio.yaw), Math.cos(studio.yaw)) * 180) / Math.PI); };
+    turned();
+    stage.addEventListener('keydown', (e) => {
+      const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!way) return;
+      e.preventDefault();
+      e.stopPropagation();
+      studio.drag(way * 0.25);
+      turned();
+    });
     studio.box = stage;
     return stage;
   }
@@ -574,8 +585,10 @@ export class Front {
       this.slot = slot.id;
       parts.replaceChildren(...slot.options.map(({ id, label }) => {
         const b = button('part', () => {
-          before = null;
-          if (mine[slot.id] !== id) put({ ...mine, [slot.id]: id });
+          if (mine[slot.id] !== id) {
+            before = null;
+            put({ ...mine, [slot.id]: id });
+          }
           studio.look(slot.id);
         }, label);
         b.dataset.id = id;

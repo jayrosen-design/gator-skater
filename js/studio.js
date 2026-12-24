@@ -527,7 +527,8 @@ export class Studio {
     const near = (key, v) => {
       lens[key] = lens[key] === undefined ? v : lens[key] + (v - lens[key]) * k;
     };
-    near('zoom', Math.log(Math.max(across / width, up / height))); // metres to a pixel
+    // Metres to a pixel. A squeezed window can leave no room at all for this.
+    near('zoom', Math.log(Math.max(across / Math.max(1, width), up / Math.max(1, height))));
     near('high', high);
     near('back', back);
     this.focus.lerp(to, k);

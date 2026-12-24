@@ -159,9 +159,9 @@ export class Riders {
   }
 
   // Nobody meets themselves out here: if the player is one of the locals today,
-  // The Gator skates that line instead.
-  welcome({ name }) {
-    this.list.forEach((r, i) => Object.assign(r, this.specs[i], this.specs[i].name === name && GATOR));
+  // The Gator skates that line instead. A gator of your own may share a name.
+  welcome({ id, name }) {
+    this.list.forEach((r, i) => Object.assign(r, this.specs[i], id !== 'mine' && this.specs[i].name === name && GATOR));
   }
 
   update(dt, player, crowd = []) {
