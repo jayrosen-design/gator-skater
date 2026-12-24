@@ -480,8 +480,8 @@ class Game {
       this.judge();
       if (session.over) this.finish();
     }
-    this.gator.root.position.copy(sk.pos);
-    this.gator.root.quaternion.copy(sk.quat);
+    this.gator.root.position.copy(sk.view.pos);
+    this.gator.root.quaternion.copy(sk.view.quat);
     this.gator.root.visible = this.mode !== 'title'; // the title screen has its own
     this.gator.update(sk, dt);
     if (this.struggle) this.thrash();

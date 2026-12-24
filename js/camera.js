@@ -4,6 +4,39 @@ import { PerspectiveCamera, Vector3 } from '../vendor/three.module.min.js';
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// How big each animal looks from behind, next to a gator of the same size: the
+// camera comes that much closer, so that they all fill the picture alike.
+const LOOKS = {
+  gator: 1, possum: 0.82, turtle: 0.67, armadillo: 0.74, iguana: 0.61, snake: 0.55,
+};
+
+// Follows a goal without ever changing speed at a stroke. A critically damped
+// spring, solved for a goal that moves steadily from one frame to the next: any
+// frame rate, even an uneven one, gives the same motion.
+class Glide {
+  constructor(x = 0) {
+    this.set(x);
+  }
+
+  set(x) {
+    this.x = x;
+    this.goal = x;
+    this.vel = 0;
+  }
+
+  to(goal, rate, dt) {
+    const pace = (goal - this.goal) / dt;
+    const behind = (2 * pace) / rate;
+    const a = this.x - this.goal + behind;
+    const b = this.vel - pace + rate * a;
+    const k = Math.exp(-rate * dt);
+    this.x = goal - behind + (a + b * dt) * k;
+    this.vel = pace + (b - rate * (a + b * dt)) * k;
+    this.goal = goal;
+    return this.x;
+  }
+}
+
 export class ChaseCamera {
   constructor(world, calm) {
     this.world = world;
@@ -11,12 +44,18 @@ export class ChaseCamera {
     this.camera = new PerspectiveCamera(60, 1, 0.1, 1400);
     this.target = new Vector3();
     this.want = new Vector3();
-    this.yaw = 0;
-    this.kick = 0;
+    this.track = { x: new Glide(), y: new Glide(), z: new Glide() };
+    this.yaw = new Glide();
+    this.bend = new Glide(); // how hard it is turning
+    this.rush = new Glide(); // how fast it is going, 0 to 1
+    this.vert = new Glide(); // 1 over a quarter pipe
+    this.boom = new Glide(5);
+    this.nudge = new Glide(); // up off the floor, or down from the ceiling
+    this.fov = new Glide(60);
+    this.hold = 20; // how tightly it follows the heading
     this.shake = 0;
-    this.roll = 0;
-    this.boom = 5;
-    this.fov = 60;
+    this.jolt = new Glide();
+    this.time = 0;
     this.hit = {};
     this.room = null;
   }
@@ -36,12 +75,12 @@ export class ChaseCamera {
     camera.updateProjectionMatrix();
   }
 
+  // Straight to where it would settle.
   snap(sk) {
-    this.yaw = Math.atan2(sk.fwd.x, sk.fwd.z);
-    this.height = 1.9;
-    this.target.copy(sk.pos);
-    this.boom = 5;
-    this.update(sk, 1);
+    const { pos, quat } = sk.view;
+    ['x', 'y', 'z'].forEach((k) => this.track[k].set(pos[k]));
+    this.yaw.set(2 * Math.atan2(quat.y, quat.w));
+    for (let i = 0; i < 40; i += 1) this.update(sk, 0.05);
   }
 
   blocked(x, y, z) {
@@ -52,67 +91,76 @@ export class ChaseCamera {
     return s.h + 0.25 > y;
   }
 
-  update(sk, dt) {
-    const { target, camera } = this;
-    const vert = sk.mode === 'air' && sk.vert;
-    let heading = null;
-    let rate = 5.2;
-    if (sk.mode === 'ground' && sk.speed > 0.6) {
-      rate = 7;
-      if (sk.up.y > 0.8) heading = Math.atan2(sk.fwd.x, sk.fwd.z);
-      else heading = Math.atan2(sk.fwd.x + sk.up.x * 0.001, sk.fwd.z);
-    } else if (sk.mode === 'grind') heading = Math.atan2(sk.grind.heading.x, sk.grind.heading.z);
-    else if (sk.mode === 'air' && !vert && Math.hypot(sk.vel.x, sk.vel.z) > 1.5) heading = Math.atan2(sk.vel.x, sk.vel.z);
-    if (heading !== null) {
-      // In a bend, look where it is going: a tall screen sees so little either side.
-      if (sk.mode === 'ground') heading -= sk.steer * (camera.aspect < 0.8 ? 0.26 : 0.16);
-      const turn = wrap(heading - this.yaw);
-      if (Math.abs(turn) > 1.9) rate = 3;
-      this.yaw += turn * (1 - Math.exp(-rate * dt));
-    }
-
-    const lift = vert ? 0.4 : 0.55;
-    target.x = damp(target.x, sk.pos.x, 18, dt);
-    target.z = damp(target.z, sk.pos.z, 18, dt);
-    target.y = damp(target.y, sk.pos.y, sk.mode === 'air' ? 7 : 11, dt);
-    const speed = Math.min(1, sk.speed / 15);
-    const back = (vert ? 6.4 : 4.5) + speed * 0.7 + (camera.aspect < 0.8 ? 0.7 : 0);
-    const up = (vert ? 1.4 : 1.75) + speed * 0.2;
-    const sin = Math.sin(this.yaw);
-    const cos = Math.cos(this.yaw);
-
-    // Walk out along the boom and stop short of anything solid.
-    let reach = back;
+  // Walks out along the boom and stops short of anything solid.
+  clear(yaw, back, rise) {
+    const { target } = this;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
     for (let d = 0.8; d <= back; d += 0.4) {
-      const y = target.y + lift + ((up - lift) * d) / back + 0.15;
-      if (this.blocked(target.x - sin * d, y, target.z - cos * d)) {
-        reach = Math.max(1.2, d - 0.5);
-        break;
-      }
+      if (this.blocked(target.x - sin * d, target.y + rise(d), target.z - cos * d)) return Math.max(1.2, d - 0.5);
     }
-    this.boom = damp(this.boom, reach, reach < this.boom ? 14 : 3, dt);
-    const k = this.boom / back;
-    this.shake = damp(this.shake, 0, 7, dt);
-    const jitter = this.calm ? 0 : this.shake * 0.07;
-    camera.position.set(
-      target.x - sin * this.boom + (Math.random() - 0.5) * jitter,
-      target.y + up + (1 - k) * 0.7 + (Math.random() - 0.5) * jitter,
-      target.z - cos * this.boom + (Math.random() - 0.5) * jitter,
-    );
-    // Coming down a slope, look over the ground behind rather than along it.
-    const floor = this.world.sample(camera.position.x, camera.position.z, this.hit);
-    if (floor.h < target.y + 3) camera.position.y = Math.max(camera.position.y, floor.h + 0.95);
-    // Stay under the ceiling that the gator is under.
+    return back;
+  }
+
+  update(sk, dt) {
+    if (!dt) return;
+    const { target, camera, track } = this;
+    const { pos, quat } = sk.view;
+    const { mode, vel } = sk;
+    const size = sk.ride.size * LOOKS[sk.ride.kind];
+    const tall = camera.aspect < 0.8;
+    const over = mode === 'air' && sk.vert;
+    const rush = this.rush.to(Math.min(1, sk.speed / 15), 12, dt);
+    const vert = this.vert.to(over ? 1 : 0, 6, dt);
+    const bend = this.bend.to(mode === 'ground' ? sk.steer : 0, 16, dt);
+
+    let heading = this.yaw.goal;
+    if (mode === 'ground' && sk.speed > 0.6) heading = 2 * Math.atan2(quat.y, quat.w); // as if the slope were laid flat
+    else if (mode === 'grind') heading = Math.atan2(sk.grind.heading.x, sk.grind.heading.z);
+    else if (mode === 'air' && !over && Math.hypot(vel.x, vel.z) > 1.5) heading = Math.atan2(vel.x, vel.z);
+    const turn = wrap(heading - this.yaw.x);
+    // Unhurried when it has to come right round.
+    this.hold = damp(this.hold, mode === 'ground' ? 20 : 10, 5, dt);
+    this.yaw.to(this.yaw.x + turn, this.hold / (1 + Math.max(0, Math.abs(turn) - 0.6)), dt);
+    // In a bend, look where it is going: a tall screen sees so little either side.
+    const yaw = this.yaw.x - bend * (tall ? 0.26 : 0.16);
+
+    target.set(track.x.to(pos.x, 36, dt), track.y.to(pos.y, mode === 'air' ? 14 : 22, dt), track.z.to(pos.z, 36, dt));
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const lift = (0.55 - 0.15 * vert) * size;
+    const back = (4.5 + 1.9 * vert + rush * 0.7 + (tall ? 0.7 : 0)) * size;
+    const up = (1.75 - 0.35 * vert + rush * 0.2) * size;
+    // Room enough both where it is and where it is swinging to.
+    const rise = (d) => lift + ((up - lift) * d) / back + 0.15;
+    const reach = Math.min(this.clear(yaw, back, rise), this.clear(this.yaw.goal, back, rise));
+    const boom = this.boom.to(reach, reach < this.boom.x ? 22 : 4, dt);
+    const k = boom / back;
+
+    // Coming down a slope, look over the ground behind rather than along it, and
+    // stay under the ceiling that the gator is under.
+    const x = target.x - sin * boom;
+    const y = target.y + up + (1 - k) * 0.7;
+    const z = target.z - cos * boom;
+    const floor = this.world.sample(x, z, this.hit).h;
+    let nudge = floor < target.y + 3 ? Math.max(0, floor + 0.95 - y) : 0;
     this.room = this.world.roomAt(target.x, target.z);
-    if (this.room && !this.room.open) camera.position.y = Math.min(camera.position.y, this.room.ceil - 0.3);
-    this.want.set(target.x + sin * 1.1, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1);
+    if (this.room && !this.room.open) nudge = Math.min(nudge, this.room.ceil - 0.3 - y);
+    this.nudge.to(nudge, 16, dt);
+
+    this.shake = damp(this.shake, 0, 7, dt);
+    this.time += dt;
+    const jolt = this.calm ? 0 : this.jolt.to(this.shake, 40, dt) * 0.04;
+    camera.position.set(
+      x + Math.sin(this.time * 47) * jolt,
+      y + this.nudge.x + Math.sin(this.time * 41) * jolt,
+      z + Math.sin(this.time * 53) * jolt,
+    );
+    this.want.set(target.x + sin * 1.1 * size, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1 * size);
     camera.lookAt(this.want);
     // Lean into the bends with the gator.
-    const lean = sk.mode === 'ground' && !this.calm ? sk.steer * speed * 0.06 : 0;
-    this.roll = damp(this.roll, lean, 5, dt);
-    camera.rotateZ(-this.roll);
-    this.fov = damp(this.fov, this.calm ? 60 : 58 + speed * 13, 4, dt);
-    this.applyFov(this.fov);
+    if (!this.calm) camera.rotateZ(-bend * rush * 0.06);
+    this.applyFov(this.fov.to(this.calm ? 60 : 58 + rush * 13, 8, dt));
   }
 
   // Slow orbit behind the title screen.
