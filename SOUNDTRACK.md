@@ -45,7 +45,7 @@ Still to come: Tower Run (`campus-2.mp3`, [take A](https://suno.com/song/a232e1d
 
 > Skate punk theme song, 172 BPM, E major, palm-muted verse into a huge shout-along chorus, crunchy twin guitars, galloping bass, fast live drums, bratty male and female gang vocals, raw garage recording, funny and defiant, big singable hook, starts instantly
 
-Three trailers are cut to the songs: `trailer` to the theme (189 BPM as recorded), `one-shot-left` to the first Possum Creek song and `overdue` to the first Main Campus song. Another song in their place means cutting them again.
+Four trailers are cut to the songs: `trailer` to the theme (189 BPM as recorded), `everybody-rides` to the second song for The Swamp (138 BPM), `one-shot-left` to the first Possum Creek song and `overdue` to the first Main Campus song. Another song in their place means cutting them again.
 
 ---
 

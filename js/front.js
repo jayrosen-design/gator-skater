@@ -16,7 +16,7 @@ import { DEATH_ROLL, FLIPS, GRABS } from './skater.js';
 import { PLACES, WAYS } from './ways.js';
 
 // The trailers: file name, and what the button says.
-const FILMS = [['trailer', 'From the lake'], ['one-shot-left', 'One shot left'], ['overdue', 'Overdue']];
+const FILMS = [['everybody-rides', 'Everybody rides'], ['trailer', 'From the lake'], ['one-shot-left', 'One shot left'], ['overdue', 'Overdue']];
 const TABS = [['map', 'Map'], ['spots', 'Spots'], ['skaters', 'Skaters'], ['crew', 'Crew'], ['skills', 'How to']];
 const LIVE = ['skaters', 'garage']; // pages with somebody real behind them
 export const HANDLING = {
