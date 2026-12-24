@@ -7,7 +7,7 @@ import { Batch, place } from '../batch.js';
 import { mulberry, rippleTexture } from '../textures.js';
 import { beam } from '../ways.js';
 import {
-  BANKS, BERM, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, HALL, ISLAND, KERB, octagon, SHORE, SKIRT, TALL, VAULTS,
+  BANKS, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, GRATED, HALL, ISLAND, octagon, SHORE, SKIRT, TALL, VAULTS,
 } from './sewers-plan.js';
 import { DRIPS, furnish } from './sewers-props.js';
 
@@ -362,18 +362,13 @@ function drawWater(kit) {
   // The two pools reach round to the bridges either side of them.
   [1, -1].forEach((k) => [[BRIDGE, ISLAND, 4.4, SHORE], [ISLAND, BRIDGE, SHORE, 4.4]].forEach(([a, b, c, d]) => sheet(Math.min(a * k, c * k), Math.min(b * k, d * k), Math.max(a * k, c * k), Math.max(b * k, d * k), WET + 0.004, JADE)));
 
-  // The canal, end to end, and the drain from it to the outfall.
-  sheet(-33, BANKS[0], 33, BANKS[1], WET, TEAL);
-  sheet(33, 37.7, 52.4, 38.3, -0.1, TEAL);
-  grate([[33.6, 0.012, 38.35], [52.4, 0.012, 38.35], [52.4, 0.012, 37.65], [33.6, 0.012, 37.65]], 'x');
-  [[-21, -16], [16, 21]].forEach(([a, b]) => grate([[a, 0.012, BANKS[1]], [b, 0.012, BANKS[1]], [b, 0.012, BANKS[0]], [a, 0.012, BANKS[0]]], 'z'));
-  // Gutters down the Spillway, from the cistern to the canal.
-  [-6.6, 6.6].forEach((x) => {
-    sheet(x - 0.35, 12.2, x + 0.35, 36.4, -0.1, JADE, 'z');
-    grate([[x - 0.4, 0.012, 36.4], [x + 0.4, 0.012, 36.4], [x + 0.4, 0.012, 12.2], [x - 0.4, 0.012, 12.2]], 'z');
+  // The canal in its four lengths, and under the gratings between them.
+  CANAL.forEach(([a, b]) => sheet(a, BANKS[0], b, BANKS[1], WET, TEAL));
+  GRATED.forEach(([a, b, c, d]) => {
+    const along = c - a > d - b ? 'x' : 'z';
+    sheet(a, b, c, d, -0.1, TEAL, along);
+    grate([[a, 0.012, d], [c, 0.012, d], [c, 0.012, b], [a, 0.012, b]], along);
   });
-  // And one from the swamp.
-  sheet(-36.9, 7.6, -36.3, 11.8, -0.1, TEAL, 'z');
 
   // A puddle under every drip, too thin to shine by itself.
   DRIPS.forEach(([x, z], k) => {
@@ -383,7 +378,10 @@ function drawWater(kit) {
       const r = 0.9 + 0.22 * Math.sin(a * 3 + k) + 0.14 * Math.sin(a * 5 + k * 2);
       pts.push([x + Math.cos(a) * r * 1.3, 0.008, z - Math.sin(a) * r * 0.8]);
     }
-    water.poly(pts, [0.02, 0.024, 0.022], pts.map(([px, , pz]) => [px, pz]));
+    pts.forEach((p, i) => {
+      const slice = [[x, 0.008, z], p, pts[(i + 1) % 16]];
+      water.poly(slice, [0.02, 0.024, 0.022], slice.map(([px, , pz]) => [px, pz]));
+    });
   });
 
   // The bridges and the gratings, up to the island.
@@ -486,7 +484,7 @@ const LIGHTS = [
   // Daylight down the shafts, and in at the breach and the outfall.
   [0, -39, DAY, 9, 0.6], [-45, -39, DAY, 7, 0.4], [45, -39, DAY, 7, 0.4], [-49, 0, DAY, 9, 0.6], [-45, 39, DAY, 7, 0.4], [0, 33.4, DAY, 7, 0.45], [50, 35, DAY, 12, 0.4],
   // And down through the lantern, onto the island.
-  [0, 0, DAY, 10, 0.5],
+  [0, 0, DAY, 8, 0.5],
   // The Main Line.
   ...[-29, -17, 17, 29].map((x) => [x, -39, PALE, 8.5, 0.3, 'strip', 6.7]),
   // The Tile Walk.
@@ -584,7 +582,9 @@ export function paint({
   // Pump Street, where somebody once cared.
   line([[48.7, -26.6], [48.7, -10.4]], 0.14, yellow);
   for (let z = -26; z < -11; z += 1.1) line([[48.75, z], [49.3, z + 0.55]], 0.14, yellow);
-  name('KEEP CLEAR', 46.3, -8.6, Math.PI, 0.9);
+  name('KEEP CLEAR', 46.6, -8.6, toS, 0.7);
+  name('NO BRAKES', 43, -6, toN, 1.1);
+  name('NO BRAKES', 43, -31, toS, 1.1);
 
   // A compass on the island, for anyone who has gone round it twice.
   disc(0, 0, 4.4, 'rgba(38,34,34,0.4)');
@@ -614,15 +614,15 @@ const glowTexture = () => {
 
 const WHOLE = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
-// Lamplight on the floor and the walls, all in one mesh. Hands back a brush for
-// the wall washes: `wash(x, y, z, yaw, size, colour)`.
+// Lamplight on the floor and the walls, all in one mesh. Hands back two
+// brushes for more of it, and what to call when it is all there.
 function drawLight(kit) {
   const light = new Batch();
   const floor = (x, z, r, tint, y = 0.03) => {
     light.at(x, y, z, 0);
     light.poly([[-r, 0, r], [r, 0, r], [r, 0, -r], [-r, 0, -r]], tint, WHOLE);
   };
-  LIGHTS.forEach(([x, z, color, r, k]) => floor(x, z, r, dark(color, k * 0.55)));
+  LIGHTS.forEach(([x, z, color, r, k]) => floor(x, z, r, dark(color, k * 0.55), octagon(x, z) < ISLAND ? DECK + 0.03 : 0.03));
   // The pools and the canal throw theirs on everything round them.
   [1, -1].forEach((k) => floor(7.4 * k, 7.4 * k, 7.6, dark(GREEN, 0.3)));
   CANAL.forEach(([a, b]) => {

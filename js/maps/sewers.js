@@ -1,10 +1,11 @@
-// The sewers under everything: two half pipes, a green cistern, a canal with
-// pipes strung along it, and the swamp coming back in through the walls.
+// The sewers under everything: four tunnels round a great hall, an island in
+// the hall with lit water round it, a canal with one long pipe over it, and the
+// swamp coming back in through a wall. Nobody gets wet who did not jump.
 import {
   World, N, S, E, W,
 } from '../world.js';
 import {
-  BANKS, BERM, BERMS, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, HALL, HIGH, ISLAND, isWater, KERB, LEAP, MASS, RAIL, RIM, ROOTS, SHORE, SKIRT, TALL, VAULTS,
+  BANKS, BERM, BERMS, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, GRATED, HALL, HIGH, ISLAND, isWater, KERB, LEAP, MASS, RAIL, RIM, ROOTS, SHORE, SKIRT, TALL, VAULTS,
 } from './sewers-plan.js';
 import { dress, paint } from './sewers-dress.js';
 
@@ -110,7 +111,7 @@ function build() {
     });
   });
   // One pipe the whole length of it, up and over the crossing. Hold on.
-  const pipe = [[-34.4, 0.95], [-4.4, 0.95], [-2.4, 2.3], [2.4, 2.3], [4.4, 0.95], [34.4, 0.95]];
+  const pipe = [[-34.4, 0.95], [-4.8, 0.95], [-2.2, 3], [2.2, 3], [4.8, 0.95], [34.4, 0.95]];
   pipe.slice(1).forEach(([b, yb], i) => world.rail([pipe[i][0], pipe[i][1], 38], [b, yb, 38], 'beam', 'Canal Pipe'));
   [-22.5, 22.5].forEach((x) => world.quarter(x, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' }));
   world.ledge(0, 47.2, 6, 0.9, 0.48, { look: 'bench', railKind: 'bench', name: 'Waiting Bench' });
@@ -129,6 +130,7 @@ function build() {
   }, {
     id: 'pump', name: 'Under pressure', points: 500, from: [40, 46, -15.5, -11], minY: 0.5, to: [40, 46, -29, -21.5], maxY: 1.4,
   });
+  world.ledge(44, 17, 0.9, 9, 0.6, { look: 'spare', railKind: 'beam', name: 'Spare Pipe' });
   world.box(51.6, -18.5, 4.8, 15, 2.6, { look: 'pumps' });
   world.rail([47.6, 0.65, -27], [47.6, 0.65, -10], 'beam', 'Pump Pipe');
   world.climb('Mind the drip', 51.9, 28, N, 3.8, { gap: 5, second: 5.4, pipe: 'High Pipe' });
@@ -165,6 +167,7 @@ function mask({
   shape(eight(SHORE), WATER);
   shape(eight(ISLAND), SLAB);
   CANAL.forEach(([a, b]) => rect(a, BANKS[0], b, BANKS[1], WATER));
+  GRATED.forEach((r) => rect(...r, WATER));
 }
 
 // The locals. Lines are laid out as [x, z, what to do there].
@@ -191,7 +194,7 @@ const RIDERS = [
     kind: 'snake', name: 'Noodle', pace: 8.5, line: [[-18, 7], [-14.4, 13.2], [-11.4, 11.4, 'grind'], [0, 0], [10, -10], [17, -11], [19, 0], [15, 13], [2, 15], [-9, 12.4], [-13.5, 4]],
   },
   {
-    kind: 'gator', name: 'Outfall Annie', look: 'mud', size: 1.05, pace: 12.5, line: [[-45, 0], [-45, 24], [-40, 34], [-30.6, 34], [-10, 33], [0, 32], [10, 33], [32, 33.4], [42, 32], [44, 14], [42, 0], [38.6, -9], [38.6, -28], [33, -39], [0, -38], [-33, -39], [-42, -34], [-40.6, -14]],
+    kind: 'gator', name: 'Outfall Annie', look: 'mud', size: 1.05, pace: 12.5, line: [[-45, 0], [-45, 24], [-40, 34], [-30.6, 34], [-10, 33], [0, 32], [10, 33], [32, 33.4], [42, 32], [40.6, 20], [40.6, 0], [38.6, -9], [38.6, -28], [33, -39], [0, -38], [-33, -39], [-42, -34], [-40.6, -14]],
   },
   {
     kind: 'iguana', name: 'Iggy', pace: 9, line: [[-39, -11], [-43.6, -18.5, 'hop'], [-46, -25], [-53.4, -21, 'lip'], [-44, -13], [-53.4, -15, 'lip'], [-42, -26]],
@@ -226,7 +229,7 @@ export const sewers = {
   mask,
   paint,
   dress,
-  landmarks: ['pumps', 'kerb', 'railing', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
+  landmarks: ['pumps', 'kerb', 'railing', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'spare', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
   damp: 0, // the dress lays its own puddles, under its own drips
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],

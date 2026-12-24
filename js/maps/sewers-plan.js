@@ -24,6 +24,14 @@ export const octagon = (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x)
 export const CANAL = [[-33, -21.5], [-15.5, -4], [4, 15.5], [21.5, 33]];
 export const BANKS = [36.8, 39.2]; // its near and far sides
 
+// Water you can hear and see but not fall into, under iron bars in the floor:
+// between the lengths of the canal, on to the outfall, down both sides of the
+// Spillway from the cistern, and in from the swamp. [x0, z0, x1, z1]
+export const GRATED = [
+  [-21, 36.8, -16, 39.2], [16, 36.8, 21, 39.2], [33.6, 37.65, 52.4, 38.35],
+  [-7, 12.4, -6.2, 36.4], [6.2, 12.4, 7, 36.4], [-36.9, 7.6, -36.2, 12.4], [-36.9, 24.6, -36.2, 36.4],
+];
+
 export const isWater = (x, z) => {
   const ring = octagon(x, z);
   return (x * z > 0 && ring > ISLAND && ring < SHORE && Math.min(Math.abs(x), Math.abs(z)) > BRIDGE)

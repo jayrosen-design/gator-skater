@@ -250,6 +250,21 @@ function pipe(m, path, r, tint, collars = 4) {
   });
 }
 
+// A pipe you can grind: the rails called `name`, end to end, on legs.
+function skatePipe(m, world, name, r, tint) {
+  const parts = world.rails.filter((k) => k.name === name);
+  const path = [parts[0].a, ...parts.map((k) => k.b)].map(([x, y, z]) => [x, y - r, z]);
+  pipe(m, path, r, tint, 3.6);
+  parts.filter((k) => k.dir[1] === 0 && k.a[1] < 2).forEach(({ a, b, len }) => {
+    const n = Math.round(len / 5.4);
+    for (let i = 0; i <= n; i += 1) {
+      const [x, z] = [0, 2].map((k) => a[k] + ((b[k] - a[k]) * (i * (len - 0.6) + 0.3 * n)) / n / len);
+      m.dark.bar([x, -0.7, z], [x, a[1] - r * 1.6, z], 0.09, 0.09, 1.6);
+      m.dark.tube([[x, 0, z, 0.14], [x, 0.06, z, 0.14]], 8, 1.6);
+    }
+  });
+}
+
 // ------------------------------------------------------------------- places
 function mainLine(m, { put }) {
   // What to expect, hung in the mouth of either half pipe like the end of a pool.
@@ -333,6 +348,7 @@ function canal(kit, world, { put }) {
     [-2.7, -0.9, 0.9, 2.7].forEach((x) => m.dark.box(x - 0.05, 0, -0.35, x + 0.05, 0.42, 0.35, 1.6));
     for (let i = 0; i < 4; i += 1) m.wood.box(-3, 0.42, -0.44 + i * 0.225, 3, s.top, -0.24 + i * 0.225, 0.9 + (i % 2) * 0.2, { bottom: true });
   });
+  skatePipe(m, world, 'Canal Pipe', 0.15, [0.16, 0.36, 0.24]);
   // Nobody has the heart to tell them.
   place(m, 3.6, 0, 47.2, 0);
   m.steel.bar([0, 0, 0], [0, 2.7, 0], 0.06, 0.06, 0.7);
@@ -436,6 +452,19 @@ function pumpStreet(kit, world, { put }) {
     // Boards down both sides, where it is a wall and not a pipe.
     m.steel.box(-w, s.top - 0.03, -0.12, w, s.top, 0.12, 1.1);
   });
+  // Two lengths of main that turned up on time, and one that did not fit.
+  world.solids.filter((s) => s.look === 'spare').forEach((s) => {
+    const y = s.top - 0.29;
+    [[0, -4.45, -0.1], [0, 0.1, 4.45], [-0.74, -2.6, 1.7]].forEach(([x, a, b], i) => {
+      place(m, s.x + x, 0, s.z, 0);
+      m.paint.tube([[0, y, a, 0.29], [0, y, b, 0.29]], 16, [[0.42, 0.18, 0.08], [0.42, 0.18, 0.08], OLIVE][i], { cap: false });
+      m.dark.tube([[0, y, a, 0.2], [0, y, b, 0.2]], 12, 0.3);
+      [a + 0.07, b - 0.07].forEach((z) => m.paint.tube([[0, y, z - 0.06, 0.33], [0, y, z + 0.06, 0.33]], 16, [0.2, 0.09, 0.05]));
+    });
+    place(m, s.x, 0, s.z, 0);
+    [-3.6, -1.2, 1.2, 3.6].forEach((z) => m.wood.box(-1.1, 0, z - 0.08, 0.45, 0.09, z + 0.08, 0.7));
+  });
+  skatePipe(m, world, 'Pump Pipe', 0.12, [0.5, 0.32, 0.05]);
   // The big main along the wall, and how it gets to the cistern.
   pipe(m, [[53.4, 4.7, -47], [53.4, 4.7, 9], [53.2, 4.3, 9.4], [53.2, 0, 9.4]], 0.32, RUST);
   pipe(m, [[36.4, 3, 6.4], [24.4, 3, 6.4]], 0.3, RUST);
@@ -463,9 +492,14 @@ function outfall(kit, world) {
     m.paint.poly([at(1, 0, 0.8), at(1, 0, -0.8), at(1, h, -1), at(1, h, 1)], white);
     m.paint.poly([at(-1, 0, -0.8), at(-1, 0, 0.8), at(-1, h, 1), at(-1, h, -1)], white);
     // The neck, and a look on its face.
-    m.paint.tube([[-1.35, h - 0.1, 0, 0.2], [-1.62, h + 0.4, 0, 0.17], [-1.5, h + 0.86, 0, 0.13], [-1.24, h + 1.16, 0, 0.12], [-1.3, h + 1.5, 0, 0.12], [-1.56, h + 1.66, 0, 0.15], [-1.76, h + 1.58, 0, 0.12]], 10, white);
-    m.paint.tube([[-1.82, h + 1.57, 0, 0.09], [-2.1, h + 1.46, 0, 0.02]], 8, [0.78, 0.36, 0.06]);
-    [-0.14, 0.14].forEach((z) => m.dark.box(-1.68, h + 1.66, z - 0.02, -1.6, h + 1.74, z + 0.02, 0.4));
+    [
+      [[-1, h - 0.05, 0, 0.24], [-1.42, h + 0.24, 0, 0.18], [-1.66, h + 0.62, 0, 0.14]],
+      [[-1.66, h + 0.6, 0, 0.14], [-1.64, h + 1.05, 0, 0.12]],
+      [[-1.65, h + 1.02, 0, 0.12], [-1.5, h + 1.3, 0, 0.12], [-1.56, h + 1.5, 0, 0.13]],
+      [[-1.46, h + 1.5, 0, 0.1], [-1.62, h + 1.55, 0, 0.16], [-1.84, h + 1.5, 0, 0.1]],
+    ].forEach((bit) => m.paint.tube(bit, 10, white));
+    m.paint.tube([[-1.82, h + 1.5, 0, 0.085], [-2.12, h + 1.4, 0, 0.02]], 8, [0.78, 0.36, 0.06]);
+    [-0.14, 0.14].forEach((z) => m.dark.box(-1.73, h + 1.54, z - 0.02, -1.66, h + 1.61, z + 0.02, 0.4));
     // Folded wings, either side of two seats nobody has paid for.
     [-1, 1].forEach((k) => m.paint.tube([[-0.9, h + 0.05, k * 0.62, 0.05], [-0.4, h + 0.26, k * 0.66, 0.17], [0.5, h + 0.32, k * 0.62, 0.15], [1.4, h + 0.5, k * 0.46, 0.03]], 8, white));
   });
@@ -528,8 +562,17 @@ function roots(kit, world, bark, moss) {
     }
     path.push([x1 - dx * 0.8, 0.5, z1 - dz * 0.8, 0.34], [x1 - dx * 1.7, 0.05, z1 - dz * 1.5, 0.22]);
     bark.tube(path, 10, 0.95);
-    // Thin ones that went along for the ride.
-    [-1, 1].forEach((k) => bark.tube([[x0 + dx * 1.2, 0, z0 + dz * 0.2 - k * 0.9, 0.1], [x0 - dx * 0.6 + k * 0.5, 0.3, z0 - dz * 0.6 - k * 0.5 * dx * dz, 0.13], [x0 - dx * 2.4 + k * 0.38, 0.32, z0 - dz * 2.4 + k * 0.38, 0.1], [x0 - dx * 4 + k * 0.3, 0.42, z0 - dz * 4 + k * 0.3, 0.05]], 6, 0.8));
+    // Where it goes under, it spreads.
+    [-0.9, -0.3, 0.35, 1].forEach((turn, k) => {
+      const yaw = Math.atan2(dx, dz) + turn;
+      const long = 2.2 + ((k * 7) % 4) * 0.5;
+      const side = [];
+      for (let i = 0; i <= 5; i += 1) {
+        const [t, bend] = [i / 5, yaw + Math.sin(i * 1.1 + k) * 0.16];
+        side.push([x0 + Math.sin(bend) * long * t, 0.16 - t * 0.14, z0 + Math.cos(bend) * long * t, 0.2 - t * 0.16]);
+      }
+      bark.tube(side, 7, 0.85);
+    });
   });
   // And what hangs down through the lantern.
   for (let i = 0; i < 9; i += 1) {
