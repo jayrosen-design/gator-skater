@@ -357,7 +357,6 @@ export class Studio {
       this.model.time = old.time;
       this.scene.remove(old.root);
       old.dispose();
-      old.root.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose());
     }
     this.place();
     // Into its pose before anybody sees it, or every new hat would start a stretch.

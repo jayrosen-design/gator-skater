@@ -8,6 +8,7 @@ import {
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
 import { place } from './buildings.js';
+import { PAVING } from './ground.js';
 import { drawCeilings, drawWalls } from './interiors.js';
 import { mulberry, signTexture, STRIP } from './textures.js';
 import {
@@ -248,7 +249,12 @@ function paintMask(map, world, size) {
   const g = canvas.getContext('2d', { willReadFrequently: true });
   const { X, L } = brush(g, size);
   map.mask({
-    ...brush(g, size), GRASS: '#ff0000', BRICK: '#00ff00', CONC: '#000000', WATER: '#0000ff',
+    ...brush(g, size),
+    ...Object.fromEntries(Object.entries(PAVING).map(([k, sound]) => [k, sound === 'brick' ? '#00ff00' : '#000000'])),
+    GRASS: '#ff0000',
+    BRICK: '#00ff00',
+    CONC: '#000000',
+    WATER: '#0000ff',
   });
   const color = g.getImageData(0, 0, size, size).data;
   g.fillStyle = '#000';
@@ -1080,6 +1086,10 @@ function buildLights(scene, high, mood) {
 
 const batches = () => ({
   brick: new Batch(2.1),
+  brickOld: new Batch(2.1), // dark, hand made, thick lime joints
+  brickPale: new Batch(2.1), // buff and cream
+  block: new Batch(2.4), // painted concrete block
+  tile: new Batch(1.2), // glazed wall tiles
   stone: new Batch(3),
   concrete: new Batch(4),
   wood: new Batch(2.4),
@@ -1099,6 +1109,10 @@ const materials = (tex) => {
   const worn = (kind, opts, tile) => weather(std(opts), kind, tex.wear, tile);
   return {
     brick: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.92 }, 2.1),
+    brickOld: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.95, color: 0xb59a8c }, 2.1),
+    brickPale: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.92, color: 0xf2e2c4 }, 2.1),
+    block: worn('concrete', { map: tex.concrete, roughness: 0.9 }, 2.4),
+    tile: worn('concrete', { map: tex.concrete, roughness: 0.35 }, 1.2),
     stone: worn('stone', { map: tex.stone, roughness: 0.85 }, 3),
     concrete: worn('concrete', { map: tex.concrete, roughness: 0.88 }, 4),
     wood: worn('wood', { map: tex.wood, roughness: 0.78 }, 2.4),

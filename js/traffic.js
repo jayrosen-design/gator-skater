@@ -3,10 +3,12 @@
 // swerve, and it is up to the gator to stay out of the way. No rendering in here.
 //
 // Run into one and the gator comes off, but the student always hops clear.
-import { CLEARANCE, travel } from './crowd.js';
+import {
+  bulk, room, tall, travel,
+} from './crowd.js';
+import { quip } from './talk.js';
 
 const TAU = Math.PI * 2;
-const GATOR_TALL = 0.7;
 const HOP = 0.55; // seconds in the air after a crash
 export const HOLD = 2.8; // and until they are back on
 
@@ -24,13 +26,11 @@ export const KINDS = {
 };
 
 const LINES = {
-  ring: {
-    bike: ['On your left!', 'Ding ding!', 'Bike lane! BIKE LANE!', 'Late for lab!'],
-    scooter: ['Beep beep!', 'No brakes!', 'Coming through!', 'It only does one speed!'],
-    board: ['Heads up!', 'Nice board!', 'Watch it, swamp thing!', 'Behind you!'],
-  },
-  near: ['Whoa, close one!', 'That gator has skills!', 'Did it just WINK?', 'Share the road!'],
-  crash: ['I had the right of way!', 'My smoothie!', 'I am fine! Totally fine!', 'Tell my professor why.', 'That was a GATOR.', 'Worth it.'],
+  bike: ['On your left!', 'Ding ding!', 'Bike lane! BIKE LANE!', 'Late for lab!'],
+  scooter: ['Beep beep!', 'No brakes!', 'Coming through!', 'It only does one speed!'],
+  board: ['Heads up!', 'Nice board!', 'Watch it, {tag}!', 'Behind you!'],
+  near: ['Whoa, close one!', 'That {it} has skills!', 'Did it just WINK?', 'Share the road!'],
+  crash: ['I had the right of way!', 'My smoothie!', 'I am fine! Totally fine!', 'Tell my professor why.', 'That was {A}.', 'Worth it.'],
 };
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -133,14 +133,10 @@ export class Traffic {
     p.way = way;
   }
 
-  pick(list) {
-    return list[Math.floor(this.random() * list.length)];
-  }
-
-  say(who, list) {
+  say(who, about, sk) {
     if (this.quiet > 0) return;
     this.quiet = 1.4;
-    this.said.push({ who, text: this.pick(list) });
+    this.said.push({ who, text: quip(this.random, about, sk.ride, LINES) });
   }
 
   update(dt, sk, walkers = [], live = true) {
@@ -190,14 +186,14 @@ export class Traffic {
     if (d < 14 && Math.abs(pos.y - p.y) < 2) {
       const [vx, vz] = travel(sk);
       // A gator that is standing still is just something to go round.
-      if (Math.hypot(vx, vz) < 3) round(pos.x, pos.z, 1.9, 0);
+      if (Math.hypot(vx, vz) < 3) round(pos.x, pos.z, room(sk) + 0.75, 0);
       else if (live && this.crossing(p, pos, vx, vz)) {
         if (p.bell < 0) {
           p.bell = 5;
           this.events.push({
             type: { bike: 'bell', scooter: 'beep', board: 'swerve' }[p.kind], x: p.x, z: p.z,
           });
-          this.say(p, LINES.ring[p.kind]);
+          this.say(p, p.kind, sk);
         }
         const across = (pos.x - p.x) * cos - (pos.z - p.z) * sin;
         const to = p.side + (across > 0 ? -1.2 : 1.2);
@@ -262,7 +258,7 @@ export class Traffic {
     const closing = Math.hypot(vx - Math.sin(p.way) * p.speed, vz - Math.cos(p.way) * p.speed);
     if (pos.y > p.y + over) {
       if (across < 0.8 && along < long + 0.4 && p.pass < 0) this.score(p, sk, ...jump);
-    } else if (pos.y + GATOR_TALL > p.y && across < 0.62 && along < long + 0.5) this.crash(p, sk, closing);
+    } else if (pos.y + tall(sk) > p.y && across < 0.62 * bulk(sk) && along < long + 0.5 * bulk(sk)) this.crash(p, sk, closing);
     else if (closing > 7 && across < 1.7 && along < 0.6 && p.pass < 0) this.score(p, sk, 'Near Miss', 200);
   }
 
@@ -271,7 +267,7 @@ export class Traffic {
     p.pass = 3;
     sk.addTrick(name, points);
     if (sk.mode === 'ground' && !sk.manual) sk.bank();
-    this.say(p, LINES.near);
+    this.say(p, 'near', sk);
   }
 
   crash(p, sk, closing) {
@@ -284,14 +280,14 @@ export class Traffic {
     const land = [1.4, 1.1, 1.8, -1.4, -1.1, 2.4, -1.8, Math.PI].map((turn) => {
       const a = drift + turn * side;
       return [2.6, 1.9].map((far) => [p.x + Math.sin(a) * far, p.z + Math.cos(a) * far])
-        .find(([x, z]) => Math.abs(this.nav.footing(x, z, 0.5) - p.y) < 0.6 && Math.hypot(x - pos.x, z - pos.z) > CLEARANCE + 0.4);
+        .find(([x, z]) => Math.abs(this.nav.footing(x, z, 0.5) - p.y) < 0.6 && Math.hypot(x - pos.x, z - pos.z) > room(sk) + 0.4);
     }).find(Boolean) || [p.x, p.z];
     Object.assign(p, {
       act: 'tumble', t: 0, hold: HOLD, speed: 0, duck: 0, from: [p.x, p.y, p.z], to: [land[0], this.world.sample(...land, this.nav.hit).h, land[1]], spin: this.random() < 0.5 ? 1 : -1,
     });
     sk.clip(closing);
     this.quiet = 0;
-    this.say(p, LINES.crash);
+    this.say(p, 'crash', sk);
     this.events.push({ type: 'crash', x: p.x, z: p.z });
   }
 
@@ -305,15 +301,16 @@ export class Traffic {
     const dx = p.x - sk.pos.x;
     const dz = p.z - sk.pos.z;
     const d = Math.hypot(dx, dz) || 1;
-    if (d < CLEARANCE && Math.abs(sk.pos.y - p.y) < 1.5) {
-      const [x, z] = [sk.pos.x + (dx / d) * (CLEARANCE + 0.05), sk.pos.z + (dz / d) * (CLEARANCE + 0.05)];
+    const clear = room(sk);
+    if (d < clear && Math.abs(sk.pos.y - p.y) < 1.5) {
+      const [x, z] = [sk.pos.x + (dx / d) * (clear + 0.05), sk.pos.z + (dz / d) * (clear + 0.05)];
       if (Math.abs(this.nav.footing(x, z) - p.to[1]) < 0.6) {
         [p.from, p.to].forEach((q) => {
           q[0] += x - p.x;
           q[2] += z - p.z;
         });
         [p.x, p.z] = [x, z];
-      } else p.lift = Math.max(p.lift, sk.pos.y + GATOR_TALL + 0.05 - p.y);
+      } else p.lift = Math.max(p.lift, sk.pos.y + tall(sk) + 0.05 - p.y);
     }
     const slide = Math.min(1, p.t / 0.8);
     const e = 1 - (1 - slide) ** 2;

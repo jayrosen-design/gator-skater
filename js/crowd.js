@@ -1,20 +1,47 @@
 // Students and teachers going about their day, and what they make of a
-// skateboarding alligator. No rendering in here.
+// skateboarding alligator, or whatever else it is today. No rendering in here.
 //
 // The one rule: nobody ever gets hit. People see the gator coming and leap out
 // of the way, and `keepClear` has the last word on where they may be.
+import { quip } from './talk.js';
 
 export const CLEARANCE = 1.15; // metres between the gator's middle and a person's
-const GATOR_TALL = 0.7;
+// The big ones need more room than that. The small ones get no less.
+export const bulk = (sk) => Math.max(1, sk.ride.size);
+export const room = (sk) => CLEARANCE * bulk(sk);
+export const tall = (sk) => 0.7 * bulk(sk);
 const TAU = Math.PI * 2;
 
 const LINES = {
-  flee: ['GATOR!', 'Nope, nope, nope!', 'It has WHEELS?!', 'Run!', 'Not today!', 'Why is it so FAST?'],
-  gawk: ['Is that gator... skating?', 'No way.', 'Did you see that?', 'I need more coffee.', 'Only in Gainesville.', 'That is a real gator!'],
-  cheer: ['GO GATOR!', 'Do a kickflip!', 'Ten out of ten!', 'YES! Again!', 'Best. Campus. Ever.', 'Look at it GO!'],
+  flee: ['{IT}!', 'Nope, nope, nope!', 'It has WHEELS?!', 'Run!', 'Not today!', 'Why is it so FAST?'],
+  gawk: ['Is that {it}... skating?', 'No way.', 'Did you see that?', 'I need more coffee.', 'Only in Gainesville.', 'That is a real {it}!'],
+  cheer: ['GO {IT}!', 'Do a kickflip!', 'Ten out of ten!', 'YES! Again!', 'Best. Campus. Ever.', 'Look at it GO!'],
   film: ['This is going online.', 'Nobody will believe this.', 'Keep rolling!', 'Did I get that? I got that!', 'So many views.', 'Hold still! No, do not!'],
   dodge: ['Whoa!', 'Yikes!', 'Excuse YOU!', 'Coming through, I guess!', 'Hey, my notes!', 'Eep!'],
   teacher: ['Not on my syllabus!', 'Class dismissed!', 'Is it enrolled?', 'That is extra credit.', 'Helmet! Wear a helmet!', 'This is going in my lecture.'],
+};
+const OWN = {
+  big: {
+    flee: ['It is the size of my CAR!', 'So much gator!'], gawk: ['That poor board.', 'They come in THAT size?'], cheer: ['Ten! Twelve! Whatever you want!'], dodge: ['Wide load!'],
+  },
+  little: {
+    flee: ['It is a baby! Where is its MOTHER?'], gawk: ['It is so SMALL.', 'Is it even allowed out?'], cheer: ['Tiny gator! Big air!'],
+  },
+  possum: {
+    flee: ['It HISSED at me!'], gawk: ['Why is it up at this hour?', 'Is it... all right?'], cheer: ['GO, TRASH CAT!'], teacher: ['Nocturnal, my foot.'],
+  },
+  turtle: {
+    flee: ['How is it FASTER than me?'], gawk: ['I was just passed by a turtle.', 'Slow and steady, sure.'], cheer: ['Shell yeah!'], teacher: ['There is a fable about this.'],
+  },
+  armadillo: {
+    flee: ['It has ARMOR!'], gawk: ['Is that a football?', 'Who dressed it for war?'], cheer: ['Roll on, little tank!'],
+  },
+  iguana: {
+    flee: ['DRAGON! Small dragon!'], gawk: ['Somebody lost a pet.', 'Its hair is better than mine.'], cheer: ['GO, TINY DRAGON!'],
+  },
+  snake: {
+    flee: ['Where are its FEET?!'], gawk: ['How is it pushing?', 'It has no knees. NO KNEES.'], cheer: ['Look! No hands!'], teacher: ['Physics would like a word.'],
+  },
 };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -160,7 +187,7 @@ export class Crowd {
   say(p, kind, d) {
     if (this.quiet > 0 || d > 15 || this.random() > 0.55) return;
     this.quiet = 0.9;
-    this.said.push({ who: p, text: this.pick(p.teacher && this.random() < 0.6 ? LINES.teacher : LINES[kind]), kind });
+    this.said.push({ who: p, text: quip(this.random, p.teacher && this.random() < 0.6 ? 'teacher' : kind, this.star, LINES, OWN), kind });
   }
 
   // A big trick landed: whoever is watching goes wild.
@@ -176,6 +203,7 @@ export class Crowd {
   update(dt, sk, live = true) {
     this.time += dt;
     this.quiet -= dt;
+    this.star = sk.ride;
     this.budget = 1; // one new route a frame keeps the frame short
     this.hype = Math.max(0, this.hype - dt);
     if (live && (sk.combo.length >= 3 || (sk.trick && sk.trick.type === 'special'))) this.hype = Math.max(this.hype, 2.4);
@@ -197,8 +225,8 @@ export class Crowd {
 
   // Would the gator, carrying on as it is, run into them within the second?
   threatened(p, sk, d) {
-    if (sk.pos.y > p.y + 1.95 || sk.pos.y + GATOR_TALL < p.y) return false;
-    if (d < 1.65) return true;
+    if (sk.pos.y > p.y + 1.95 || sk.pos.y + tall(sk) < p.y) return false;
+    if (d < room(sk) + 0.5) return true;
     if (d > 16) return false;
     const [vx, vz] = travel(sk);
     const v2 = vx * vx + vz * vz;
@@ -206,7 +234,7 @@ export class Crowd {
     const rx = p.x - sk.pos.x;
     const rz = p.z - sk.pos.z;
     const t = (rx * vx + rz * vz) / v2;
-    return t > 0 && t < 0.72 && Math.hypot(rx - vx * t, rz - vz * t) < 1.35;
+    return t > 0 && t < 0.72 && Math.hypot(rx - vx * t, rz - vz * t) < room(sk) + 0.2;
   }
 
   // Jump for it: sideways if there is room, straight up and over if there is not.
@@ -218,8 +246,9 @@ export class Crowd {
     const along = speed > 1 ? Math.atan2(vx, vz) : Math.atan2(rx, rz);
     const side = (rx * vz - rz * vx) * (speed > 1 ? 1 : 0) >= 0 ? 1 : -1;
     const turns = speed > 1 ? [1.57, 1.2, 1.95, 0.8, -1.57, -1.2, 2.4] : [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+    const clear = room(sk);
     let to = null;
-    [2.3, 1.7].some((far) => turns.some((turn) => {
+    [clear + 1.15, clear + 0.55].some((far) => turns.some((turn) => {
       const a = along + turn * side;
       const x = p.x + Math.sin(a) * far;
       const z = p.z + Math.cos(a) * far;
@@ -460,14 +489,15 @@ export class Crowd {
   keepClear(p, sk) {
     const feet = p.y + p.lift;
     const height = 1.8 - p.duck * 0.7;
-    if (sk.pos.y >= feet + height || sk.pos.y + GATOR_TALL <= feet) return;
+    if (sk.pos.y >= feet + height || sk.pos.y + tall(sk) <= feet) return;
     const dx = p.x - sk.pos.x;
     const dz = p.z - sk.pos.z;
-    if (Math.hypot(dx, dz) >= CLEARANCE) return;
+    const clear = room(sk);
+    if (Math.hypot(dx, dz) >= clear) return;
     const out = Math.atan2(dx, dz);
     const found = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9].some((turn) => {
-      const x = sk.pos.x + Math.sin(out + turn) * (CLEARANCE + 0.02);
-      const z = sk.pos.z + Math.cos(out + turn) * (CLEARANCE + 0.02);
+      const x = sk.pos.x + Math.sin(out + turn) * (clear + 0.02);
+      const z = sk.pos.z + Math.cos(out + turn) * (clear + 0.02);
       const h = this.nav.footing(x, z);
       if (!(Math.abs(h - p.y) < 1.1)) return false;
       p.x = x;
@@ -477,6 +507,6 @@ export class Crowd {
     });
     if (found) {
       if (p.seat) this.standUp(p);
-    } else p.lift = sk.pos.y + GATOR_TALL + 0.05 - p.y;
+    } else p.lift = sk.pos.y + tall(sk) + 0.05 - p.y;
   }
 }
