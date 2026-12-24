@@ -9,9 +9,9 @@ import {
   chair, frame, pendant, sofa, storeys,
 } from '../interiors.js';
 import {
-  backdrop, bikeRack, bluePhone, busShelter, newsBoxes, perimeter, piece, scooters,
+  backdrop, bikeRack, bluePhone, busShelter, newsBoxes, perimeter, scooters,
 } from '../scenery.js';
-import { mulberry, spineTexture } from '../textures.js';
+import { spineTexture } from '../textures.js';
 import { E } from '../world.js';
 import {
   around, atlas, ball, blob, BLOCK, gator, HAND, lamplight, outline, printer, TYPED, words,

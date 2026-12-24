@@ -1,13 +1,13 @@
 // How the Florida Museum is dressed: each gallery with walls, light and a gate
 // of its own, made of whatever is inside it.
 import {
-  BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, ShaderMaterial, Vector2,
+  BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, Vector2,
 } from '../../vendor/three.module.min.js';
 import { Batch } from '../batch.js';
 import { flat, flatRoof, place } from '../buildings.js';
 import { frame, pendant } from '../interiors.js';
 import {
-  backdrop, bikeRack, boardwalk, newsBoxes, perimeter, piece, timber,
+  backdrop, bikeRack, newsBoxes, perimeter, piece, timber,
 } from '../scenery.js';
 import { mulberry, rippleTexture } from '../textures.js';
 import { surface } from '../water.js';
@@ -341,16 +341,6 @@ const DRAW = {
       words(g, 'Shark teeth 50 cents. Real ones, 51.', gw / 2, 56, 17, '#e3cf9c');
     });
   },
-  donations({ m, prints }, { w, d, top }) {
-    m.wood.box(-w / 2, 0, -d / 2, w / 2, 0.5, d / 2, 0.6);
-    m.pane.box(-w / 2 + 0.03, 0.5, -d / 2 + 0.03, w / 2 - 0.03, top, d / 2 - 0.03);
-    for (let i = 0; i < 16; i += 1) m.steel.tube([[-0.2 + ((i * 0.13) % 0.4), 0.5, -0.2 + ((i * 0.17) % 0.4), 0.05], [-0.2 + ((i * 0.13) % 0.4), 0.52 + (i % 3) * 0.02, -0.2 + ((i * 0.17) % 0.4), 0.05]], 7, i % 3 ? BRASS : 1);
-    m.paint.tube([[0.1, 0.62, 0.1, 0.07], [0.17, 0.64, 0.1, 0.07]], 10, [0.9, 0.86, 0.7]);
-    prints.lay([[w / 2, 0.1, -d / 2 - 0.01], [-w / 2, 0.1, -d / 2 - 0.01], [-w / 2, 0.44, -d / 2 - 0.01], [w / 2, 0.44, -d / 2 - 0.01]], w, 0.34, (g, gw) => {
-      words(g, 'DONATIONS', gw / 2, 12, 11, '#f4ead2', { font: BLOCK });
-      words(g, 'Who put a wheel in', gw / 2, 26, 9, '#e3cf9c');
-    });
-  },
   plinth({ m, prints }, { w, d, top }) {
     const [hw, hd] = [w / 2, d / 2];
     m.stone.box(-hw, 0, -hd, hw, top, hd, [0.5, 0.36, 0.25]);
@@ -541,8 +531,13 @@ function wallOfWings({ m, prints }) {
       for (let cx = step / 2; cx < gw; cx += step) {
         const near = big(x0 + cx / 100, y0 + h - cy / 100);
         const k = ((cx * 7 + cy * 3) % 5) / 5;
-        const [color, edge] = near < 0.72 ? [['#2f7fd0', '#3f93dc', '#2a6cc0'][Math.floor(k * 3)], '#16202c']
-          : near < 1 ? ['#23303a', '#131a20'] : [['#d8a24a', '#c9b48a', '#c4793a', '#b9a27c', '#dcc38c'][Math.floor(k * 5)], '#8a6a44'];
+        const [color, edge] = near < 0.72 ? [['#1f66b8', '#2a78c8', '#1c58a4'][Math.floor(k * 3)], '#101a26']
+          : near < 1 ? ['#1a242c', '#0d1216'] : [['#d8a24a', '#c9b48a', '#c4793a', '#b9a27c', '#dcc38c'][Math.floor(k * 5)], '#8a6a44'];
+        // Mounted on dark card where the big one is, or it is lost from the door.
+        if (near < 1) {
+          g.fillStyle = near < 0.72 ? '#6f9cc4' : '#33424f';
+          g.fillRect(cx - step / 2, cy - step / 2, step, step);
+        }
         butterfly(g, cx, cy, 11.5, color, edge);
       }
     }

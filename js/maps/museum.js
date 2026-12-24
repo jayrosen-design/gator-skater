@@ -351,6 +351,9 @@ const BLUES = ['#a5854e', '#2f5866', '#467682', '#7da3a2'];
 
 function plaza({ text, disc }, river) {
   river([-9.6, -60.6, 9.6, -30], BLUES);
+  text('MEGALODON', -50, -45.4, 0.95, 0, '#ead9b4');
+  text('×58', -50, -43.9, 0.95, 0, '#ead9b4');
+  text('SAND DOLLAR ×125', 50, -38.4, 0.9, 0, '#5f4526');
   // Rivers of the state, in the order you would get wet.
   [['SUWANNEE', -52], ['SANTA FE', -44.8], ['ICHETUCKNEE', -39.2]].forEach(([name, z], i) => text(name, i % 2 ? -3.6 : 3.6, z, 0.62, Math.PI, '#8a6a3a'));
   [[-5, -32.6], [5, -32.6]].forEach(([x, z]) => disc(x, z, 0.16, '#b89150'));
@@ -503,12 +506,31 @@ function southHalls({
   // South Florida at low tide: dry sand, then ripples, then mud with crab holes.
   rect(20, 4, 40, 34, 'rgba(236,206,150,0.72)');
   shape([[20, 22.8], [25, 23.8], [30, 22.6], [35, 24], [40, 23], [40, 34], [20, 34]], 'rgba(150,120,82,0.5)');
-  shape([[20, 28.6], [27, 29.4], [33, 28.6], [40, 29.6], [40, 34], [20, 34]], 'rgba(92,74,54,0.6)');
+  shape([[20, 28.6], [27, 29.4], [33, 28.6], [40, 29.6], [40, 34], [20, 34]], 'rgba(112,88,62,0.5)');
   for (let i = 0; i < 26; i += 1) {
     const z = 5 + i * 0.95;
     line(Array.from({ length: 21 }, (_, k) => [20 + k, z + Math.sin(k * 1.1 + i * 0.8) * 0.16]), 0.07, i > 18 ? 'rgba(48,38,28,0.4)' : 'rgba(150,118,76,0.35)');
   }
   for (let i = 0; i < 40; i += 1) disc(20.6 + ((i * 6.1) % 19), 29.4 + ((i * 2.3) % 4.2), 0.07, '#2c2219');
+  // The tide left puddles of sky, and a heron went from one to the next.
+  [[24.4, 30.6, 1.5, 0.6], [33.6, 31.6, 2, 0.7], [37, 29.8, 1, 0.45], [28.6, 24, 1.4, 0.4]].forEach(([x, z, w, d]) => {
+    const pool = (k) => Array.from({ length: 22 }, (_, i) => {
+      const a = (i / 22) * Math.PI * 2;
+      const wob = k * (1 + 0.14 * Math.sin(a * 3 + x));
+      return [x + Math.cos(a) * w * wob, z + Math.sin(a) * d * wob];
+    });
+    shape(pool(1.07), 'rgba(58,46,36,0.6)');
+    shape(pool(1), '#8f8a70');
+    // Broken light off the sunset on the wall.
+    for (let i = 0; i < 9; i += 1) {
+      const [u, v, l] = [((i * 0.37) % 1) - 0.5, ((i * 0.23) % 1) - 0.5, 0.1 + ((i * 0.31) % 0.2)];
+      line([[x + u * w - l, z + v * d], [x + u * w + l, z + v * d]], 0.05, 'rgba(240,190,130,0.7)');
+    }
+  });
+  for (let i = 0; i < 17; i += 1) {
+    const [x, z] = [25.6 + i * 0.62, 32.4 - Math.sin(i * 0.24) * 1.9 + (i % 2) * 0.3];
+    [-0.5, 0, 0.5, 3.1].forEach((a) => line([[x, z], [x + Math.cos(a) * 0.26, z + Math.sin(a) * 0.26]], 0.05, 'rgba(44,32,22,0.75)'));
+  }
   river([20, 4, 40, 34], ['#e6d3a6', '#6f9f98', '#93b9ac', '#bcd3c0']);
   // Rainforest: wet earth under everything that is not paved.
   const EARTH = 'rgba(50,38,24,0.86)';
