@@ -2,13 +2,18 @@
 // round the level: [x, z, what to do there], where the act is 'lip' (ride up
 // it and throw something), 'hop' (jump off the end) or 'grind' (get on here).
 import { Skater } from './skater.js';
+import { quip } from './talk.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const STICKS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 const LINES = {
-  cheer: ['Now that is swamp style.', 'Do it again, cousin!', 'I felt that in my scales.', 'Cold blood, hot tricks.', 'Teach me that one!'],
-  pass: ['On your tail!', 'Coming through!', 'Belly down, cousin.', 'Mind the slime.', 'Race you to the pool.'],
+  cheer: ['Now that is swamp style.', 'Do it again, {pal}!', 'I felt that in my scales.', 'Cold blood, hot tricks.', 'Teach me that one!'],
+  pass: ['On your tail!', 'Coming through!', 'Belly down, {pal}.', 'Mind the slime.', 'Race you to the pool.'],
   bail: ['I meant to do that.', 'My tail broke the fall.', 'Tell nobody.'],
+};
+
+const GATOR = {
+  kind: 'gator', look: undefined, name: 'The Gator', size: 1,
 };
 
 export class Rider {
@@ -147,12 +152,20 @@ export class Riders {
   constructor(world, specs, random = Math.random) {
     this.random = random;
     this.world = world;
+    this.specs = specs;
     this.list = specs.map((spec, i) => Object.assign(new Rider(world, spec, random), { id: i, lift: -1 }));
     this.said = [];
     this.quiet = 4;
   }
 
+  // Nobody meets themselves out here: if the player is one of the locals today,
+  // The Gator skates that line instead.
+  welcome({ name }) {
+    this.list.forEach((r, i) => Object.assign(r, this.specs[i], this.specs[i].name === name && GATOR));
+  }
+
   update(dt, player, crowd = []) {
+    this.guest = player.ride;
     const others = [player.pos, ...this.list.map((r) => r.sk.pos), ...crowd];
     this.quiet -= dt;
     this.list.forEach((r) => {
@@ -167,8 +180,7 @@ export class Riders {
   }
 
   say(who, kind) {
-    const list = LINES[kind];
-    this.said.push({ who, text: list[Math.floor(this.random() * list.length)] });
+    this.said.push({ who, text: quip(this.random, kind, this.guest, LINES) });
     this.quiet = 5;
   }
 

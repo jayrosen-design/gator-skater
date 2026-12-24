@@ -474,7 +474,8 @@ export class Sound {
       v.out.connect(v.end);
     }
     v.end.connect(FLAT.has(type) ? this.sfx : this.air);
-    SOUNDS[type](v, e.x === undefined && this.sk ? this.detail(e) : e);
+    const ride = this.sk ? this.sk.ride : undefined;
+    SOUNDS[type](v, { ...(e.x === undefined && this.sk ? this.detail(e) : e), ride });
     this.voices.push(v);
     if (type === 'bank' || type === 'bail') this.chain = 0;
     if (BIG.has(type) || e.kind === 'special') this.bow();

@@ -8,9 +8,13 @@ const GRAVITY = 19;
 const VERT_GRAVITY = 15.5;
 const MAX_SPEED = 17;
 const HEADROOM = 0.9;
+const KERB = 0.32; // the tallest step it rolls up: anything higher is a wall
 const NOSE = 0.75; // how far the snout and the shoulders are from the middle
 const SHOULDER = 0.42;
 const UP = new Vector3(0, 1, 0);
+const HALF_TURN = new Quaternion(0, 1, 0, 0);
+const TURN_RATE = 1 - Math.exp(-36 * STEP); // how fast what is drawn turns, in each of two stages
+const CATCH_UP = 28; // and how fast it makes up for a jump in position
 // Feet are numbered front left, front right, back left, back right.
 const HURRY = [[0, 3], [1, 2]];
 const CRUISE = [[0, 3], [3], [1, 2], [2]];
@@ -36,6 +40,8 @@ export const GRABS = {
 };
 export const DEATH_ROLL = { name: 'Death Roll', points: 2500, duration: 0.78 };
 const FLIP_TIME = 0.42;
+const DONE = 0.78; // how far round a flip has to be to land it
+const GRACE = 0.07; // seconds on the ground in which a trick may still be finished
 const STALE = [1, 0.8, 0.6, 0.4, 0.25];
 
 const stickDir = (x, y) => {
@@ -60,6 +66,12 @@ export class Skater {
     this.fwd = new Vector3(0, 0, 1);
     this.up = new Vector3(0, 1, 0);
     this.quat = new Quaternion();
+    this.lead = new Quaternion();
+    this.slip = new Vector3(); // from `pos` to where the body is drawn
+    this.slipVel = new Vector3();
+    this.body = new Vector3();
+    this.last = { pos: new Vector3(), quat: new Quaternion() };
+    this.view = { pos: new Vector3(), quat: new Quaternion() }; // draw it here
     this.safe = new Vector3();
     this.takeoff = new Vector3();
     this.surface = {};
@@ -93,8 +105,10 @@ export class Skater {
     this.stopKicking();
     this.sliding = false;
     this.rudder = 0;
+    this.skid = 0; // how far into a slide turn it is, 0 to 1
     this.pushPhase = 0;
     this.airTime = 0;
+    this.landed = -1;
     this.spin = 0;
     this.spinVel = 0;
     this.vert = null;
@@ -122,7 +136,7 @@ export class Skater {
     this.used = {};
     this.bestCombo = 0;
     this.world.sample(x, z, this.surface);
-    this.orient(1);
+    this.appear();
     this.events.length = 0;
   }
 
@@ -138,10 +152,17 @@ export class Skater {
     this.accumulator = Math.min(this.accumulator + dt, 0.1);
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
+      this.last.pos.copy(this.body);
+      this.last.quat.copy(this.quat);
       this.step(STEP);
+      this.follow(STEP);
       this.edge = {};
     }
-    this.orient(1 - Math.exp(-18 * dt));
+    // Between the last two steps, by as much of the next one as has gone by.
+    const { view, last } = this;
+    const k = this.accumulator / STEP;
+    view.pos.lerpVectors(last.pos, this.body, k);
+    view.quat.slerpQuaternions(last.quat, this.quat, k);
     this.switchYaw = damp(this.switchYaw, 0, 9, dt);
   }
 
@@ -175,13 +196,42 @@ export class Skater {
     } else this.speed *= 0.3;
   }
 
-  // Smoothed render orientation: x right-handed from up × forward.
-  orient(k) {
+  // The way up and forward say, x right-handed from up × forward.
+  facing() {
     v1.crossVectors(this.up, this.fwd).normalize();
     v2.crossVectors(this.fwd, v1);
     m1.makeBasis(v1, v2, this.fwd);
-    q1.setFromRotationMatrix(m1);
-    this.quat.slerp(q1, k);
+    return q1.setFromRotationMatrix(m1);
+  }
+
+  // Somewhere else altogether: nothing to glide from.
+  appear() {
+    this.slip.set(0, 0, 0);
+    this.slipVel.set(0, 0, 0);
+    this.quat.copy(this.facing());
+    this.lead.copy(this.quat);
+    this.body.copy(this.pos);
+    [this.last, this.view].forEach((v) => {
+      v.pos.copy(this.pos);
+      v.quat.copy(this.quat);
+    });
+  }
+
+  // What is drawn turns after the heading, and glides over any sudden shift.
+  follow(dt) {
+    const { slip, slipVel } = this;
+    this.quat.slerp(this.lead.slerp(this.facing(), TURN_RATE), TURN_RATE);
+    slipVel.multiplyScalar(1 - 2 * CATCH_UP * dt).addScaledVector(slip, -CATCH_UP * CATCH_UP * dt);
+    slip.addScaledVector(slipVel, dt);
+    this.body.copy(this.pos).add(slip);
+  }
+
+  // Rolling tail first: the heading turns about at once, and the body swings
+  // round after it.
+  turnAbout() {
+    this.fwd.negate();
+    this.switchYaw += Math.PI;
+    [this.quat, this.lead, this.last.quat].forEach((q) => q.multiply(HALF_TURN));
   }
 
   step(dt) {
@@ -193,6 +243,8 @@ export class Skater {
     // Quicker to straighten up or turn back than to lean in.
     this.steer = damp(this.steer, this.input.x, this.input.x * this.steer <= 0 ? 20 : 13, dt);
     this.readFlick(dt);
+    if (this.edge.jumpDown) this.crouch = 0;
+    if (this.mode !== 'bail') this.readTricks(dt);
     if (this.mode === 'ground') this.stepGround(dt);
     else if (this.mode === 'air') this.stepAir(dt);
     else if (this.mode === 'grind') this.stepGrind(dt);
@@ -237,8 +289,9 @@ export class Skater {
     // Past a lean, the tail goes down on the inside of the bend and pulls it tighter.
     const dig = flat && !this.manual ? Math.max(0, Math.abs(this.steer) - 0.4) / 0.6 : 0;
     this.rudder = damp(this.rudder, Math.sign(this.steer) * dig, 9, dt);
-    if (this.sliding) grip *= 2.1;
-    else grip *= 1 + Math.abs(this.rudder) * 0.3;
+    this.skid = damp(this.skid, this.sliding ? 1 : 0, 16, dt);
+    const dug = 1 + Math.abs(this.rudder) * 0.3;
+    grip *= dug + (2.1 - dug) * this.skid;
     this.fwd.applyAxisAngle(up, -this.steer * grip * ride.turn * dt);
 
     const { solid } = this.surface;
@@ -268,11 +321,12 @@ export class Skater {
       if (flat) this.speed = 0;
       else {
         this.speed = -this.speed;
-        this.fwd.negate();
-        this.switchYaw += Math.PI;
+        this.turnAbout();
       }
     }
 
+    // Pressed a touch late, just after coming down beside or on top of a rail.
+    if (this.edge.grindDown && this.time - this.landed < 0.12 && this.tryGrind()) return;
     if (this.manual) this.stepManual(dt);
     else if (this.wantsManual(true)) this.startManual();
     if (this.mode !== 'ground') return;
@@ -292,7 +346,7 @@ export class Skater {
       v1.z = Math.max(b.z0, Math.min(b.z1, v1.z));
       this.world.sample(v1.x, v1.z, this.probe);
     }
-    if (s.h - v1.y > 0.32) {
+    if (s.h - v1.y > KERB) {
       const [nx, nz] = World.sideNormal(s.solid, this.pos.x, this.pos.z);
       if (this.bounce(nx, nz)) return;
       // Glancing: carry on along the wall, a hair off it.
@@ -300,7 +354,9 @@ export class Skater {
       v1.x += nx * 0.01;
       v1.z += nz * 0.01;
       this.world.sample(v1.x, v1.z, this.probe);
-      if (s.h - v1.y > 0.32) {
+      if (s.h - v1.y > KERB) {
+        // Into another one: that makes a corner, and the way is out of it.
+        if (this.bounce(...World.sideNormal(s.solid, this.pos.x, this.pos.z))) return;
         v1.copy(this.pos);
         this.world.sample(v1.x, v1.z, this.probe);
       }
@@ -310,7 +366,8 @@ export class Skater {
         v2.copy(v1).addScaledVector(this.fwd, reach);
         if (this.outOfBounds(v2) && this.bounce(...this.boundsNormal(v2))) return;
         const nose = this.world.sample(v2.x, v2.z, this.nose);
-        if (this.standsUp(nose, v2.y) && nose.solid !== s.solid && this.hitSolid(nose.solid)) return;
+        // Coming down a slope, the ground ahead levels out: that is no wall.
+        if (this.standsUp(nose, Math.max(v1.y, v2.y), reach) && nose.solid !== s.solid && this.hitSolid(nose.solid)) return;
         this.squeeze(v1);
       }
       this.world.sample(v1.x, v1.z, this.probe);
@@ -330,6 +387,7 @@ export class Skater {
       this.enterAir(wasQuarter ? this.surface.solid : null);
       return;
     }
+    if (Math.abs(s.h - v1.y) > 0.03) this.slip.y += v1.y - s.h; // over a kerb
     this.pos.set(v1.x, s.h, v1.z);
     this.setUp(v2, true);
     this.swapSurface();
@@ -407,22 +465,27 @@ export class Skater {
     return out.sort((m, n) => n[0] - m[0])[0].slice(1);
   }
 
-  // Is this sample the side of something, too tall to roll over from height y?
-  standsUp(p, y) {
-    return p.solid !== null && p.solid.type === 'box' && p.h - y > 0.35;
+  // Is this sample, `far` off, the side of something too tall to roll up from
+  // height y? A ramp may be as high as its slope takes it.
+  standsUp(p, y, far) {
+    return p.solid !== null && p.h - y > KERB + (far * Math.sqrt(1 - p.ny * p.ny)) / p.ny;
   }
 
   // Keeps the shoulders out of walls: eases `p` away from any on either side.
   squeeze(p) {
     const { fwd, world, nose } = this;
-    const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y);
+    const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y, Math.abs(k));
     const wide = SHOULDER * this.ride.reach;
     const left = beside(wide);
     if (left === beside(-wide)) return;
+    // Leaning on it: slide along, not round until the snout is in it.
+    if (this.steer * (left ? -1 : 1) > 0) fwd.applyAxisAngle(this.up, this.steer * 12 * STEP);
     const k = left ? -0.05 : 0.05;
     const x = p.x + fwd.z * k;
     const z = p.z - fwd.x * k;
     if (Math.abs(world.sample(x, z, nose).h - p.y) < 0.1) {
+      this.slip.x += p.x - x;
+      this.slip.z += p.z - z;
       p.x = x;
       p.z = z;
     }
@@ -441,7 +504,7 @@ export class Skater {
       v3.set(pos.x + dx * d, 0, pos.z + dz * d);
       if (this.outOfBounds(v3)) return d;
       const { h, solid } = world.sample(v3.x, v3.z, nose);
-      if ((!solid || solid.type === 'box') && h - floor > 0.32) return d;
+      if (this.standsUp(nose, floor, 0.5)) return d;
       if (!solid && world.isWater(v3.x, v3.z)) return d;
       floor = h;
     }
@@ -473,7 +536,7 @@ export class Skater {
     if (into > -0.02) return false;
     const { lastWall: w } = this;
     const corner = this.time - w.t < 0.25 && nx * w.nx + nz * w.nz < 0.7;
-    const hard = into < (corner ? -0.3 : -0.8);
+    const hard = into < (corner ? -0.3 : -0.87);
     w.t = this.time;
     w.nx = nx;
     w.nz = nz;
@@ -484,13 +547,17 @@ export class Skater {
       this.speed = Math.max(2.5, this.speed * 0.4);
       this.manual = null;
       this.bank();
-    } else {
-      this.fwd.x -= nx * into * 1.05;
-      this.fwd.z -= nz * into * 1.05;
-      this.speed *= 1 + into * 0.5;
+      this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
+      return true;
     }
+    // What is drawn takes the corner off the turn.
+    this.slipVel.addScaledVector(this.fwd, this.speed);
+    this.fwd.x -= nx * into * 1.05;
+    this.fwd.z -= nz * into * 1.05;
     this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
-    return hard;
+    this.speed *= 1 - into * into * 0.5;
+    this.slipVel.addScaledVector(this.fwd, -this.speed);
+    return false;
   }
 
   // How hard an ollie goes, for as long as it has been wound up.
@@ -516,6 +583,7 @@ export class Skater {
   enterAir(quarter) {
     this.mode = 'air';
     this.airTime = 0;
+    this.grace = GRACE;
     this.spin = 0;
     this.spinVel = 0;
     this.airTricks = [];
@@ -536,11 +604,13 @@ export class Skater {
       const dx = this.pos.x - quarter.x;
       const dz = this.pos.z - quarter.z;
       const over = dx * quarter.sin + dz * quarter.cos - (quarter.d / 2 - 0.12);
+      this.slip.add(this.pos);
       if (over > 0) {
         this.pos.x += ox * over;
         this.pos.z += oz * over;
       }
       this.pos.y = Math.max(this.pos.y, this.world.sample(this.pos.x, this.pos.z, {}).h + 0.02);
+      this.slip.sub(this.pos);
       this.vert = quarter;
       v2.set(ox * 0.995, 0.1, oz * 0.995).normalize();
       this.setUp(v2);
@@ -560,9 +630,9 @@ export class Skater {
         const { power } = this;
         vel.y = Math.max(vel.y, 0) + (this.vert ? power * 0.42 : power);
         this.jumped = true;
+        this.crouch = 0;
         this.emit('ollie', { power });
       } else this.popBuffer = 0.15; // a touch early: pop on landing instead
-      this.crouch = 0;
     }
 
     this.stepSpin(dt);
@@ -601,13 +671,25 @@ export class Skater {
         s = this.world.sample(v1.x, v1.z, this.probe);
       }
       if (v1.y <= s.h) {
+        this.slip.y += Math.min(0, pos.y - s.h); // up on to something
         this.pos.set(v1.x, s.h, v1.z);
         if (this.overWater(v1, s)) this.splash();
-        else this.land(s);
+        else if (!this.nearlyDone(dt)) this.land(s);
         return;
       }
     }
     pos.copy(v1);
+  }
+
+  // Touching down with a trick a few hundredths short of done: skim along until
+  // it is.
+  nearlyDone(dt) {
+    const { trick } = this;
+    this.grace -= dt;
+    if (!trick || this.grace <= 0) return false;
+    if (trick.type === 'grab') return this.input.grab && !trick.out;
+    const left = trick.duration * DONE - trick.t;
+    return left > 0 && left <= this.grace;
   }
 
   overWater(p, s) {
@@ -650,6 +732,8 @@ export class Skater {
     const lx = (p.x - q.x) * q.cos - (p.z - q.z) * q.sin;
     const over = Math.abs(lx) - (q.w / 2 - 0.4);
     if (over > 0) {
+      this.slip.x += Math.sign(lx) * over * q.cos;
+      this.slip.z -= Math.sign(lx) * over * q.sin;
       p.x -= Math.sign(lx) * over * q.cos;
       p.z += Math.sign(lx) * over * q.sin;
       const lateral = this.vel.x * q.cos - this.vel.z * q.sin;
@@ -685,16 +769,28 @@ export class Skater {
     this.fwd.applyAxisAngle(this.up, clamp(angle * rate, -rate, rate) * dt);
   }
 
-  stepTricks(dt) {
+  // A trick pressed a moment too soon waits its turn.
+  readTricks(dt) {
     const { edge, input: inp } = this;
-    const dir = stickDir(inp.x, inp.y);
+    if (this.trickQueue) {
+      this.trickQueue.t -= dt;
+      if (this.trickQueue.t <= 0) this.trickQueue = null;
+    }
+    const early = this.mode !== 'air';
+    const queue = (type, t) => {
+      this.trickQueue = {
+        type, t, early, dir: stickDir(inp.x, inp.y),
+      };
+    };
     if (edge.specialDown || (edge.flipDown && inp.grab) || (edge.grabDown && inp.flip)) {
-      if (this.hot) this.trickQueue = { type: 'special', t: 0.35 };
-      else if (!edge.specialDown) this.trickQueue = { type: edge.flipDown ? 'flip' : 'grab', dir, t: 0.25 };
-    } else if (edge.flipDown) this.trickQueue = { type: 'flip', dir, t: 0.25 };
-    else if (edge.grabDown) this.trickQueue = { type: 'grab', dir, t: 0.25 };
+      if (this.hot) queue('special', 0.35);
+      else if (!edge.specialDown) queue(edge.flipDown ? 'flip' : 'grab', 0.25);
+    } else if (edge.flipDown) queue('flip', 0.25);
+    else if (edge.grabDown) queue('grab', 0.25);
+  }
 
-    const { trick } = this;
+  stepTricks(dt) {
+    const { input: inp, trick } = this;
     if (trick) {
       trick.t += dt;
       if (trick.type === 'grab') {
@@ -711,10 +807,9 @@ export class Skater {
       }
     }
 
+    // One pressed before take-off counts for a jump, not for rolling off a kerb.
     const q = this.trickQueue;
-    if (!q) return;
-    q.t -= dt;
-    if (!this.trick) {
+    if (q && !this.trick && (!q.early || this.jumped || this.vert)) {
       if (q.type === 'flip') {
         this.trick = {
           type: 'flip', def: FLIPS[q.dir], t: 0, duration: FLIP_TIME,
@@ -733,7 +828,7 @@ export class Skater {
       }
       if (this.trick) this.emit('trick', { name: this.trick.def.name, kind: this.trick.type });
       this.trickQueue = null;
-    } else if (q.t <= 0) this.trickQueue = null;
+    }
   }
 
   // Credit the spin of this air: it multiplies whatever was thrown during it.
@@ -783,7 +878,7 @@ export class Skater {
     this.swapSurface();
 
     let reason = null;
-    if (trick && trick.type !== 'grab' && trick.t / trick.duration < 0.78) reason = 'Too slow on the flip';
+    if (trick && trick.type !== 'grab' && trick.t / trick.duration < DONE) reason = 'Too slow on the flip';
     else if (trick && trick.type === 'grab' && !trick.out && this.input.grab) reason = 'Let go of the board';
     else if (Math.abs(align) < 0.55 && speed > 3.5) reason = 'Landed sideways';
     else if (upright < 0.15 && !wasVert) reason = 'Landed upside down';
@@ -797,16 +892,14 @@ export class Skater {
       if (trick.type === 'special') this.special = Math.max(0, this.special - 0.5);
     }
     this.trick = null;
-    if (align < 0) {
-      this.fwd.negate();
-      this.switchYaw += Math.PI;
-    }
+    if (align < 0) this.turnAbout();
     // Lined up with the travel, a landing gives a little speed; crooked, it costs some.
     const clean = this.airTime > 0.6 && Math.abs(align) > 0.98 && speed > 4;
     this.speed = Math.min(speed, MAX_SPEED * this.ride.top);
     if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14 * this.ride.top));
     else if (Math.abs(align) < 0.8 && speed > 3.5) this.speed *= 0.75;
     this.mode = 'ground';
+    this.landed = this.time;
     this.emit('land', { impact, clean });
     this.settleAir();
     if (this.wantsManual(false)) this.startManual();
@@ -867,8 +960,13 @@ export class Skater {
     }
     this.trick = null;
     this.trickQueue = null;
-    this.pos.set(r.a[0] + r.dir[0] * s, r.a[1] + r.dir[1] * s, r.a[2] + r.dir[2] * s);
-    this.settleAir();
+    this.slip.add(pos);
+    pos.set(r.a[0] + r.dir[0] * s, r.a[1] + r.dir[1] * s, r.a[2] + r.dir[2] * s);
+    this.slip.sub(pos);
+    // It swings on to the rail with the speed it came with, but not down through it.
+    this.slipVel.add(vel).addScaledVector(heading, -speed);
+    this.slipVel.y = Math.max(this.slipVel.y, -CATCH_UP * Math.max(0, this.slip.y));
+    if (this.mode === 'air') this.settleAir();
     const chained = this.combo.some((e) => e.rail === r);
     const entry = this.addTrick(names[style], chained ? 25 : 100);
     entry.rail = r;
@@ -925,7 +1023,7 @@ export class Skater {
     }
     // The rail runs into a wall: hop back off it.
     const ahead = this.world.sample(this.pos.x + g.heading.x * NOSE * this.ride.reach, this.pos.z + g.heading.z * NOSE * this.ride.reach, this.nose);
-    if (this.standsUp(ahead, this.pos.y + 0.55)) {
+    if (this.standsUp(ahead, this.pos.y + 0.55, NOSE)) {
       this.leaveRail();
       this.vel.set(-g.heading.x * 2.5, 2.4, -g.heading.z * 2.5);
       this.emit('bonk', { force: this.speed });
@@ -969,6 +1067,9 @@ export class Skater {
     g.sign = s < next.len / 2 ? 1 : -1;
     g.s = g.sign > 0 ? 0 : next.len;
     g.heading.set(next.dir[0] * g.sign, 0, next.dir[2] * g.sign).normalize();
+    this.slip.add(pos);
+    pos.fromArray(g.sign > 0 ? next.a : next.b);
+    this.slip.sub(pos);
     return true;
   }
 
@@ -1048,6 +1149,7 @@ export class Skater {
   bail(reason) {
     this.mode = 'bail';
     this.bailTime = 0;
+    this.eager = 0;
     this.manual = null;
     this.trick = null;
     this.trickQueue = null;
@@ -1078,25 +1180,30 @@ export class Skater {
     }
     const wet = this.overWater(v1, s);
     if (v1.y <= s.h) {
+      if (!wet) this.slip.y += Math.min(0, pos.y - s.h);
       v1.y = wet ? Math.max(v1.y, -0.45) : s.h;
       vel.y = !wet && Math.abs(vel.y) > 3 ? -vel.y * 0.3 : Math.max(vel.y, wet ? -1.2 : 0);
     }
     pos.copy(v1);
     v2.copy(this.up).lerp(UP, 1 - Math.exp(-6 * dt)).normalize();
     this.setUp(v2);
-    // Mash the jump button to get up sooner.
-    if (this.bailTime > 1.35 || (this.bailTime > 0.65 && this.edge.jumpDown)) this.recover();
+    // Press jump to get up sooner.
+    if (this.edge.jumpDown) this.eager = 0.3;
+    this.eager -= dt;
+    if (this.bailTime > 1.35 || (this.bailTime > 0.65 && this.eager > 0)) this.recover();
   }
 
   recover() {
     this.world.sample(this.pos.x, this.pos.z, this.surface);
     const wet = this.overWater(this.pos, this.surface);
+    this.slip.add(this.pos);
     if (wet || this.surface.ny < 0.97 || this.surface.h > this.world.grade + 3) {
       if (wet) this.fwd.copy(this.safe).sub(this.pos); // set off away from the water
       this.pos.copy(this.safe);
       this.world.sample(this.pos.x, this.pos.z, this.surface);
     }
     this.pos.y = this.surface.h;
+    this.slip.sub(this.pos);
     this.up.copy(UP);
     this.fwd.y = 0;
     if (this.fwd.lengthSq() < 0.01) this.fwd.set(0, 0, 1);
@@ -1107,6 +1214,7 @@ export class Skater {
     }
     this.speed = 2;
     this.mode = 'ground';
+    if (this.slip.length() > 2) this.appear();
     this.emit('recover');
   }
 }

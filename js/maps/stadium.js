@@ -52,7 +52,7 @@ function build() {
   world.ramp(TUNNEL, -51, 8.4, 22, 0, G, N, { mat: 'concrete' });
   [-4.4, 4.4].forEach((k) => {
     world.box(TUNNEL + k, -47.65, 0.8, 19.3, G + 9, { look: 'tunnel' });
-    world.ledge(TUNNEL + k, -59.7, 0.8, 4.6, G + 0.45, { mat: 'wall', name: 'Tunnel Ledge' });
+    world.ledge(TUNNEL + k, -59.65, 0.8, 4.7, G + 0.45, { mat: 'wall', name: 'Tunnel Ledge' });
   });
   world.room('tunnel', TUNNEL - 4.8, -57.3, TUNNEL + 4.8, -38, G + 4.2, { bare: true });
 

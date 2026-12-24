@@ -126,6 +126,10 @@ class Game {
     this.who = chosen(this.save.data);
     this.gator = buildPlayer(this.who, this.tex, this.save.data.mine);
     this.sk.ride = this.who.ride;
+    if (this.riders) {
+      this.riders.welcome(this.who);
+      this.rides.dress();
+    }
     if (!old) return;
     if (old.root.parent) old.root.parent.add(this.gator.root);
     old.root.removeFromParent();
@@ -173,6 +177,7 @@ class Game {
     // Other skaters, fewer of them on small machines.
     const locals = this.map.riders || [];
     this.riders = new Riders(world, high ? locals : locals.filter((r, i) => r.rival || i % 3 < 2));
+    this.riders.welcome(this.who);
     this.rides = new Rides(this.riders.list, this.tex, high);
     this.actors.add(this.people.group, this.wheels.group, this.cast.group, this.rides.group);
     this.stage.scene.add(this.actors);
@@ -455,8 +460,8 @@ class Game {
       this.judge();
       if (session.over) this.finish();
     }
-    this.gator.root.position.copy(sk.pos);
-    this.gator.root.quaternion.copy(sk.quat);
+    this.gator.root.position.copy(sk.view.pos);
+    this.gator.root.quaternion.copy(sk.view.quat);
     this.gator.root.visible = this.mode !== 'title'; // the title screen has its own
     this.gator.update(sk, dt);
     if (this.struggle) this.thrash();
