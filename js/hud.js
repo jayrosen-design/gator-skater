@@ -73,13 +73,13 @@ const head = new Vector3();
 // A box drawn by hand, and the cross that goes through it.
 const BOX = '<svg viewBox="0 0 28 26" aria-hidden="true"><path d="M5 6.5 22.5 5 23 21.5 5.5 22.5 4.6 5.5"/><path d="M1.5 3.5 26 25M27 2 2.5 24.5"/></svg>';
 
-// Moves the focus to the nearest button in a direction.
+// Moves the focus to the nearest button in a direction, passing over any in `skip`.
 const HEADING = {
   left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1],
 };
-export function steer(root, dir) {
-  const list = [...root.querySelectorAll('button')].filter((b) => b.offsetParent);
+export function steer(root, dir, skip = null) {
   const here = document.activeElement;
+  const list = [...root.querySelectorAll('button, input')].filter((b) => b.offsetParent && (b === here || !skip || !skip.contains(b)));
   let to = list[0];
   if (list.includes(here)) {
     const middle = (el) => {
@@ -315,6 +315,7 @@ export class Hud {
       ['Skate again', () => this.game.startRun(run), true],
       [next.name, () => this.game.startRun(next)],
       ['Pick a spot', () => this.game.showTitle('spots')],
+      ['Your skater', () => this.game.showTitle('skaters')],
     ], {
       full: true, controls: false, look: caught ? 'over caught' : 'over', leave: () => this.game.showTitle('spots'),
     });

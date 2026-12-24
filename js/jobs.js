@@ -14,7 +14,7 @@ export const JOBS = {
       ask: 'I had five fish lined up for lunch. I blinked, and now they are all over the plaza. You have the speed. I have the patience. Deal?',
       thanks: 'Straight down the hatch!',
       time: 55,
-      fetch: fetch('fish', [[-37, 1.5, -30], [-14, 1.7, -34.6], [-20, 1.7, -8.3], [12, 1.5, -15], [26, 1.7, -34.6]]),
+      fetch: fetch('fish', [[-37, 1.5, -30], [-10.4, 1.7, -34.1], [-20, 1.7, -8.3], [12, 1.5, -15], [22.6, 1.9, -36.3]]),
     },
     {
       id: 'raccoon',
@@ -24,7 +24,7 @@ export const JOBS = {
       ask: 'Somebody left out a whole pizza. Then the wind got it. Six slices, and one blew right to the top of that scaffolding. These paws do not do heights.',
       thanks: 'Best trash day ever!',
       time: 75,
-      fetch: fetch('pizza', [[-45, 1.5, 34], [-34, 1.7, 24.6], [-46.6, 2.7, 8.6], [-50.4, 1.5, 14], [-28, 1.5, 34], [-56.5, 4.7, 7.4]]),
+      fetch: fetch('pizza', [[-45, 1.5, 34], [-24.4, 1.7, 27.6], [-46.6, 2.7, 8.6], [-50.4, 1.5, 14], [-28, 1.5, 34], [-56.5, 4.7, 7.4]]),
     },
     {
       id: 'crane',
@@ -48,7 +48,7 @@ export const JOBS = {
       ask: 'Caw! Shiny! Six sets of keys went missing from the tailgate. We did not take them. We would just very much like to have them.',
       thanks: 'Shiny! Shiny! Shiny!',
       time: 70,
-      fetch: fetch('keys', [[-28.4, 5.5, -60.6], [-34, 5.8, -64.6], [-50, 5.5, -46], [-57, 6, -36], [-51, 6, -24], [-49.6, 5.5, -10]]),
+      fetch: fetch('keys', [[-28.4, 5.5, -60.6], [-34, 5.8, -64.6], [-50, 5.5, -46], [-54, 6, -36], [-54, 6, -20], [-49.6, 5.5, -10]]),
     },
     {
       id: 'elder',
