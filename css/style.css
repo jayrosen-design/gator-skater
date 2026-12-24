@@ -586,6 +586,8 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 /* The smallest phones, on their side: two words a line on the buttons. */
 @container game (width < 740px) and (height < 480px) {
   .garage { grid-template-columns: minmax(0, 152px) minmax(0, 132px) minmax(0, 1fr); gap: 5px 7px; }
+  .skaters .gorow { flex-wrap: nowrap; gap: 5px; }
+  .skaters .gorow button { padding-inline: 14px; font-size: 19px; white-space: nowrap; }
   .garage .big { flex: 1 0 auto; padding-inline: 10px; font-size: 17px; white-space: nowrap; }
   .garage .gorow .alt { flex: 0 1 74px; padding: 7px 3px 4px; font-size: 13px; line-height: 1.1; white-space: normal; }
   .slot, .part { padding-inline: 8px; }
