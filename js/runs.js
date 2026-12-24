@@ -167,26 +167,26 @@ export const RUNS = [
     items: [
       ...put('book', [
         [2, 2.3, -30], // front steps
-        [-26, 2.4, -24], // school stairs
+        [-29.6, 2.4, -24], // school stairs
         [14, 2.4, -24], // hallway rail
         [30.4, 2.3, 4], // east hall hump
-        [39.4, 1.9, -8.5], // classroom desks
-        [-20, 2.1, 13], // reading table
-        [-9, 2.4, 25.6], // checkout desk
-        [15.4, 1.5, 24], // end of the stacks
-        [18.1, 1.3, 31], // between the shelves
+        [38.4, 1.9, -5.2], // desks in Room 104
+        [-20.6, 2.1, 4.6], // children's reading table
+        [-8.6, 2.4, 28.4], // checkout desk
+        [18, 2.1, 23.2], // map table
+        [20, 1.3, 31.7], // between the shelves
         [-25, 3.4, 38], // above the book return
       ]),
       ...put('coffee', [
         [-21, 2.3, -5], // on the counter
-        [-39.5, 2, -14.6], // patio table
+        [-41.5, 2, -15.6], // patio table
         [-10, 1.7, -21.4], // hallway bench
       ]),
       ...spell('NORMAN', [
         [-2.8, 2.1, 6], // the oak's west limb
         [11.8, 2.1, -5.4], // the oak's east limb
         [-53, 4.6, -53.6], // above the 13th Street quarter pipe
-        [50, 2.3, 24], // car park pyramid
+        [51, 2.3, 28.4], // car park pyramid
         [-1, 2.4, 50], // between the kickers
         [-58.4, 2.6, -10], // bank by the tunnel
       ]),
