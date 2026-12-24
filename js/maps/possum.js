@@ -52,7 +52,7 @@ function build() {
   });
   world.rail([14, G + 0.5, -19.6], [14, G + 0.5, -10.6], 'rail', 'Flat Bar');
   world.ledge(34.4, -14.6, 3, 9, G + 0.35, { mat: 'concrete', name: 'Manual Pad' });
-  world.pyramid(24, -8.6, 9, 7, G + 1, 2.6, concrete);
+  world.pyramid(24, -8.6, 9, 7, G + 1, 2.6, { ...concrete, look: 'kicker', tone: [0.62, 0.3, 0.34] });
   world.rail([19.6, G + 1.55, -8.6], [28.4, G + 1.55, -8.6], 'rail', 'Hip Rail');
 
   // A king snake in tiles, asleep between the course and the walk.
@@ -66,7 +66,7 @@ function build() {
   world.ramp(0, 5.6, 5, 4.4, G, high, S, { mat: 'wood' });
   [-2.85, 2.85].forEach((x) => world.box(x, 9.3, 0.7, 0.7, G + 5, { look: 'none' }));
   world.quarter(-1, -31.4, 12, 2.4, N, { ...concrete, name: 'Judges’ Coping' });
-  world.pyramid(0, -8, 11, 9, high, 3, concrete);
+  world.pyramid(0, -8, 11, 9, high, 3, { ...concrete, look: 'kicker', tone: [0.72, 0.52, 0.2] });
   world.rail([-4, G + 1.8, -8], [4, G + 1.8, -8], 'rail', 'Fun Box Rail');
   [[-14, -9, -6.4, 2], [-7, -2, -18, -9.6]].forEach(([a, b, c, d]) => world.gaps.push({
     id: 'funbox', name: 'Over the fun box', points: 400, from: [-6, 6, a, b], minY: G + 0.4, to: [-6, 6, c, d], maxY: G + 0.9,
@@ -79,7 +79,7 @@ function build() {
   steep(world, SOUTH.edge, G, SOUTH);
 
   // --- The pump line, back north ---------------------------------------------------------
-  ROLLERS.forEach((z) => world.pyramid(-25.8, z, 6.4, 4.2, G + 0.42, 1.8, { ...concrete, look: 'roller' }));
+  ROLLERS.forEach(([z, h]) => world.pyramid(-25.8, z, 6.4, 4.2, G + h, 1.8, { ...concrete, look: 'roller' }));
 
   // --- Judges, stands and the way up ------------------------------------------------------
   world.climb('Judges’ decision', -44, 36, N, 3.6, { base: G, gap: 5.2, second: 5.4 });
@@ -162,7 +162,7 @@ export const possum = {
   paint,
   plants: thicket,
   dress,
-  landmarks: ['roller', 'gate', 'box', 'terrace', 'snake', 'van'],
+  landmarks: ['roller', 'kicker', 'gate', 'box', 'terrace', 'snake', 'van'],
   loading: 'Playing dead',
   title: [0, G + 1.2, 9.4, 0],
   treeline: [84, 82],

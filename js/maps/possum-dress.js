@@ -33,7 +33,7 @@ export const POOL = {
 export const SOUTH = {
   edge: [[13, 43.6], [-10, 43.6], [-21, 41], [-28.4, 35], [-31.6, 26.6]], rise: 1.4, run: 2.8, back: [3, 5, 2.4, 1.4], past: 1.4, name: 'South Coping',
 };
-export const ROLLERS = [22, 17, 12, 7, 2];
+export const ROLLERS = [[22, 0.36], [17, 0.42], [12, 0.48], [7, 0.54], [2, 0.6]];
 export const SLAB = [[-41.5, -34], [41, -34], [41, 2], [30, 12], [19, 17], [19, 44], [12, 46], [-12, 46], [-24, 43], [-31, 36], [-31.6, -2], [-41.5, -4]];
 export const WALKS = {
   court: [[19, 16.5], [30, 11.5], [50.6, 13], [50.6, 34], [26, 34], [19, 28]],
@@ -94,7 +94,7 @@ export function paint(brush) {
   // One colour all the way round.
   LINES.forEach((pts) => {
     const path = curve(pts);
-    for (let i = 0; i + 3 < path.length; i += 5) line(path.slice(i, i + 4), 0.26, 'rgba(228,214,184,0.62)');
+    for (let i = 0; i + 3 < path.length; i += 5) line(path.slice(i, i + 4), 0.3, 'rgba(150,50,72,0.75)');
   });
   STATIONS.forEach(([n, x, z, yaw]) => {
     disc(x, z, 1.35, 'rgba(33,29,28,0.85)');
@@ -283,6 +283,29 @@ function snake(m, list) {
   m.paint.poly([[-0.03, 0.03, 1.1], [0.03, 0.03, 1.1], [0.1, 0.03, 1.5], [-0.1, 0.03, 1.5]], [0.5, 0.1, 0.12]);
 }
 
+// Boxes to jump: bare sides, a painted lid, and a line along every edge you
+// might leave from.
+function kickers(m, list) {
+  list.forEach((s) => {
+    place(m, s.x, G, s.z, 0);
+    const [w, d, iw, id, t] = [s.w / 2, s.d / 2, s.w / 2 - s.run, s.d / 2 - s.run, s.top - G];
+    [[w, d, iw, id, 1], [-w, -d, -iw, -id, 1]].forEach(([a, b, c, e]) => {
+      m.concrete.poly([[-a, 0, b], [a, 0, b], [c, t, e], [-c, t, e]], 1.04);
+      m.concrete.poly([[a, 0, b], [a, 0, -b], [c, t, -e], [c, t, e]], 0.86);
+      // Chevrons on the two faces to ride at.
+      const at = (x, k) => [Math.sign(a) * x, t * k + 0.012, b + (e - b) * k];
+      [-1.7, 0, 1.7].forEach((x) => [-1, 1].forEach((j) => {
+        const arm = [at(x, 0.62), at(x + j * 0.62, 0.3), at(x + j * 0.62, 0.48), at(x, 0.8)];
+        m.concrete.poly(j > 0 ? arm : arm.reverse(), s.tone);
+      }));
+    });
+    m.concrete.poly([[-iw, t, id], [iw, t, id], [iw, t, -id], [-iw, t, -id]], s.tone);
+    m.steel.box(-iw, t - 0.03, id - 0.04, iw, t + 0.012, id + 0.02, 1);
+    m.steel.box(-iw, t - 0.03, -id - 0.02, iw, t + 0.012, -id + 0.04, 1);
+  });
+}
+
+// One after another, each a little taller than the last.
 function rollers(m, list) {
   list.forEach((s, i) => {
     place(m, s.x, G, s.z, 0);
@@ -381,8 +404,8 @@ function boards(kit, extra) {
     { at: [0, G + 4.16, 9.12, N], size: [5.3, 0.78], draw: words('#8f2f45', [['THIS WAY BACK TO THE START', 0.56, 0.54, CREAM, HAND]]) },
     { at: [-42.17, G + 0.5, 7.2, E], size: [4, 3], fine: 0.6, draw: words('#4a1420', [['JUDGES', 0.34, 0.34, CREAM, BLOCK], ['Bribes at the back', 0.15, 0.72, '#c79b43', HAND]]) },
     ...['10', '10', '4'].map((n, i) => ({ at: [-42.16, G + 4.6, 8.5 - i * 1.3, E], size: [0.5, 0.6], draw: words(CREAM, [[n, 0.8, 0.54, INK, BLOCK]]) })),
-    { at: [-27, 0.012, -24.6, N], size: [11, 3], flat: true, fine: 0.4, draw: words('rgba(0,0,0,0)', [['8 FEET', 0.9, 0.55, '#dfe6dd', BLOCK]]) },
-    { at: [-27.4, 1.012, -10.1, 0], size: [6.4, 1.6], flat: true, fine: 0.5, draw: words('rgba(0,0,0,0)', [['3 FEET', 0.9, 0.55, '#dfe6dd', BLOCK]]) },
+    { at: [-27, 0.012, -24.6, N], size: [11, 3], flat: true, fine: 0.5, draw: words('rgba(0,0,0,0)', [['8 FEET', 0.9, 0.55, '#aebcb4', BLOCK]]) },
+    { at: [-27.4, 1.012, -10.1, 0], size: [6.4, 1.6], flat: true, fine: 0.5, draw: words('rgba(0,0,0,0)', [['3 FEET', 0.9, 0.55, '#aebcb4', BLOCK]]) },
     ...extra,
   ]);
 }
@@ -397,6 +420,7 @@ export function dress(kit, world) {
   all('gate').forEach((s) => gate(kit, s));
   all('box').forEach((s) => tower(kit, s, seats));
   snake(m, all('snake'));
+  kickers(m, all('kicker'));
   rollers(m, all('roller'));
   home(m);
   stand(m, seats, 0, -38.2, 0, 53, 5);

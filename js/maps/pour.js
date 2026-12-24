@@ -179,6 +179,8 @@ export function drawBowl({ m, high }, lip, top, {
 // A row of banks: smooth in front, board-marked behind, coping along the top.
 export function drawBanks({ m }, points, base, { rise, run, back }) {
   const ends = points.length - 2;
+  const turns = points.slice(1).map((p, i) => side(points[i], p).yaw);
+  const mitre = (i) => (turns[i] === undefined || turns[i + 1] === undefined ? 0 : Math.tan((turns[i + 1] - turns[i]) / 2));
   points.slice(1).forEach((p, i) => {
     const e = side(points[i], p);
     place(m, e.x, base, e.z, e.yaw);
@@ -190,8 +192,8 @@ export function drawBanks({ m }, points, base, { rise, run, back }) {
     const at = (t) => [-run * (1 - t) - 0.006, rise * t + 0.012];
     [[0.42, 0.56, [0.62, 0.42, 0.12]], [0.6, 0.67, [0.5, 0.17, 0.22]]].forEach(([c, d, tint]) => {
       const [[v0, y0], [v1, y1]] = [at(c), at(d)];
-      const lap = [i ? Math.tan(0.24) : 0, i < ends ? Math.tan(0.24) : 0];
-      m.concrete.poly([[hw + v0 * lap[0], y0, v0], [-hw - v0 * lap[1], y0, v0], [-hw - v1 * lap[1], y1, v1], [hw + v1 * lap[0], y1, v1]], tint);
+      const [c0, c1] = [mitre(i - 1), mitre(i)].map(Math.abs);
+      m.concrete.poly([[hw + v0 * c0, y0, v0], [-hw - v0 * c1, y0, v0], [-hw - v1 * c1, y1, v1], [hw + v1 * c0, y1, v1]], tint);
     });
     m.concrete.box(-hw - b, 0, 0.3, hw + a, rise, back[i], 0.72, { foot: 0.7 });
     if (!i) m.concrete.poly([[hw, 0, 0], [hw, 0, -run], [hw, rise, 0]], 0.75);
