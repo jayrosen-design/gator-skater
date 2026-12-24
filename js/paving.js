@@ -490,6 +490,9 @@ export function buildGround(map, world, tex, scene, high, sheen) {
           vec4 bay = texelFetch(tKinds, ivec2(((floor(w / 3.0) + 0.5) * 3.0 / ${FIELD.toFixed(1)} + 0.5) * ${EDGE_SIZE.toFixed(1)}), 0);
           slab = bay.a < 0.501 || int(bay.b * 255.0 + 0.5) >> 4 != kind;
         }
+        // A path is cast in straight lengths, even round a bend.
+        float way = floor(turn * ${(16 / Math.PI).toFixed(5)} + 0.5);
+        if (slab) out1 = vec2(cos(way * ${(Math.PI / 16).toFixed(6)}), sin(way * ${(Math.PI / 16).toFixed(6)}));
         if (edged || slab) ax = vec2(-out1.y, out1.x);
         vec2 ay = vec2(-ax.y, ax.x);
         vec2 p = vec2(dot(w, ax), dot(w, ay)) + (near.rb - 0.5) * unit.z * 1.6;
@@ -497,7 +500,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec2 size = unit.xy, at, id;
         if (slab) { // joints straight across a path
           size = vec2(1.5);
-          id = vec2(floor(p.x / 1.5), floor(turn * 9.0));
+          id = vec2(floor(p.x / 1.5), mod(way, 16.0));
           at = vec2(p.x - id.x * 1.5, 0.75);
         } else if (edged) { // the course along an edge
           size = border;
@@ -509,7 +512,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec2 comb = ${is('CONC')} && laid < 0.5 ? (slab || r.x > 0.5 ? vec2(p.x, p.y * 0.09) : vec2(p.x * 0.09, p.y)) : w;
         vec4 grit = texture2D(tWear, comb / 0.87);
         vec2 e = min(at, size - at) + (grit.r - 0.5) * unit.z * 0.7;
-        if (${is('CONC')} && gap < 0.6) e += abs(out1) * 9.0; // no joint alongside an edge
+        if (${is('CONC')} && !slab && gap < 0.6) e += abs(out1) * 9.0; // no joint alongside an edge
         float cover = 1.0;
         float crisp = 1.0 - smoothstep(0.35, 1.1, max(foot.x / size.x, foot.y / size.y));
         if (!loose || edged) {
