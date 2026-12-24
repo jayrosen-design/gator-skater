@@ -598,7 +598,7 @@ function lobby(kit) {
   });
   // Small gators in a row, looking for a home.
   for (let i = 0; i < 6; i += 1) {
-    place(m, -13.2 + (i % 2) * 0.1, 1, -1.4 + i * 0.6, E + (i - 2.5) * 0.14);
+    place(m, -13.2 + (i % 2) * 0.1, 1.12, -1.4 + i * 0.6, E + (i - 2.5) * 0.14);
     const c = i === 4 ? [0.5, 0.3, 0.1] : [0.16, 0.3, 0.09];
     ball(m.plaster, 0, 0.13, 0, 0.13, c, 8);
     m.plaster.tube([[0, 0.28, 0.02, 0.1], [0, 0.27, 0.2, 0.07], [0, 0.26, 0.3, 0.05]], 7, c);
@@ -688,7 +688,7 @@ function fossilHall(kit, world) {
   [-14.2, -9.8].forEach((z) => m.stone.box(20.2, 0, z - 0.4, 21, 0.42, z + 0.4, [0.5, 0.36, 0.25]));
   // A lamp on everything worth looking at.
   const WARM = [0.2, 0.125, 0.055];
-  [[20.6, -12, 2.6], [31, -12, 3.2], [37.6, -22, 3.4], [27, -24.4, 4.6]].forEach(([x, z, r]) => {
+  [[20.6, -12, 2.6], [34, -12, 3.2], [37.6, -22, 3.4], [27, -24.4, 4.6]].forEach(([x, z, r]) => {
     light.cone(x, z, 0.1, CEIL - 0.4, r, WARM.map((v) => v * 0.45), 0.25);
     light.pool(x, z, r * 1.25, WARM);
     place(m, x, CEIL, z, 0);
@@ -893,7 +893,7 @@ function serpentHall(kit, world) {
     const p = points[i];
     [0.25, 0.75].forEach((t) => light.pool(p[0] + (x - p[0]) * t, p[1] + (z - p[1]) * t, 3.4, [0.07, 0.13, 0.04]));
   });
-  [[-31.8, 16.9], [-30.6, 24]].forEach(([x, z]) => light.cone(x, z, 0.2, CEIL - 0.1, 3.4, [0.05, 0.09, 0.03], 0.7));
+  [[-30.7, 17], [-29.6, 22]].forEach(([x, z]) => light.cone(x, z, 0.2, CEIL - 0.1, 3.4, [0.05, 0.09, 0.03], 0.7));
   serpent(kit, world);
 }
 

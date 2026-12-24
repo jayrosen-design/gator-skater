@@ -275,7 +275,7 @@ export const RUNS = [
         [0, 1.7, -18.6], // in front of the mammoth
         [-9, 2.4, -24], // ticket desk
         [-27, 2.3, -5], // glass-bottom boat
-        [-31.8, 2.3, 16.9], // on the snake
+        [-30.7, 2.3, 17], // on the snake
         [-10, 2, 12], // orchid bed
         [10, 2, 12], // orchid bed
         [-9.8, 2.2, 17.4], // fig root
@@ -286,15 +286,15 @@ export const RUNS = [
       ...put('tooth', [
         [20.6, 1.5, -12], // in the jaws
         [27, 3.9, -28.8], // above the dig pit
-        [31, 2.7, -12], // on the glyptodont
+        [34, 2.7, -12], // on the glyptodont
       ]),
       ...spell('FOSSIL', [
         [-25, 2.5, -38], // museum sign
         [50, 4.6, -58.6], // above the plaza quarter pipe
         [-28, 2.9, -28.6], // limestone lip
-        [-51, 2.4, 21.6], // over the crate
+        [-51, 2.4, 20.6], // over the crate
         [51, 4.6, 58.6], // above the trail quarter pipe
-        [0, 1.9, 44], // trail bench
+        [0, 1.9, 46.2], // trail bench
       ]),
     ],
     goals: [

@@ -12,6 +12,7 @@ import { dress } from './museum-dress.js';
 const CEIL = 7.5;
 const TOP = 9.5;
 const POOL = [[-2.6, 23.7], [-1.7, 22.8], [1.7, 22.8], [2.6, 23.7], [2.6, 28.1], [1.7, 29], [-1.7, 29], [-2.6, 28.1]];
+const TALL = 1.12; // counters and cases: people jumping clear do not end up on top
 const KERB = 0.56; // what keeps out everyone who has not jumped
 
 function build() {
@@ -91,13 +92,13 @@ function build() {
   world.pyramid(0, -12, 5.6, 9, 0.5, 1.4, { mat: 'wood' });
   [[-1.1, -13.2], [1.1, -13.2], [-1.05, -10.4], [1.05, -10.4]].forEach(([x, z]) => post(x, z, 0.5, 4));
   low(-1.6, -14.6, 1.6, -9.4, 3.2);
-  world.ledge(-9, -24, 5, 1.2, 1.05, { look: 'desk', name: 'Ticket Desk' });
-  world.ledge(-13.15, 0.85, 5.6, 1, 1, { look: 'shop', yaw: W, name: 'Gift Shop Counter' });
+  world.ledge(-9, -24, 5, 1.2, TALL, { look: 'desk', name: 'Ticket Desk' });
+  world.ledge(-13.15, 0.85, 5.6, 1, TALL, { look: 'shop', yaw: W, name: 'Gift Shop Counter' });
   world.ledge(10.6, -21, 0.8, 5, 0.5, { look: 'bench', railKind: 'bench', name: 'Lobby Bench' });
   world.ledge(12.4, 0.6, 0.8, 4.6, 0.5, { look: 'bench', railKind: 'bench', name: 'Lobby Bench' });
   // Brass barriers, one for each way round him.
-  world.rail([-4.6, 0.62, -21], [-4.6, 0.62, -14], 'brass', 'Mammoth Rail');
-  world.rail([4.6, 0.62, -10], [4.6, 0.62, -3], 'brass', 'Lobby Rail');
+  world.rail([-4.6, 0.62, -21.6], [-4.6, 0.62, -12.4], 'brass', 'Mammoth Rail');
+  world.rail([4.6, 0.62, -12], [4.6, 0.62, -2.6], 'brass', 'Lobby Rail');
 
   // --- Hall of fossils ---------------------------------------------------------------
   [-14.2, -9.8].forEach((z) => post(20.6, z, 0.8, 4));
@@ -107,14 +108,14 @@ function build() {
   }, {
     id: 'jaws', name: 'Out of the jaws', points: 600, from: [20.9, 29, -14.5, -9.5], minY: 0, to: [12, 20.4, -13.8, -10.2], maxY: 0.4,
   });
-  world.pyramid(31, -12, 4.4, 3.6, 1.15, 1.5, { look: 'shell' });
+  world.pyramid(34, -12, 4.4, 3.6, 1.15, 1.5, { look: 'shell' });
   world.quarter(27, -27, 13, 2.2, N, { mat: 'wood', name: 'Dig Pit Coping' });
   world.box(37.8, -22, 3.6, 7.4, 0.35, { look: 'plinth' });
   world.box(37.8, -22, 2.4, 6, 4, { look: 'none' });
   world.rail([35.2, 0.62, -25.6], [35.2, 0.62, -17.6], 'brass', 'Mastodon Rail');
-  world.ledge(37.6, -8, 1.2, 6, 1, { look: 'case', name: 'Display Case' });
-  world.ledge(20.4, -3.4, 6, 1.2, 1, { look: 'case', name: 'Display Case' });
-  world.ledge(17, -22, 1.2, 5, 1, { look: 'case', name: 'Display Case' });
+  world.ledge(37.6, -8, 1.2, 6, TALL, { look: 'case', name: 'Display Case' });
+  world.ledge(20.4, -3.4, 6, 1.2, TALL, { look: 'case', name: 'Display Case' });
+  world.ledge(17, -22, 1.2, 5, TALL, { look: 'case', name: 'Display Case' });
 
   // --- Water: the cave, then the spring it feeds --------------------------------------
   world.quarter(-28, -27.3, 14, 1.9, N, { mat: 'stone', name: 'Limestone Lip' });
@@ -141,10 +142,10 @@ function build() {
   });
   world.ledge(-10, 12, 10, 1.8, 0.55, { look: 'bed', name: 'Orchid Bed' });
   world.ledge(10, 12, 10, 1.8, 0.55, { look: 'bed', name: 'Orchid Bed' });
-  world.box(-15.4, 30.2, 8, 6.4, 0.9, { look: 'bed' });
-  world.box(17.6, 30.6, 3.6, 5.6, 0.9, { look: 'bed' });
-  world.box(-17.6, 7, 3.6, 4.6, 0.9, { look: 'bed' });
-  world.box(17.6, 7, 3.6, 4.6, 0.9, { look: 'bed' });
+  world.box(-16.1, 30.8, 6.8, 5.4, TALL, { look: 'bed' });
+  world.box(17.6, 30.6, 3.6, 5.6, TALL, { look: 'bed' });
+  world.box(-17.6, 7, 3.6, 4.6, TALL, { look: 'bed' });
+  world.box(17.6, 7, 3.6, 4.6, TALL, { look: 'bed' });
   world.rail([-15.6, 1.05, 15.6], [-4.6, 0.7, 19], 'root', 'Strangler Fig Root');
 
   world.box(-17.9, 14.4, 1.5, 1.5, 9, { look: 'fig', yaw: 0.4 });
@@ -160,7 +161,7 @@ function build() {
   world.ledge(36.6, 27, 0.95, 6, 0.6, { look: 'canoe', railKind: 'canoe', name: 'Dugout Canoe' });
 
   // --- Titanoboa ----------------------------------------------------------------------------
-  const body = [[-37, 9.6], [-27.4, 13.4], [-36.2, 20.4], [-26.4, 27]];
+  const body = [[-36.6, 9.2], [-27, 13.4], [-34.4, 20.6], [-25, 23.2]];
   for (let i = 1; i < body.length; i += 1) {
     const [ax, az] = body[i - 1];
     const [bx, bz] = body[i];
@@ -183,12 +184,12 @@ function build() {
   // --- West: deliveries -------------------------------------------------------------------------
   world.ramp(-60, -6, 12, 3.6, 0, 1.4, W, { mat: 'concrete' });
   world.ramp(-51, 16.6, 4, 3.2, 0, 1.15, S, { mat: 'wood' });
-  world.ramp(-51, 26.6, 4, 3.2, 0, 1.15, N, { mat: 'wood' });
-  world.box(-51, 21.6, 2.6, 1.6, 0.9, { look: 'crate' });
+  world.ramp(-51, 24.6, 4, 3.2, 0, 1.15, N, { mat: 'wood' });
+  world.box(-51, 20.6, 2.6, 1.6, TALL, { look: 'crate' });
   world.gaps.push({
-    id: 'delivery', name: 'Handle with care', points: 400, from: [-53.5, -48.5, 14.5, 18.6], minY: 0.5, to: [-54, -48, 24.6, 34], maxY: 1.2,
+    id: 'delivery', name: 'Handle with care', points: 400, from: [-53.5, -48.5, 14.5, 18.6], minY: 0.5, to: [-54, -48, 22.8, 32], maxY: 1.2,
   }, {
-    id: 'delivery', name: 'Handle with care', points: 400, from: [-53.5, -48.5, 24.6, 28.6], minY: 0.5, to: [-54, -48, 9, 18.6], maxY: 1.2,
+    id: 'delivery', name: 'Handle with care', points: 400, from: [-53.5, -48.5, 22.6, 26.6], minY: 0.5, to: [-54, -48, 9, 18.6], maxY: 1.2,
   });
   world.box(-41.5, 4.6, 2.2, 4.2, 2.6, { look: 'skip' });
   world.box(-46.1, -17.4, 5, 2.1, 2.3, { look: 'van' });
@@ -202,7 +203,7 @@ function build() {
 
   // --- South, the nature trail. East, the butterfly garden ------------------------------------------
   world.quarter(51, 57, 14, 2.8, S, { mat: 'concrete', name: 'Trail Coping' });
-  world.ledge(0, 44, 14, 0.8, 0.5, { look: 'bench', railKind: 'bench', name: 'Trail Bench' });
+  world.ledge(0, 46.2, 14, 0.8, 0.5, { look: 'bench', railKind: 'bench', name: 'Trail Bench' });
   world.rail([-26, 0.62, 48], [-14, 0.62, 48], 'rail', 'Trail Rail');
   world.pyramid(24, 48, 8, 7, 0.9, 2.6, { mat: 'wood' });
   world.ledge(53, 2, 0.9, 12, 0.55, { mat: 'granite', name: 'Garden Wall' });
@@ -220,7 +221,7 @@ function build() {
   [[-17.6, -35], [17.6, -35], [-24, -52], [25, -40], [43.6, -26], [43.6, -8], [43.6, 8], [43.6, 28], [60.6, -14], [60.4, 30.4], [-43.4, 36.4], [37, 36.4], [-6, 54]].forEach(([x, z], i) => tree('palm', x, z, 1 + (i % 3) * 0.1, i));
   // Two of them have grown up through the rainforest.
   [[-16, 29.6], [17.6, 7.2], [-17.8, 7.4], [17.8, 31]].forEach(([x, z], i) => world.props.push({
-    kind: 'palm', x, z, s: 1.05 + i * 0.08, yaw: i * 1.3, y: 0.8,
+    kind: 'palm', x, z, s: 1.05 + i * 0.08, yaw: i * 1.3, y: 1,
   }));
   [[-6, -34], [6, -34], [-42.6, -10], [-42.6, 30], [42.4, 22.4], [25, 36.4]].forEach(([x, z], i) => {
     world.props.push({
@@ -571,8 +572,8 @@ export const museum = {
     count: 32,
     spots: [
       [-7.4, -50, 'talk'], [-20, -42, 'photo', 0, -30], [22, -41, 'phone'], [-7.4, -8, 'photo', 0, -12], [7.4, -14, 'read'], [-9, -20.6, 'talk'], [-9, -2, 'talk'],
-      [18, -16.4, 'photo', 27, -16], [31.6, -8.6, 'photo', 31, -12], [34, -15, 'photo', 37, -22], [-20, -9.6, 'photo', -28, -6], [-26, -19, 'photo', -28, -28],
-      [24, 30.6, 'talk'], [23.4, 6.4, 'photo', 31, 12], [-32.6, 24.6, 'photo', -28, 26], [-6.6, 17, 'photo', 0, 28], [6.6, 17, 'photo', 0, 28], [-6, 9, 'talk'],
+      [18, -16.4, 'photo', 27, -16], [33, -7.4, 'photo', 34, -12], [34, -15, 'photo', 37, -22], [-20, -9.6, 'photo', -28, -6], [-26, -19, 'photo', -28, -28],
+      [24, 30.6, 'talk'], [23.4, 6.4, 'photo', 31, 12], [-31, 25.6, 'photo', -25, 23.4], [-6.6, 17, 'photo', 0, 28], [6.6, 17, 'photo', 0, 28], [-6, 9, 'talk'],
       [0, 41.6, 'talk'], [-30, 40, 'phone'], [51, -20, 'phone'], [49.6, 9.6, 'photo', 53, 18], [-46, -28, 'coffee'], [-46, 31, 'phone'], [35.6, 21.6, 'read'],
     ],
   },
