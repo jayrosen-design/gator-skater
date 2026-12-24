@@ -101,26 +101,6 @@ const normalMap = (size, height, strength) => {
   return finish(tex, false);
 };
 
-// Bricks in one flat picture, for what is too dark or too far off to be laid
-// one by one in masonry.js.
-function brick(size) {
-  const [cols, rows] = [10, 28];
-  const rand = mulberry(3);
-  const tones = Array.from({ length: cols * rows }, () => 0.8 + rand() * 0.4);
-  const fine = noiseField(size, 64, 1, 4);
-  return colorMap(size, (x, y, i) => {
-    const v = (y / size) * rows;
-    const row = Math.floor(v);
-    const u = (x / size) * cols + (row % 2) * 0.5;
-    const du = Math.min(u % 1, 1 - (u % 1)) * (size / cols);
-    const dv = Math.min(v % 1, 1 - (v % 1)) * (size / rows);
-    const k = clamp01((Math.min(du, dv) - 0.4) / 0.9);
-    const lit = 0.8 + fine[i] * 0.4;
-    const tone = tones[row * cols + (Math.floor(u) % cols)] * lit;
-    return [mix(200 * lit, 184 * tone, k), mix(186 * lit, 98 * tone, k), mix(164 * lit, 63 * tone, k)];
-  });
-}
-
 const stone = (size) => {
   const wide = noiseField(size, 3, 5, 27);
   const fine = noiseField(size, 128, 1, 36);
@@ -645,7 +625,7 @@ const nextFrame = () => new Promise((resolve) => {
 // Painted one per task so the loading bar keeps moving.
 export async function makeTextures(onProgress) {
   const jobs = {
-    brick: () => ({ map: brick(256) }),
+    brick: () => ({}), // laid one by one in masonry.js; the garage still asks for its picture
     stone: () => stone(256),
     grass: () => grass(512),
     wood: () => wood(512),
