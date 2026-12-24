@@ -225,16 +225,16 @@ export const RUNS = [
         [-24, 1.6, -50], // under the west bat house
         [0, 3.2, -59], // off the wooden ramp
         [22, 1.6, -50], // under the east bat house
-        [-37, 2.3, -38], // field fence
+        [-34, 2.1, -46.2], // field fence
         [-58.4, 4.2, -31.5], // above the west end of the road
         [16, 2, -31.4], // road ledge
         [-20.6, 2.5, 6.5], // platform rail
         [7.2, 2.2, 4], // first broken span
         [24, 2.3, 27], // overlook bench
-        [-7.5, 2.2, 45.6], // over the log
+        [-7.5, 2.2, 50], // over the log
       ]),
       ...spell('ALICE', [
-        [-35, 1.9, 14.6], // west boardwalk
+        [-35, 1.9, 16.6], // west boardwalk
         [20.8, 2.2, 4], // second broken span
         [-4.2, 2.2, 19], // fallen cypress
         [59.9, 3.8, 24], // above the spillway
@@ -421,27 +421,27 @@ export const RUNS = [
     place: 'Possum Creek Skatepark, jam night',
     blurb: 'Two minutes, four rivals, one scoreboard. The locals have had all year to get ready, and none of them has a job.',
     time: 120,
-    spawn: [0, 0, 6, Math.PI],
+    spawn: [0, 3.5, 9.4, Math.PI], // on the start ramp
     prize: 'popcorn',
     word: 'POSSUM',
     items: [
       ...put('popcorn', [
-        [-26, 3.9, -30], // above the bowl
-        [-36, 3.9, -20], // above the bowl
-        [24, 2.6, -24.7], // six set rail
-        [23, 2.4, -8.6], // hip rail
-        [0, 2.6, -8], // fun box rail
-        [-11, 5, 22], // above the vert
-        [11, 5, 22], // above the vert
-        [0, 1.8, -37.5], // front row rail
+        [-28, 3.9, -31.2], // above the deep end
+        [-36.2, 3.9, -20], // above the deep end
+        [24, 4.9, -24.7], // six set rail
+        [24, 4.7, -8.6], // hip rail
+        [0, 4.9, -8], // fun box rail
+        [-11, 7.3, 25], // above the vert
+        [11, 7.3, 25], // above the vert
+        [0, 4.1, -36.9], // front row rail
       ]),
       ...spell('POSSUM', [
-        [18, 1.4, -17], // flat bar
-        [32, 1.6, -15], // manual pad
-        [-16, 3.9, -22], // above the bowl
-        [-1, 3.8, -32], // above the judges' coping
-        [42.5, 1.8, -2], // front row rail
-        [-44, 4.3, 22.6], // first deck of the climb
+        [14, 3.7, -15], // flat bar
+        [34.4, 3.9, -14.6], // manual pad
+        [-26, 4.2, 12], // over the middle of the pump line
+        [-1, 6.1, -32], // above the judges' coping
+        [42.1, 4.1, -2], // front row rail
+        [-44, 6.6, 22.6], // first deck of the climb
       ]),
     ],
     goals: [

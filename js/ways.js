@@ -63,8 +63,8 @@ export const WAYS = {
     { to: 'sewers', kind: 'manhole', at: [16, 0, -37, 0] },
   ],
   possum: [
-    { to: 'sewers', kind: 'manhole', at: [-38, 0, 2.4, 2.2] },
-    { to: 'stadium', kind: 'fence', at: [49.4, 0, 30, -HALF] },
+    { to: 'sewers', kind: 'manhole', at: [-38, 2.3, 2.4, 2.2] },
+    { to: 'stadium', kind: 'fence', at: [49.4, 2.3, 30, -HALF] },
   ],
 };
 
