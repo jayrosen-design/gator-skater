@@ -207,9 +207,10 @@ export function masonry(kind, wear, metres) {
         vec2 off = abs(id - (plot + 0.3 + 0.4 * odd.xy) * vec2(23.0, 31.0)) - vec2(1.0 + 4.0 * odd.y, 2.0 + 6.0 * odd.x);
         float mended = step(max(off.x, off.y), 0.0) * step(0.62, odd.z);
         unit = mix(unit, unit * vec3(1.22, 1.16, 1.1) + 0.02, mended);`}
-        // Bricks came by the barrow, and the wall went up a lift at a time.
+        // Bricks came by the barrow, and the wall went up a lift at a time. From
+        // far off that is all there is to see, so it shows the more.
         vec3 broad = vec3(roll(floor(id / vec2(3.0, 4.0)) + 19.0).x, roll(floor(id / vec2(17.0, 13.0)) + 7.0).xy);
-        unit = mix(${average(w.tones, 0.2, w.burnt)}, unit, crisp) * (1.0 + (broad.x - 0.5) * 0.22 * (1.0 - smoothstep(0.35, 1.1, foot.y / (size.y * 4.0))) + (broad.y - 0.5) * 0.12);
+        unit = mix(${average(w.tones, 0.2, w.burnt)}, unit, crisp) * (1.0 + (broad.x - 0.5) * (0.34 - 0.12 * crisp) * (1.0 - smoothstep(0.35, 1.2, foot.y / (size.y * 4.0))) + (broad.y - 0.5) * (0.24 - 0.12 * crisp));
         ${painted || glazed ? '' : 'unit *= 0.8 + 0.4 * grit.a + (grit.r - 0.5) * 0.45;'}
         // Lime, and grey cement where it has been pointed again.
         vec3 joint = ${ink(...w.lime)} * (0.55 + 0.5 * grit.a);
