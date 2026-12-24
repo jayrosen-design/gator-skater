@@ -1,12 +1,12 @@
 // Architectural parts, and the facades of the campus landmarks drawn over the
 // plain boxes in maps/campus.js.
 
-const CAP = 0.96;
+import { flat, place } from './batch.js';
+import { backdrop, gable } from './horizon.js';
 
-// Moves every material batch to the same origin.
-export const place = (m, x, y, z, yaw) => {
-  Object.values(m).forEach((b) => b.at(x, y, z, yaw));
-};
+export { flat, gable, place };
+
+const CAP = 0.96;
 
 const FACES = {
   S: (s) => [s.x, s.z + s.d / 2, 0, s.w],
@@ -20,10 +20,6 @@ export const face = (m, s, side) => {
   const [x, z, yaw, width] = FACES[side](s);
   place(m, x, 0, z, yaw);
   return width;
-};
-
-export const flat = (b, x0, y0, x1, y1, z = 0, tint = 1) => {
-  b.poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], tint);
 };
 
 // A brick wall with real, recessed window openings.
@@ -153,31 +149,6 @@ export function gableEnd(m, cx, half, eave, rise, back) {
     m.roof.poly(k > 0 ? roof : [...roof].reverse(), 1, k > 0 ? uv : [...uv].reverse());
   });
   m.stone.box(cx - 0.22, eave + rise, -0.35, cx + 0.22, eave + rise + 0.75, 0.12);
-}
-
-// Pitched roof over a building, ridge along x or z.
-export function gable(m, s, base, rise, ridge, over = 0.5) {
-  place(m, s.x, base, s.z, 0);
-  const w = s.w / 2;
-  const d = s.d / 2;
-  const roof = (pts, slope) => {
-    const [a, b] = pts;
-    const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    m.roof.poly(pts, 1, [[0, 0], [len / 2, 0], [len / 2, slope / 2], [0, slope / 2]]);
-  };
-  if (ridge === 'x') {
-    const slope = Math.hypot(d, rise);
-    roof([[-w - over, 0, d + over], [w + over, 0, d + over], [w + over, rise, 0], [-w - over, rise, 0]], slope);
-    roof([[w + over, 0, -d - over], [-w - over, 0, -d - over], [-w - over, rise, 0], [w + over, rise, 0]], slope);
-    m.brick.poly([[w, 0, d], [w, 0, -d], [w, rise, 0]]);
-    m.brick.poly([[-w, 0, -d], [-w, 0, d], [-w, rise, 0]]);
-  } else {
-    const slope = Math.hypot(w, rise);
-    roof([[w + over, 0, d + over], [w + over, 0, -d - over], [0, rise, -d - over], [0, rise, d + over]], slope);
-    roof([[-w - over, 0, -d - over], [-w - over, 0, d + over], [0, rise, d + over], [0, rise, -d - over]], slope);
-    m.brick.poly([[w, 0, -d], [-w, 0, -d], [0, rise, -d]]);
-    m.brick.poly([[-w, 0, d], [w, 0, d], [0, rise, d]]);
-  }
 }
 
 // A gabled window standing out of a roof. `place` it on the slope, its sill at
@@ -465,22 +436,8 @@ export function farWall(m, width, h) {
   m.stone.box(-width / 2, h - 0.8, 0, width / 2, h, 0.3);
 }
 
-// Hazy blocks beyond the playable edge, so the horizon is not empty.
-function skyline(m) {
-  [[-104, -66, 34, 22, 14], [-112, 10, 26, 40, 18], [-106, 92, 40, 26, 22], [108, -58, 34, 30, 16],
-    [112, 22, 30, 44, 20], [96, 86, 40, 24, 14], [-40, -112, 60, 22, 16], [48, -110, 52, 20, 13],
-    [6, 112, 70, 24, 17]].forEach(([x, z, w, d, h]) => {
-    const s = {
-      x, z, w, d, top: h,
-    };
-    const sides = [x < -50 ? 'E' : null, x > 50 ? 'W' : null, z < -80 ? 'S' : null, z > 80 ? 'N' : null].filter(Boolean);
-    sides.forEach((side) => {
-      const width = face(m, s, side);
-      farWall(m, width, h);
-    });
-    gable(m, s, h, 5, w > d ? 'x' : 'z');
-  });
-  // The football stadium, away to the north-west.
+// The football stadium, away to the north-west.
+function stadium(m) {
   place(m, -215, 0, -95, 0);
   const seats = 40;
   for (let i = 0; i < seats; i += 1) {
@@ -509,5 +466,11 @@ export function buildLandmarks(m, world, sign) {
       gable(m, s, s.top, 6, 'z');
     }
   });
-  skyline(m);
+  // No two of the same kind in sight of each other.
+  backdrop(m, 0, [
+    [-104, -66, 34, 22, 14, 'E', 'gothic'], [-112, 10, 26, 40, 18, 'E', 'dorm'], [-106, 92, 40, 26, 22, 'E', 'modern'],
+    [108, -58, 34, 30, 16, 'W', 'dorm'], [112, 22, 30, 44, 20, 'W', 'hall'], [96, 86, 40, 24, 14, 'W', 'gothic'],
+    [-40, -112, 60, 22, 16, 'S', 'hall'], [48, -110, 52, 20, 13, 'S', 'modern'], [6, 112, 70, 24, 17, 'N', 'hall'],
+  ]);
+  stadium(m);
 }
