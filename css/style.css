@@ -197,9 +197,9 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 #menu.card #menu-actions { grid-template-columns: 1.6fr 1fr; }
 #menu.card #menu-foot { display: none; }
 .act { width: 100%; background: #453d3a; }
-.tally { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: clamp(14px, 5cqw, 34px); margin-bottom: 10px; }
-.tally div { font: 400 16px/1.2 var(--hand); }
-.tally b { display: block; font: 400 clamp(26px, 7.4cqmin, 52px)/1 var(--big); }
+.tally { display: flex; flex-wrap: wrap; gap: 6px clamp(14px, 5cqw, 26px); margin-bottom: 10px; }
+.tally div { font: 400 16px/1.2 var(--hand); white-space: nowrap; }
+.tally b { display: block; font: 400 clamp(22px, 6.6cqmin, 38px)/1 var(--big); }
 .tally div:first-child b { color: #f0c877; }
 #controls { margin-top: 18px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 15px; line-height: 1.3; }
 #controls b { font: 400 15px/1.3 var(--hand); color: #f0c877; }
@@ -581,7 +581,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   #menu.full #controls { display: none; }
   #menu.full .goals li { padding: 2px 0; font-size: 15px; }
   .tally { margin-bottom: 4px; }
-  .tally b { font-size: 28px; }
+  .tally b { font-size: 24px; }
 }
 /* The smallest phones, on their side: two words a line on the buttons. */
 @container game (width < 740px) and (height < 480px) {
