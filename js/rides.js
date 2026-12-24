@@ -4,6 +4,7 @@ import {
 } from '../vendor/three.module.min.js';
 import { Critter } from './critter.js';
 import { Gator } from './gator.js';
+import { LOCALS } from './parts.js';
 import { mix } from './sculpt.js';
 
 export { Critter };
@@ -28,9 +29,13 @@ export class Rides {
   constructor(list, tex, high) {
     this.group = new Group();
     this.list = list.map((rider) => ({ rider }));
-    this.build = ({ kind, look, size = 1 }) => {
+    this.build = ({
+      kind, look, name, size = 1,
+    }) => {
       if (kind !== 'gator') return new Critter(kind, size, high, true);
-      const model = new Gator(tex, { ...LOOKS[look], lite: high ? 0.6 : 0.4 });
+      const model = new Gator(tex, {
+        ...LOOKS[look], ...LOCALS[name], size, lite: high ? 0.6 : 0.4,
+      });
       model.root.scale.multiplyScalar(size);
       return model;
     };
