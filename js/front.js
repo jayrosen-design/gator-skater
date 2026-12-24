@@ -1,9 +1,14 @@
-// The front of the game: title screen, spot select, the crew, how to skate.
+// The front of the game: title screen, spot select, who skates, the crew, how to skate.
 import { CREW } from './crew.js';
 import {
   CONTROLS, make, number, steer,
 } from './hud.js';
 import { JOBS } from './jobs.js';
+import {
+  NAME_LENGTH, SLOTS, recipe, surprise,
+} from './parts.js';
+import { chosen } from './player.js';
+import { ROSTER, STATS, rider } from './roster.js';
 import {
   JOB_POINTS, JOB_TIME, RUNS, freeSkate, nextRun,
 } from './runs.js';
@@ -12,15 +17,21 @@ import { PLACES, WAYS } from './ways.js';
 
 // The trailers: file name, and what the button says.
 const FILMS = [['trailer', 'From the lake'], ['one-shot-left', 'One shot left'], ['overdue', 'Overdue']];
-const TABS = [['map', 'Map'], ['spots', 'Spots'], ['crew', 'Crew'], ['skills', 'How to']];
+const TABS = [['map', 'Map'], ['spots', 'Spots'], ['skaters', 'Skaters'], ['crew', 'Crew'], ['skills', 'How to']];
+const LIVE = ['skaters', 'garage']; // pages with somebody real behind them
+const HANDLING = {
+  top: 'Speed', kick: 'Push', turn: 'Turn', pop: 'Pop', spin: 'Spin', steady: 'Balance',
+};
+// For anybody without a keyboard, or without an idea.
+const NAMES = ['Chomp', 'Bitey', 'Kevin', 'Lunchbox', 'Sir Snaps', 'Mudflap', 'Toothache', 'Gnasher', 'No Refunds', 'Pancake', 'Swamp Mom', 'Bad Idea', 'Doug', 'Crouton', 'Ex-Handbag', 'Wheelie Bin'];
 const TINTS = {
   library: 'pink', tower: 'mustard', stadium: 'moss', norman: 'rust', lake: 'plum', museum: 'denim', sewers: 'moss', depot: 'rust', jam: 'pink',
 };
 const DEVICES = [['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']];
 const PROMPTS = {
-  keys: { home: 'Arrows, then Enter', rest: 'Q and E flip pages. Esc goes back' },
-  pad: { home: 'D-pad, then the bottom button', rest: 'Bumpers flip pages. Right button goes back' },
-  touch: { home: '', rest: '' },
+  keys: { home: 'Arrows, then Enter', rest: 'Q and E flip pages. Esc goes back', live: 'Drag to turn it round. Q and E flip pages. Esc goes back' },
+  pad: { home: 'D-pad, then the bottom button', rest: 'Bumpers flip pages. Right button goes back', live: 'Right stick turns it round. Bumpers flip pages. Right button goes back' },
+  touch: { home: '', rest: '', live: '' },
 };
 const RULES = [
   ['String it together', 'Points add up while the combo lasts, then multiply by the number of tricks in it.'],
@@ -82,18 +93,27 @@ export class Front {
     [this.run] = RUNS;
     [this.who] = CREW;
     this.tabs = TABS.map(([to, label]) => button('tab', () => this.go(to), label));
-    this.el.querySelector('nav').append(button('exit', () => this.go('home'), 'Back'), ...this.tabs);
+    this.el.querySelector('nav').append(button('exit', () => this.back(), 'Back'), ...this.tabs);
   }
 
-  // Whether the 3D view behind is completely hidden.
+  // Whether the level behind is completely hidden.
   get covered() {
     return this.at !== 'home';
+  }
+
+  // And whether that is because the garage is in front of it.
+  get live() {
+    return LIVE.includes(this.at);
+  }
+
+  get hint() {
+    return PROMPTS[this.device][(this.at === 'home' && 'home') || (this.live ? 'live' : 'rest')];
   }
 
   setDevice(device) {
     this.device = device;
     this.manual = device;
-    this.prompt.textContent = PROMPTS[device][this.at === 'home' ? 'home' : 'rest'];
+    this.prompt.textContent = this.hint;
     if (this.at === 'skills' && !this.el.hidden) this.go('skills');
   }
 
@@ -103,23 +123,45 @@ export class Front {
   }
 
   close() {
+    if (this.at === 'garage') this.dress();
     this.el.hidden = true;
+  }
+
+  // Back in the level, the player's own gator may have a new hat on.
+  dress() {
+    if (this.game.save.data.skater === 'mine') this.game.mount();
+  }
+
+  // The garage is a room off some other page. Everything else is off the title screen.
+  back() {
+    this.go(this.at === 'garage' ? this.door : 'home');
   }
 
   go(at) {
     const turned = this.at !== at;
-    if (turned) this.game.sound.play({ type: at === 'home' ? 'back' : 'page' });
+    if (turned) {
+      this.game.sound.play({ type: at === 'home' ? 'back' : 'page' });
+      const from = this.at === 'garage' ? this.door : this.at;
+      if (this.at === 'garage') this.dress();
+      if (at === 'garage') this.door = from;
+      else if (at === 'skaters' && from !== 'skaters') {
+        this.from = from;
+        this.rider = rider(this.game.save.data.skater);
+      }
+    }
     this.at = at;
     this.el.dataset.at = at;
+    this.el.classList.toggle('live', this.live);
     this.tabs.forEach((b, i) => {
-      if (TABS[i][0] === at) b.setAttribute('aria-current', 'page');
+      if (TABS[i][0] === (at === 'garage' ? 'skaters' : at)) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
-    this.prompt.textContent = PROMPTS[this.device][at === 'home' ? 'home' : 'rest'];
+    this.prompt.textContent = this.hint;
     this.screen.className = `screen ${at}`;
     this.screen.replaceChildren(...this[at]());
     const tile = this.screen.querySelector('.tile[aria-pressed=true]');
     if (tile) tile.pick();
+    this.screen.querySelectorAll('.picks [aria-pressed=true]').forEach((b) => this.reach(b));
     if (turned && this.screen.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.screen.animate([{ transform: 'translateX(36px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)' });
     }
@@ -133,14 +175,16 @@ export class Front {
   }
 
   act(action) {
-    const at = TABS.findIndex(([id]) => id === this.at);
+    const at = TABS.findIndex(([id]) => id === (this.at === 'garage' ? 'skaters' : this.at));
     if (action === 'back') {
-      if (this.at !== 'home') this.go('home');
+      if (this.at !== 'home') this.back();
     } else if (action === 'prev' || action === 'next') {
       const from = at < 0 && action === 'prev' ? 0 : at; // from a page with no tab, start at either end
       if (this.at !== 'home') this.go(TABS[(from + (action === 'next' ? 1 : -1) + TABS.length) % TABS.length][0]);
     } else if (action === 'go' || action === 'start') {
-      if (this.el.contains(document.activeElement)) document.activeElement.click();
+      const here = document.activeElement;
+      // Nobody types on a controller: the button by the name has some ready.
+      if (this.el.contains(here)) (here.matches('input') ? here.nextElementSibling : here).click();
       else this.focus(true);
     } else {
       // Between the strip and the rest, go where it matters: the chosen tile, or the way in.
@@ -155,10 +199,40 @@ export class Front {
         way.focus({ focusVisible: true });
         return;
       }
-      const to = steer(this.el, action);
+      const to = this.step(action);
       this.game.sound.play({ type: 'move' });
       if (to.pick) to.pick(); // tiles show what they hold as soon as you reach them
     }
+  }
+
+  // On to the next button that way. Rows are walked in order, and so are lists that
+  // pick as you go, whatever shape they are in. Across a list is what comes before or
+  // after it on the page, entered at whatever is picked there already.
+  step(action) {
+    const here = document.activeElement;
+    const list = here.closest('nav, .picks, .tag, .gorow');
+    let to = null;
+    if (list) {
+      const picks = list.matches('.picks');
+      const down = getComputedStyle(list).getPropertyValue('--runs').trim() === 'down';
+      const [back, on, out, into] = down ? ['up', 'down', 'left', 'right'] : ['left', 'right', 'up', 'down'];
+      const beside = { [back]: here.previousElementSibling, [on]: here.nextElementSibling }[action];
+      const across = picks && { [out]: list.previousElementSibling, [into]: list.nextElementSibling }[action];
+      to = beside || (across && (across.querySelector('[aria-pressed=true]') || across.firstElementChild));
+      if (!to && !picks && action === 'right') to = here; // the end of a row is the end
+    }
+    if (!to) to = steer(this.el, action, list && list.matches('.picks') ? list : null);
+    const other = to.closest('.picks');
+    if (other && other !== list) to = other.querySelector('[aria-pressed=true]');
+    to.focus({ focusVisible: true });
+    return to;
+  }
+
+  // Scrolls a list no further than it takes to show `b`, and that there is more past it.
+  reach(b) {
+    const { parentNode: list } = b;
+    const near = (now, at, size, room) => Math.max(at + size + 30 - room, Math.min(at - 30, now));
+    list.scrollTo(near(list.scrollLeft, b.offsetLeft, b.offsetWidth, list.clientWidth), near(list.scrollTop, b.offsetTop, b.offsetHeight, list.clientHeight));
   }
 
   // Presses one tile of a strip in, and slides it into view.
@@ -180,6 +254,8 @@ export class Front {
     const list = make('div', 'list');
     list.append(
       item('Drop in', next.name, () => this.game.startRun(next)),
+      item('Your skater', chosen(save.data).name, () => this.go('skaters')),
+      item('Create a gator', 'Heads, legs, hats, regrets', () => this.go('garage')),
       item('Trailers', 'One minute each, sound on', () => this.go('film')),
       item('World map', `${done} of ${goals} goals done`, () => this.go('map')),
       item('The crew', `${helped} of ${animals.length} animals helped`, () => this.go('crew')),
@@ -337,6 +413,249 @@ export class Front {
     this.armed = true;
     show(this.run);
     return [card, row, strip];
+  }
+
+  // ------------------------------------------------------- the live skater
+  // The part of a page with nothing in it, for the garage to be seen through. Drag
+  // whoever is in there round, or poke them for a trick.
+  stage() {
+    const { studio } = this.game;
+    const stage = make('div', 'stage');
+    let x = 0;
+    let far = 0;
+    stage.addEventListener('pointerdown', (e) => {
+      stage.setPointerCapture(e.pointerId);
+      x = e.clientX;
+      far = 0;
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!stage.hasPointerCapture(e.pointerId)) return;
+      studio.drag((e.clientX - x) * 0.011);
+      far += Math.abs(e.clientX - x);
+      x = e.clientX;
+    });
+    stage.addEventListener('pointerup', () => far < 8 && studio.trick());
+    studio.box = stage;
+    return stage;
+  }
+
+  // One colour for the page and for the paper on the garage wall.
+  paint(tint) {
+    this.el.dataset.tint = tint;
+    this.game.studio.tint.set(getComputedStyle(this.el).getPropertyValue('--tint').trim());
+  }
+
+  // From now on it is `id` on the player's board.
+  choose(id) {
+    const { save } = this.game;
+    save.data.skater = id;
+    save.write();
+    this.game.mount();
+  }
+
+  // Wherever the last run was, or else the next one with something left to do.
+  drop() {
+    const { run, save } = this.game;
+    this.game.startRun(run || RUNS.find((r) => save.done(r).length < r.goals.length) || RUNS[0]);
+  }
+
+  // ------------------------------------------------------------- who skates
+  skaters() {
+    const { save, studio } = this.game;
+    const stage = this.stage();
+    const card = make('article', 'paper');
+    const row = make('div', 'gorow');
+    const strip = make('div', 'strip');
+    const name = make('h2');
+    const role = make('p', 'where');
+    const story = make('p', 'story');
+    const size = make('dd');
+    const stats = make('dl', 'stats');
+    const bars = STATS.map((id) => {
+      const bar = make('i');
+      Object.entries({ role: 'meter', 'aria-label': HANDLING[id], 'aria-valuemin': 0, 'aria-valuemax': 10 }).forEach((a) => bar.setAttribute(...a));
+      const dd = make('dd');
+      dd.append(bar);
+      stats.append(make('dt', '', HANDLING[id]), dd);
+      return bar;
+    });
+    stats.append(make('dt', '', 'Size'), size);
+    card.append(name, role, stats, story);
+    const pick = (who) => {
+      if (who.id === 'mine' && !save.data.mine) this.go('garage');
+      else {
+        this.choose(who.id);
+        this.go(this.from);
+      }
+    };
+    const show = (who) => {
+      this.rider = who;
+      this.paint(who.tint);
+      const them = chosen({ ...save.data, skater: who.id });
+      studio.show(them, save.data.mine, true);
+      studio.wide();
+      name.textContent = them.name;
+      role.textContent = who.role;
+      story.textContent = who.story || '';
+      size.textContent = `${studio.shoes} shoes, nose to tail`;
+      bars.forEach((bar, i) => {
+        const v = them.ride[STATS[i]]; // from 0.8 to 1.4, and 1 goes in the middle
+        const k = Math.max(0.06, Math.min(1, v < 1 ? (v - 0.8) / 0.4 : 0.5 + (v - 1) / 0.8));
+        bar.style.setProperty('--k', k.toFixed(3));
+        bar.setAttribute('aria-valuenow', Math.round(k * 10));
+      });
+      card.scrollTop = 0;
+      const own = who.id === 'mine';
+      const built = !own || save.data.mine;
+      row.replaceChildren(button('big', () => pick(who), (!built && 'Build me') || (who.id === save.data.skater ? 'Keep me' : 'Pick me')));
+      if (own && built) row.append(button('alt', () => this.go('garage'), 'Rebuild me'));
+      if (!own) {
+        row.append(button('alt', () => {
+          this.choose(who.id);
+          this.drop();
+        }, 'Skate now'));
+      }
+      stage.replaceChildren(...(who.id === save.data.skater ? [make('b', 'stamp', 'In use')] : []));
+      this.mark(strip, ROSTER.indexOf(who));
+    };
+    strip.append(...ROSTER.map((who) => {
+      const used = who.id === save.data.skater;
+      const b = button('tile', () => (this.rider === who && this.armed ? pick(who) : show(who)), picture(`skater-${who.id}`));
+      b.setAttribute('aria-label', used ? `${who.name}, in use` : who.name);
+      if (used) b.append(make('em', '', 'In use'));
+      b.dataset.tint = who.tint;
+      b.pick = () => show(who);
+      return b;
+    }));
+    // As on the spots page: a second press on the same tile takes it.
+    strip.addEventListener('pointerdown', (e) => {
+      const tile = e.target.closest('.tile');
+      this.armed = !!tile && tile.getAttribute('aria-pressed') === 'true';
+    });
+    strip.addEventListener('click', () => {
+      this.armed = true;
+    });
+    this.armed = true;
+    show(this.rider);
+    return [card, stage, row, strip];
+  }
+
+  // -------------------------------------------------- Create a Gator Skater
+  garage() {
+    const { save, studio } = this.game;
+    this.paint(rider('mine').tint);
+    const stage = this.stage();
+    const slots = make('div', 'slots picks');
+    const parts = make('div', 'parts picks');
+    let mine = recipe(save.data.mine);
+    let before = null; // what a surprise, or starting over, took away
+    const press = (list, id) => [...list.children].forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.id === id));
+      if (b.dataset.id === id) this.reach(b);
+    });
+    const field = make('input');
+    const over = button('alt', () => {});
+
+    const wear = (entrance) => {
+      studio.show(chosen({ skater: 'mine', mine }), mine, entrance);
+      SLOTS.forEach(({ id, options }, i) => {
+        slots.children[i].lastChild.textContent = options.find((o) => o.id === mine[id]).label;
+      });
+      press(parts, mine[this.slot]);
+      over.textContent = before ? 'Put it back' : 'Start over';
+    };
+    const put = (next, entrance = false) => {
+      mine = recipe(next);
+      save.data.mine = mine;
+      save.write();
+      wear(entrance);
+    };
+    const open = (slot) => {
+      this.slot = slot.id;
+      parts.replaceChildren(...slot.options.map(({ id, label }) => {
+        const b = button('part', () => {
+          before = null;
+          if (mine[slot.id] !== id) put({ ...mine, [slot.id]: id });
+          studio.look(slot.id);
+        }, label);
+        b.dataset.id = id;
+        b.pick = () => b.click();
+        return b;
+      }));
+      parts.setAttribute('aria-label', slot.label);
+      press(slots, slot.id);
+      press(parts, mine[slot.id]);
+    };
+    slots.append(...SLOTS.map((slot) => {
+      const b = button('slot', () => {
+        open(slot);
+        studio.look(slot.id);
+      }, make('b', '', slot.label), make('span'));
+      b.dataset.id = slot.id;
+      b.pick = () => b.click();
+      return b;
+    }));
+    [[slots, 'Parts'], [parts, '']].forEach(([el, label]) => {
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', label);
+    });
+
+    Object.assign(field, {
+      type: 'text', maxLength: NAME_LENGTH, value: mine.name, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done',
+    });
+    field.setAttribute('aria-label', 'Name, painted under the board');
+    field.addEventListener('input', () => {
+      before = null;
+      put({ ...mine, name: field.value });
+    });
+    field.addEventListener('focus', () => studio.look('name', true));
+    field.addEventListener('blur', () => {
+      field.value = mine.name;
+      studio.look('name');
+    });
+    // Letters are letters in here, not ways round the menu. Up and down still are, and
+    // so is right once there is no more name to go through.
+    field.addEventListener('keydown', (e) => {
+      const out = ['ArrowUp', 'ArrowDown', 'Escape'].includes(e.key) || (e.key === 'ArrowRight' && field.selectionStart === field.value.length);
+      if (e.key === 'Enter') this.focus(true);
+      if (!out) e.stopPropagation();
+    });
+    const other = button('alt', () => {
+      const list = NAMES.filter((n) => n !== mine.name);
+      put({ ...mine, name: list[Math.floor(Math.random() * list.length)] });
+      field.value = mine.name;
+      studio.look('name');
+    }, 'Rename');
+    const tag = make('div', 'tag');
+    tag.append(field, other);
+
+    const whole = (next) => {
+      put(next, true);
+      field.value = mine.name;
+      studio.wide();
+    };
+    over.addEventListener('click', () => {
+      const back = before;
+      before = back ? null : mine;
+      whole(back);
+    });
+    const row = make('div', 'gorow');
+    row.append(
+      button('big', () => {
+        Object.assign(save.data, { mine, skater: 'mine' });
+        save.write();
+        this.drop();
+      }, 'Save and skate'),
+      button('alt', () => {
+        before = before || mine;
+        whole(surprise(mine));
+      }, 'Surprise me'),
+      over,
+    );
+    open(SLOTS.find((s) => s.id === this.slot) || SLOTS[0]);
+    wear(true);
+    studio.wide();
+    return [make('h2', '', 'Create a Gator Skater'), tag, slots, parts, row, stage];
   }
 
   // ----------------------------------------------------------------- the crew

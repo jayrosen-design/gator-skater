@@ -239,7 +239,6 @@ const art = (paint, word) => {
   g.save();
   g.translate(128, 512);
   g.rotate(-Math.PI / 2);
-  g.scale(1, -1); // the deck is seen from below
   g.font = '122px "Rubik Distressed", Impact, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
