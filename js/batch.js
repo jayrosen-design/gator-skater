@@ -83,17 +83,18 @@ export class Batch {
     const dz = b[2] - a[2];
     const flat = Math.hypot(dx, dz) || 1e-6;
     const len = Math.hypot(flat, dy);
+    // One that stands straight up is taken to lean along z.
     const sx = flat > 1e-4 ? dz / flat : 1;
     const sz = flat > 1e-4 ? -dx / flat : 0;
-    const px = (-dx / flat) * (dy / len);
+    const px = sz * (dy / len);
     const py = flat / len;
-    const pz = (-dz / flat) * (dy / len);
+    const pz = -sx * (dy / len);
     const corner = (p, i, j) => [
       p[0] + sx * i * w + px * j * h,
       p[1] + py * j * h,
       p[2] + sz * i * w + pz * j * h,
     ];
-    const ring = [[0.5, 0.5], [-0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]];
+    const ring = [[0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [-0.5, 0.5]];
     ring.forEach((r, i) => {
       const n = ring[(i + 1) % 4];
       this.poly([corner(a, ...r), corner(b, ...r), corner(b, ...n), corner(a, ...n)], tint);
