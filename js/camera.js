@@ -110,7 +110,7 @@ export class ChaseCamera {
     const { target, camera, track } = this;
     const { pos, quat } = sk.view;
     const { mode, vel } = sk;
-    const size = 1 + (sk.ride.size - 1) * 0.55;
+    const size = 1 + (sk.ride.size - 1) * 0.7; // not all the way: a small one should still look small
     const tall = camera.aspect < 0.8;
     const over = mode === 'air' && sk.vert;
     const rush = this.rush.to(Math.min(1, sk.speed / 15), 12, dt);

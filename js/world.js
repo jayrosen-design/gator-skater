@@ -2,6 +2,7 @@
 // Nothing here touches the renderer, so the physics can be tested headless.
 
 const CELL = 4;
+const SEAM = 1e-6; // solids that touch leave no slit between them to fall down
 const cellKey = (cx, cz) => cx * 1000 + cz;
 
 export const WALL = 0.6; // thickness of building walls
@@ -209,7 +210,7 @@ export class World {
       const dz = z - s.z;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.w / 2 && Math.abs(lz) <= s.d / 2) {
+      if (Math.abs(lx) <= s.w / 2 + SEAM && Math.abs(lz) <= s.d / 2 + SEAM) {
         let h = s.top;
         let sx = 0; // slope along local x
         let sz = 0; // slope along local z

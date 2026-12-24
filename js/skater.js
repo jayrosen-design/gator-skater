@@ -105,6 +105,7 @@ export class Skater {
     this.stopKicking();
     this.sliding = false;
     this.rudder = 0;
+    this.skid = 0; // how far into a slide turn it is, 0 to 1
     this.pushPhase = 0;
     this.airTime = 0;
     this.landed = -1;
@@ -288,8 +289,9 @@ export class Skater {
     // Past a lean, the tail goes down on the inside of the bend and pulls it tighter.
     const dig = flat && !this.manual ? Math.max(0, Math.abs(this.steer) - 0.4) / 0.6 : 0;
     this.rudder = damp(this.rudder, Math.sign(this.steer) * dig, 9, dt);
-    if (this.sliding) grip *= 2.1;
-    else grip *= 1 + Math.abs(this.rudder) * 0.3;
+    this.skid = damp(this.skid, this.sliding ? 1 : 0, 16, dt);
+    const dug = 1 + Math.abs(this.rudder) * 0.3;
+    grip *= dug + (2.1 - dug) * this.skid;
     this.fwd.applyAxisAngle(up, -this.steer * grip * ride.turn * dt);
 
     const { solid } = this.surface;
@@ -353,6 +355,8 @@ export class Skater {
       v1.z += nz * 0.01;
       this.world.sample(v1.x, v1.z, this.probe);
       if (s.h - v1.y > KERB) {
+        // Into another one: that makes a corner, and the way is out of it.
+        if (this.bounce(...World.sideNormal(s.solid, this.pos.x, this.pos.z))) return;
         v1.copy(this.pos);
         this.world.sample(v1.x, v1.z, this.probe);
       }
@@ -362,7 +366,8 @@ export class Skater {
         v2.copy(v1).addScaledVector(this.fwd, reach);
         if (this.outOfBounds(v2) && this.bounce(...this.boundsNormal(v2))) return;
         const nose = this.world.sample(v2.x, v2.z, this.nose);
-        if (this.standsUp(nose, v2.y) && nose.solid !== s.solid && this.hitSolid(nose.solid)) return;
+        // Coming down a slope, the ground ahead levels out: that is no wall.
+        if (this.standsUp(nose, Math.max(v1.y, v2.y), reach) && nose.solid !== s.solid && this.hitSolid(nose.solid)) return;
         this.squeeze(v1);
       }
       this.world.sample(v1.x, v1.z, this.probe);
@@ -460,15 +465,16 @@ export class Skater {
     return out.sort((m, n) => n[0] - m[0])[0].slice(1);
   }
 
-  // Is this sample the side of something, too tall to roll over from height y?
-  standsUp(p, y) {
-    return p.solid !== null && p.solid.type === 'box' && p.h - y > KERB;
+  // Is this sample, `far` off, the side of something too tall to roll up from
+  // height y? A ramp may be as high as its slope takes it.
+  standsUp(p, y, far) {
+    return p.solid !== null && p.h - y > KERB + (far * Math.sqrt(1 - p.ny * p.ny)) / p.ny;
   }
 
   // Keeps the shoulders out of walls: eases `p` away from any on either side.
   squeeze(p) {
     const { fwd, world, nose } = this;
-    const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y);
+    const beside = (k) => this.standsUp(world.sample(p.x + fwd.z * k, p.z - fwd.x * k, nose), p.y, Math.abs(k));
     const wide = SHOULDER * this.ride.reach;
     const left = beside(wide);
     if (left === beside(-wide)) return;
@@ -498,7 +504,7 @@ export class Skater {
       v3.set(pos.x + dx * d, 0, pos.z + dz * d);
       if (this.outOfBounds(v3)) return d;
       const { h, solid } = world.sample(v3.x, v3.z, nose);
-      if ((!solid || solid.type === 'box') && h - floor > KERB) return d;
+      if (this.standsUp(nose, floor, 0.5)) return d;
       if (!solid && world.isWater(v3.x, v3.z)) return d;
       floor = h;
     }
@@ -1017,7 +1023,7 @@ export class Skater {
     }
     // The rail runs into a wall: hop back off it.
     const ahead = this.world.sample(this.pos.x + g.heading.x * NOSE * this.ride.reach, this.pos.z + g.heading.z * NOSE * this.ride.reach, this.nose);
-    if (this.standsUp(ahead, this.pos.y + 0.55)) {
+    if (this.standsUp(ahead, this.pos.y + 0.55, NOSE)) {
       this.leaveRail();
       this.vel.set(-g.heading.x * 2.5, 2.4, -g.heading.z * 2.5);
       this.emit('bonk', { force: this.speed });
