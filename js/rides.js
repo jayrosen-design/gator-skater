@@ -160,8 +160,8 @@ export class Rides {
       ball.center.copy(sk.pos);
       root.visible = camera.position.distanceTo(sk.pos) < FAR && eyeSight.intersectsSphere(ball);
       if (!root.visible) return;
-      root.position.copy(sk.pos);
-      root.quaternion.copy(sk.quat);
+      root.position.copy(sk.view.pos);
+      root.quaternion.copy(sk.view.quat);
       model.update(sk, dt);
     });
   }
