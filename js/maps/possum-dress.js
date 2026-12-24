@@ -406,6 +406,8 @@ function boards(kit, extra) {
     ...['10', '10', '4'].map((n, i) => ({ at: [-42.16, G + 4.6, 8.5 - i * 1.3, E], size: [0.5, 0.6], draw: words(CREAM, [[n, 0.8, 0.54, INK, BLOCK]]) })),
     { at: [-27, 0.012, -24.6, N], size: [11, 3], flat: true, fine: 0.5, draw: words('rgba(0,0,0,0)', [['8 FEET', 0.9, 0.55, '#aebcb4', BLOCK]]) },
     { at: [-27.4, 1.012, -10.1, 0], size: [6.4, 1.6], flat: true, fine: 0.5, draw: words('rgba(0,0,0,0)', [['3 FEET', 0.9, 0.55, '#aebcb4', BLOCK]]) },
+    { at: [14.58, G + 0.7, 25, E], size: [12, 2.2], fine: 0.4, draw: words('#8f2f45', [['ADULTS MUST BE ACCOMPANIED', 0.34, 0.33, CREAM, BLOCK], ['BY A TURTLE', 0.34, 0.72, '#c79b43', BLOCK]]) },
+    { at: [-14.58, G + 0.7, 25, W], size: [12, 2.2], fine: 0.4, draw: words('#2f4450', [['SHELL SHOCK, PLEASE COME HOME', 0.34, 0.38, CREAM, HAND], ['your mother', 0.24, 0.76, '#c79b43', HAND]]) },
     ...extra,
   ]);
 }

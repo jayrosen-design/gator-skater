@@ -433,14 +433,14 @@ export const RUNS = [
         [0, 4.9, -8], // fun box rail
         [-11, 7.3, 25], // above the vert
         [11, 7.3, 25], // above the vert
-        [0, 4.1, -37.5], // front row rail
+        [0, 4.1, -36.9], // front row rail
       ]),
       ...spell('POSSUM', [
         [14, 3.7, -15], // flat bar
         [34.4, 3.9, -14.6], // manual pad
         [-26, 4.2, 12], // over the middle of the pump line
         [-1, 6.1, -32], // above the judges' coping
-        [42.5, 4.1, -2], // front row rail
+        [42.1, 4.1, -2], // front row rail
         [-44, 6.6, 22.6], // first deck of the climb
       ]),
     ],

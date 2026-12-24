@@ -84,10 +84,13 @@ function build() {
   // --- Judges, stands and the way up ------------------------------------------------------
   world.climb('Judges’ decision', -44, 36, N, 3.6, { base: G, gap: 5.2, second: 5.4 });
   world.box(-44, 7.2, 3.6, 4.4, G + 4.5, { look: 'box' });
-  world.box(0, -41.7, 54, 7.4, G + 6, { look: 'none' });
-  world.box(46.4, -2, 6.4, 28, G + 6, { look: 'none' });
-  world.rail([-26, G + 0.95, -37.5], [26, G + 0.95, -37.5], 'rail', 'Front Row Rail');
-  world.rail([42.5, G + 0.95, -15], [42.5, G + 0.95, 11], 'rail', 'Front Row Rail');
+  // Too high to land on, but the camera can look over the front rows.
+  [[3.2, 0], [6, 2.6]].forEach(([h, back]) => {
+    world.box(0, -41.7 - back / 2, 54, 7.4 - back, G + h, { look: 'none' });
+    world.box(46.4 + back / 2, -2, 6.4 - back, 28, G + h, { look: 'none' });
+  });
+  world.rail([-26, G + 0.95, -36.9], [26, G + 0.95, -36.9], 'rail', 'Front Row Rail');
+  world.rail([42.1, G + 0.95, -15], [42.1, G + 0.95, 11], 'rail', 'Front Row Rail');
   world.box(35, 18, 7.4, 2.8, G + 3, { yaw: 0.35, look: 'van' });
   [[29, 21.6, 0.5], [34, 25.6, -0.3], [40.4, 23.4, 0.9]].forEach(([x, z, yaw]) => world.ledge(x, z, 2.6, 0.8, G + 0.48, {
     look: 'bench', railKind: 'bench', name: 'Food Truck Bench', yaw,

@@ -102,7 +102,7 @@ function build() {
     bank(points, back, { grind: false, out: 0.34, w: 0.2, top: 1.62 });
   };
   bank([[-50, 3], [-49, -5], [-47.4, -12], [-44, -16.6], [-38.8, -19]], 'boulders', ROCKS);
-  bank([[-38.8, -19], [-28, -18.5]], 'cattails', REEDS);
+  bank([[-38.8, -19], [-28.6, -18.5]], 'cattails', REEDS);
   quay([[-27.6, -18.4], [-16.3, -19.5]], 'bulkhead', 'cable');
   quay([[-11.7, -19.5], [5, -19]], 'bulkhead', 'cable');
   // A gate in the railing for the alligators: a slide of mud between rocks, and
@@ -111,16 +111,16 @@ function build() {
   bank([[3.2, -15.9], [9, -16.3]], 'trunk', { name: 'Basking Log', kind: 'trunk', top: 1, w: 0.8 });
   world.rail([-4, 0.74, -23.1], [3.6, 0.74, -23.1], 'rail', 'Crossing Rail');
   quay([[7.1, -19], [23, -18.8], [31, -19]], 'stonewall', 'iron');
-  bank([[31.4, -19], [36, -19.2], [41, -15.6]], 'cattails', REEDS);
+  bank([[32, -19], [36, -19.2], [41, -15.6]], 'cattails', REEDS);
   bank([[41, -15.6], [43.4, -9], [44, 0.6]], 'boulders', ROCKS);
-  bank([[44, 7.4], [42.6, 12], [42.6, 18]], 'boulders', ROCKS);
+  bank([[44, 7.4], [42.6, 12], [42.6, 17.1]], 'boulders', ROCKS);
   bank([[42.6, 18], [42.6, 25]], 'headwall', { name: 'Headwall', top: 0.44, w: 0.7 });
-  bank([[42.6, 25], [40.4, 30], [36, 33.6], [29.3, 36.4]], 'boulders', ROCKS);
-  bank([[24.7, 36.4], [14, 39.6], [8.3, 38.2]], 'trunk', { name: 'Bank Log', kind: 'trunk', top: 0.44 });
-  bank([[3.7, 38.2], [-9, 39.8], [-19, 36]], 'trunk', { name: 'Bank Log', kind: 'trunk', top: 0.44 });
-  bank([[-19, 36], [-27, 30.6], [-32.7, 25]], 'boulders', ROCKS);
-  bank([[-37.3, 25], [-41, 23.4], [-46, 18.6]], 'stonewall', { name: 'Chapel Wall', top: 0.45 });
-  bank([[-46, 18.6], [-49.4, 11], [-50, 3]], 'boulders', ROCKS);
+  bank([[42.26, 25.78], [40.4, 30], [36, 33.6], [29.3, 36.4]], 'boulders', ROCKS);
+  bank([[24.5, 36.4], [14, 39.6], [8.5, 38.2]], 'trunk', { name: 'Bank Log', kind: 'trunk', top: 0.44 });
+  bank([[3.5, 38.2], [-9, 39.8], [-19, 36]], 'trunk', { name: 'Bank Log', kind: 'trunk', top: 0.44 });
+  bank([[-19.7, 35.5], [-27, 30.6], [-32.7, 25]], 'boulders', ROCKS);
+  bank([[-37.5, 25], [-41, 23.4], [-46, 18.6]], 'stonewall', { name: 'Chapel Wall', top: 0.45 });
+  bank([[-46.35, 17.8], [-49.4, 11], [-50, 3]], 'boulders', ROCKS);
 
   // --- Boardwalk --------------------------------------------------------------------
   // Decks are [x, z, width, depth]; gaps between them are open water.

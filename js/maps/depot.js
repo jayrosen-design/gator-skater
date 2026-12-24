@@ -77,6 +77,7 @@ function build() {
 
   // --- The depot, its platform, and the train that never left ------------------
   world.box(-31, -50, 30, 11, 7, { look: 'depot' });
+  world.box(-31, -56.8, 30, 2.6, 2.4, { look: 'hedge' }); // nothing to see round the back
   world.ledge(-31, -42, 30, 5, DOCK, { look: 'platform', name: 'Loading Dock' });
   world.ramp(-49, -42, 5, 6, 0, DOCK, E, { mat: 'wood' });
   world.ramp(-14, -42, 5, 4, 0, DOCK, W, { look: 'stairs', steps: 6 });
@@ -92,6 +93,7 @@ function build() {
   world.ledge(19, -33.4, 0.8, 2.8, 0.95, { look: 'buffer', railKind: 'rail', name: 'Buffer Stop' });
   // The freight shed, with a dock of its own.
   world.box(-56, -52.6, 11, 10, 5, { look: 'shed' });
+  solid(-56, -57.8, 11, 0.6, 5);
   world.ledge(-56, -46.3, 11, 2.6, 0.7, { look: 'dock', name: 'Shed Dock' });
   world.ledge(-57, -39.4, 5, 1, 0.55, { look: 'sleepers', railKind: 'sleeper', name: 'Sleeper Stack' });
 
@@ -133,13 +135,13 @@ function build() {
   quay([[-36, -14], [-27, -20], [-13, -22], [-6.2, -21.6]], 'headwall', 'iron');
   quay([[-6.2, -21.6], [-1, -21.25]], 'headwall'); // open where the pine came down
   quay([[-1, -21.25], [3, -21], [17, -23], [30, -19]], 'headwall', 'iron');
-  bank([[30, -19], [39, -10], [42, 3.3]], 'boulders', ROCKS);
+  bank([[30.6, -18.4], [39, -10], [42, 3.3]], 'boulders', ROCKS);
   bank([[40.9, 7.9], [39, 15], [31, 24]], 'boulders', ROCKS);
-  bank([[31, 24], [17, 28]], 'cattails', REEDS);
-  quay([[17, 28], [3, 26], [-11, 29], [-12, 28.75]], 'bulkhead', 'cable');
-  quay([[-16, 27.85], [-24, 26]], 'bulkhead', 'cable');
-  bank([[-24, 26], [-34, 18]], 'cattails', REEDS);
-  bank([[-34, 18], [-40, 7]], 'boulders', ROCKS);
+  bank([[31, 24], [17.8, 27.77]], 'cattails', REEDS);
+  quay([[17, 28], [3, 26], [-11, 29], [-11.7, 28.83]], 'bulkhead', 'cable');
+  quay([[-16.3, 27.78], [-24, 26]], 'bulkhead', 'cable');
+  bank([[-24.66, 25.47], [-34, 18]], 'cattails', REEDS);
+  bank([[-34, 18], [-39.6, 7.75]], 'boulders', ROCKS);
   quay([[-40, 7], [-40, -4], [-36, -14]], 'bulkhead', 'cable');
   // Beds of pink grass between the promenade and the tracks.
   [[-41.6, -33.6], [-31, -23.4], [-11.6, -5], [9, 16], [21, 29]].forEach(([a, b]) => world.ledge((a + b) / 2, -29.6, b - a, 1.4, 0.5, { look: 'bed', name: 'Promenade Bed' }));
