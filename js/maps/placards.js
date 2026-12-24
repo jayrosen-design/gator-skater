@@ -24,9 +24,10 @@ export const words = (paper, lines) => (g, w, h) => {
   });
 };
 
-// Each board is { at: [x, y, z, yaw], size: [width, height], draw, lean, fine }:
-// the middle of its foot, facing `yaw`, leaning back by `lean` metres at the
-// top. Something big that is only seen from afar makes do with a lower `fine`.
+// Each board is { at: [x, y, z, yaw], size: [width, height], draw, lean, flat,
+// fine }: the middle of its foot, facing `yaw`, leaning back by `lean` metres at
+// the top. A `flat` one lies on the ground, its foot towards the reader. Something
+// big that is only seen from afar makes do with a lower `fine`.
 export function placards(kit, list) {
   const canvas = document.createElement('canvas');
   canvas.width = SHEET;
@@ -37,7 +38,7 @@ export function placards(kit, list) {
   const boards = new Batch();
   let [x, y, row] = [0, 0, 0];
   [...list].sort((a, b) => b.size[1] * (b.fine || 1) - a.size[1] * (a.fine || 1)).forEach(({
-    at, size, draw, lean = 0, fine = 1,
+    at, size, draw, flat, fine = 1, lean = flat ? size[1] : 0,
   }) => {
     const [w, h] = size.map((v) => Math.floor(Math.min(v * scale * fine, SHEET - 4)));
     if (x + w > SHEET) {
@@ -54,7 +55,8 @@ export function placards(kit, list) {
     g.restore();
     const [u0, u1, v0, v1] = [(x + 1) / SHEET, (x + w - 1) / SHEET, 1 - (y + h - 1) / SHEET, 1 - (y + 1) / SHEET];
     const hw = size[0] / 2;
-    boards.at(...at).poly([[-hw, 0, 0], [hw, 0, 0], [hw, size[1], -lean], [-hw, size[1], -lean]], 1, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+    const top = flat ? 0 : size[1];
+    boards.at(...at).poly([[-hw, 0, 0], [hw, 0, 0], [hw, top, -lean], [-hw, top, -lean]], 1, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     x += w + 4;
     row = Math.max(row, h);
   });

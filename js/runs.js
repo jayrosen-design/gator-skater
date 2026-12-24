@@ -421,27 +421,27 @@ export const RUNS = [
     place: 'Possum Creek Skatepark, jam night',
     blurb: 'Two minutes, four rivals, one scoreboard. The locals have had all year to get ready, and none of them has a job.',
     time: 120,
-    spawn: [0, 0, 6, Math.PI],
+    spawn: [0, 3.5, 9.4, Math.PI], // on the start ramp
     prize: 'popcorn',
     word: 'POSSUM',
     items: [
       ...put('popcorn', [
-        [-26, 3.9, -30], // above the bowl
-        [-36, 3.9, -20], // above the bowl
-        [24, 2.6, -24.7], // six set rail
-        [23, 2.4, -8.6], // hip rail
-        [0, 2.6, -8], // fun box rail
-        [-11, 5, 22], // above the vert
-        [11, 5, 22], // above the vert
-        [0, 1.8, -37.5], // front row rail
+        [-28, 3.9, -31.2], // above the deep end
+        [-36.2, 3.9, -20], // above the deep end
+        [24, 4.9, -24.7], // six set rail
+        [24, 4.7, -8.6], // hip rail
+        [0, 4.9, -8], // fun box rail
+        [-11, 7.3, 25], // above the vert
+        [11, 7.3, 25], // above the vert
+        [0, 4.1, -37.5], // front row rail
       ]),
       ...spell('POSSUM', [
-        [18, 1.4, -17], // flat bar
-        [32, 1.6, -15], // manual pad
-        [-16, 3.9, -22], // above the bowl
-        [-1, 3.8, -32], // above the judges' coping
-        [42.5, 1.8, -2], // front row rail
-        [-44, 4.3, 22.6], // first deck of the climb
+        [14, 3.7, -15], // flat bar
+        [34.4, 3.9, -14.6], // manual pad
+        [-26, 4.2, 12], // over the middle of the pump line
+        [-1, 6.1, -32], // above the judges' coping
+        [42.5, 4.1, -2], // front row rail
+        [-44, 6.6, 22.6], // first deck of the climb
       ]),
     ],
     goals: [
