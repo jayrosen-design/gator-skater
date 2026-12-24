@@ -91,11 +91,15 @@ export class ChaseCamera {
     return s.h + 0.25 > y;
   }
 
-  // Walks out along the boom and stops short of anything solid.
-  clear(yaw, back, rise) {
+  // Walks out along the boom and stops short of anything solid. With its back to a
+  // wall there is next to no room, and the camera looks down from above.
+  clear(yaw, back, rise, up) {
     const { target } = this;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
+    for (let d = 0.2; d < 1.6; d += 0.2) {
+      if (this.blocked(target.x - sin * d, target.y + up, target.z - cos * d)) return Math.max(0.1, d - 0.45);
+    }
     for (let d = 0.8; d <= back; d += 0.4) {
       if (this.blocked(target.x - sin * d, target.y + rise(d), target.z - cos * d)) return Math.max(1.2, d - 0.5);
     }
@@ -133,7 +137,7 @@ export class ChaseCamera {
     const up = (1.75 - 0.35 * vert + rush * 0.2) * size;
     // Room enough both where it is and where it is swinging to.
     const rise = (d) => lift + ((up - lift) * d) / back + 0.15;
-    const reach = Math.min(this.clear(yaw, back, rise), this.clear(this.yaw.goal, back, rise));
+    const reach = Math.min(this.clear(yaw, back, rise, up), this.clear(this.yaw.goal, back, rise, up));
     const boom = this.boom.to(reach, reach < this.boom.x ? 22 : 4, dt);
     const k = boom / back;
 

@@ -20,8 +20,8 @@ const between = (w, p, c) => {
   let places = 0;
   let lost = 0;
   world.rooms.filter((r) => r.id !== 'door').forEach((r) => {
-    for (let x = r.x0 + 1.5; x < r.x1 - 1; x += 3) {
-      for (let z = r.z0 + 1.5; z < r.z1 - 1; z += 3) {
+    for (let x = r.x0 + 0.7; x < r.x1 - 0.6; x += 2.4) {
+      for (let z = r.z0 + 0.7; z < r.z1 - 0.6; z += 2.4) {
         world.sample(x, z, under);
         for (let k = 0; k < 8 && under.h < world.grade + 0.3; k += 1) {
           sk.spawn(x, under.h, z, (k * Math.PI) / 4);
