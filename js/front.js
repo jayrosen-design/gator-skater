@@ -143,6 +143,8 @@ export class Front {
       this.game.sound.play({ type: at === 'home' ? 'back' : 'page' });
       const from = this.at === 'garage' ? this.door : this.at;
       if (this.at === 'garage') this.dress();
+      // Whoever was on show as you left the page is who you ride.
+      if (this.at === 'skaters' && (this.rider.id !== 'mine' || this.game.save.data.mine)) this.choose(this.rider.id);
       if (at === 'garage') this.door = from;
       else if (at === 'skaters' && from !== 'skaters') {
         this.from = from;
@@ -158,6 +160,7 @@ export class Front {
     });
     this.prompt.textContent = this.hint;
     this.screen.className = `screen ${at}`;
+    this.scene.style.backgroundImage = ''; // the last page's poster, which would hide a live one
     this.screen.replaceChildren(...this[at]());
     const tile = this.screen.querySelector('.tile[aria-pressed=true]');
     if (tile) tile.pick();
@@ -263,12 +266,11 @@ export class Front {
     );
     const title = make('h1');
     title.append(document.querySelector('#loading .logo').cloneNode(true));
-    return [picture('hero', 'hero', 'The gator in mid-air, board under its belly, mouth wide open'), title, make('p', 'line', 'Two minutes. One board. No thumbs.'), list];
+    return [picture('hero', 'hero', 'The gator in mid-air, board under its belly, mouth wide open'), title, make('p', 'line', 'Three minutes. One board. No thumbs.'), list];
   }
 
   // ----------------------------------------------------------------- trailers
   film() {
-    this.scene.style.backgroundImage = '';
     const film = make('video');
     Object.assign(film, {
       width: 1280, height: 720, controls: true, playsInline: true, preload: 'none',
@@ -308,7 +310,6 @@ export class Front {
   map() {
     const { save, run: last } = this.game;
     const here = last && last.map;
-    this.scene.style.backgroundImage = '';
     const atlas = make('div', 'atlas');
     atlas.innerHTML = chart();
     const card = make('article', 'paper');
@@ -678,7 +679,6 @@ export class Front {
     const strip = make('div', 'strip');
     const show = (c) => {
       this.who = c;
-      this.scene.style.backgroundImage = '';
       this.el.dataset.tint = c.tint;
       this.screen.dataset.tint = c.tint;
       const job = c.job && JOBS[c.map].find((j) => j.id === c.job);
@@ -714,7 +714,6 @@ export class Front {
 
   // ------------------------------------------------------------ how to skate
   skills() {
-    this.scene.style.backgroundImage = '';
     this.el.dataset.tint = 'pink';
     const keys = make('article', 'paper');
     const pick = make('div', 'devices');

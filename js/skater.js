@@ -7,6 +7,8 @@ const STEP = 1 / 120;
 const GRAVITY = 19;
 const VERT_GRAVITY = 15.5;
 const MAX_SPEED = 17;
+const ROLL = 8; // where it settles by itself on the flat
+const PUSH = 12.7; // and with the player asking for more
 const HEADROOM = 0.9;
 const KERB = 0.32; // the tallest step it rolls up: anything higher is a wall
 const NOSE = 0.75; // how far the snout and the shoulders are from the middle
@@ -40,8 +42,11 @@ export const GRABS = {
 };
 export const DEATH_ROLL = { name: 'Death Roll', points: 2500, duration: 0.78 };
 const FLIP_TIME = 0.42;
-const DONE = 0.78; // how far round a flip has to be to land it
-const GRACE = 0.07; // seconds on the ground in which a trick may still be finished
+const DONE = 0.6; // how far round a flip has to be to land it
+const GRACE = 0.15; // seconds on the ground in which a trick may still be finished
+const SQUARE = 0.24; // seconds before touching down that it starts to straighten out
+const SNAP = 9; // and how fast, in radians a second
+const SIDEWAYS = 0.3; // less in line than this with the way it is going, and it falls
 const STALE = [1, 0.8, 0.6, 0.4, 0.25];
 
 const stickDir = (x, y) => {
@@ -120,9 +125,8 @@ export class Skater {
     this.railLock = null;
     this.railLockTime = 0;
     this.grindBuffer = 0;
-    this.manualBuffer = 0;
     this.popBuffer = 0;
-    this.flick = { dir: 0, t: 0 };
+    this.parked = false; // braked to a stop, and nobody has asked for more since
     this.balance = 0;
     this.drift = 0;
     this.switchYaw = 0;
@@ -237,12 +241,10 @@ export class Skater {
   step(dt) {
     this.time += dt;
     this.grindBuffer = this.edge.grindDown ? 0.3 : this.grindBuffer - dt;
-    this.manualBuffer -= dt;
     this.popBuffer -= dt;
     this.railLockTime -= dt;
     // Quicker to straighten up or turn back than to lean in.
     this.steer = damp(this.steer, this.input.x, this.input.x * this.steer <= 0 ? 20 : 13, dt);
-    this.readFlick(dt);
     if (this.edge.jumpDown) this.crouch = 0;
     if (this.mode !== 'bail') this.readTricks(dt);
     if (this.mode === 'ground') this.stepGround(dt);
@@ -254,24 +256,6 @@ export class Skater {
     const drain = this.hot ? 0.04 : 0.01;
     if (this.combo.length === 0) this.special = Math.max(0, this.special - drain * dt);
     if (this.special === 0) this.hot = false;
-  }
-
-  // The classic up-down or down-up flick starts a manual.
-  readFlick(dt) {
-    const f = this.flick;
-    f.t -= dt;
-    const { y } = this.input;
-    const dir = Math.abs(y) > 0.6 && Math.abs(this.input.x) < 0.5 ? Math.sign(y) : 0;
-    if (dir !== 0) {
-      if (f.dir === -dir && f.t > 0) {
-        this.manualBuffer = 0.35;
-        f.dir = 0;
-      } else if (f.dir !== dir || f.t <= 0) {
-        f.fresh = f.dir !== dir;
-        f.dir = dir;
-      }
-      f.t = 0.28;
-    } else if (f.t <= 0) f.dir = 0;
   }
 
   // ---------------------------------------------------------------- ground
@@ -296,21 +280,26 @@ export class Skater {
 
     const { solid } = this.surface;
     this.onGrass = flat && (solid === null || solid.look === 'ground') && this.world.isGrass(this.pos.x, this.pos.z);
-    let target = this.onGrass ? this.world.turf : 9.5;
-    if (inp.y > 0.5) target += 3.2;
+    let target = this.onGrass ? this.world.turf : ROLL;
+    if (inp.y > 0.5) target += this.onGrass ? 3.2 : PUSH - ROLL;
     target *= ride.top;
     this.braking = braking && flat && this.speed > 0.5;
     if (braking && flat) {
-      if (!this.sliding) this.speed = Math.max(0, this.speed - 17 * dt);
-      else if (this.speed > 4) this.speed -= 8 * dt;
+      let bite = 17;
+      if (this.sliding) bite = this.speed > 4 ? 8 : 3.5;
+      this.speed = Math.max(0, this.speed - bite * dt);
       this.stopKicking();
+      this.parked = this.speed < 0.3;
+    } else if (this.parked && !crouching && inp.y < 0.3 && Math.abs(inp.x) < 0.3 && this.speed < 1) {
+      this.stopKicking(); // time for a chat
     } else if (this.manual) {
       this.stopKicking();
       this.speed -= 0.35 * dt;
     } else {
+      this.parked = false;
       if (flat) this.stepKicks(dt, target, !crouching);
       else this.stopKicking();
-      if (this.speed > target) this.speed -= (this.speed - target) * (this.onGrass ? 1.6 : 0.3) * dt;
+      if (this.speed > target) this.speed -= (this.speed - target) * ((this.onGrass && 1.6) || (flat && 1.1) || 0.3) * dt;
       this.speed -= (flat && !crouching ? 0.7 : 0.35) * dt;
     }
 
@@ -742,9 +731,18 @@ export class Skater {
     }
   }
 
+  // Seconds until it is down, if it is on the way down.
+  fallTime() {
+    const { vel: { y }, pos } = this;
+    return y > 0 ? Infinity : (Math.sqrt(y * y + 2 * GRAVITY * Math.max(0, pos.y - this.probe.h)) + y) / GRAVITY;
+  }
+
   stepSpin(dt) {
     const x = clamp(this.input.x + this.input.spin, -1, 1);
-    if (Math.abs(x) > 0.25) {
+    const lean = Math.abs(x) > 0.25;
+    // Whoever is still leaning when the ground comes up wants to land in one piece.
+    const down = !this.vert && this.fallTime() < SQUARE;
+    if (lean && !down) {
       this.spinVel = damp(this.spinVel, -x * 7.6 * this.ride.spin, 12, dt);
       this.spin += this.spinVel * dt;
       this.fwd.applyAxisAngle(this.up, this.spinVel * dt);
@@ -753,7 +751,7 @@ export class Skater {
     this.spinVel = damp(this.spinVel, 0, 14, dt);
     this.spin += this.spinVel * dt;
     this.fwd.applyAxisAngle(this.up, this.spinVel * dt);
-    // Hands off the stick: ease towards a landable heading.
+    // Hands off the stick, or about to land: ease towards a landable heading.
     if (this.vert) {
       if (this.vel.y > 2.5) return;
       v2.set(0, -1, 0);
@@ -764,9 +762,14 @@ export class Skater {
     }
     v2.addScaledVector(this.up, -v2.dot(this.up)).normalize();
     const sin = v3.crossVectors(this.fwd, v2).dot(this.up);
-    const angle = Math.atan2(sin, this.fwd.dot(v2));
+    let angle = Math.atan2(sin, this.fwd.dot(v2));
+    // Still spinning: on to the next half turn, if there is time for it.
+    const on = angle + (angle * x > 0 ? Math.PI * -Math.sign(x) : 0);
+    if (down && lean && Math.abs(on) < SNAP * this.fallTime()) angle = on;
     const rate = this.vert ? 6.5 : 4;
-    this.fwd.applyAxisAngle(this.up, clamp(angle * rate, -rate, rate) * dt);
+    const turn = down ? clamp(angle * 18, -SNAP, SNAP) : clamp(angle * rate, -rate, rate);
+    if (down) this.spin += turn * dt;
+    this.fwd.applyAxisAngle(this.up, turn * dt);
   }
 
   // A trick pressed a moment too soon waits its turn.
@@ -880,7 +883,7 @@ export class Skater {
     let reason = null;
     if (trick && trick.type !== 'grab' && trick.t / trick.duration < DONE) reason = 'Too slow on the flip';
     else if (trick && trick.type === 'grab' && !trick.out && this.input.grab) reason = 'Let go of the board';
-    else if (Math.abs(align) < 0.55 && speed > 3.5) reason = 'Landed sideways';
+    else if (Math.abs(align) < SIDEWAYS && speed > 3.5) reason = 'Landed sideways';
     else if (upright < 0.15 && !wasVert) reason = 'Landed upside down';
     if (reason) {
       this.vel.copy(v1);
@@ -896,7 +899,7 @@ export class Skater {
     // Lined up with the travel, a landing gives a little speed; crooked, it costs some.
     const clean = this.airTime > 0.6 && Math.abs(align) > 0.98 && speed > 4;
     this.speed = Math.min(speed, MAX_SPEED * this.ride.top);
-    if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, 14 * this.ride.top));
+    if (clean) this.speed = Math.max(this.speed, Math.min(speed + 1.2, (this.input.y > 0.5 ? PUSH : ROLL) * this.ride.top));
     else if (Math.abs(align) < 0.8 && speed > 3.5) this.speed *= 0.75;
     this.mode = 'ground';
     this.landed = this.time;
@@ -993,7 +996,7 @@ export class Skater {
   stepBalance(dt, t, push) {
     const wobble = Math.sin(this.time * 2.3) * 0.25 + this.drift;
     const fall = this.balance * (1.1 + t * 0.3);
-    this.balance += ((fall + wobble * (0.6 + t * 0.15)) / this.ride.steady + push * 2.7) * dt;
+    this.balance += ((fall + wobble * (0.6 + t * 0.15)) * 0.7 / this.ride.steady + push * 2.7) * dt;
     return Math.abs(this.balance) >= 1;
   }
 
@@ -1090,16 +1093,13 @@ export class Skater {
   // ---------------------------------------------------------------- manual
   wantsManual(onGround) {
     if (this.up.y < 0.93 || this.speed < 3.5) return false;
-    if (this.manualBuffer > 0) return true;
     return onGround ? this.edge.grindDown : this.input.grind || this.grindBuffer > 0;
   }
 
   startManual() {
-    const latched = this.manualBuffer > 0;
-    this.manualBuffer = 0;
     this.grindBuffer = 0;
     const entry = this.addTrick('Manual', this.combo.some((e) => e.name === 'Manual') ? 25 : 100);
-    this.manual = { t: 0, entry, latched };
+    this.manual = { t: 0, entry };
     this.startBalance(0.5);
     this.emit('manual');
   }
@@ -1113,8 +1113,7 @@ export class Skater {
       this.bail('Lost balance');
       return;
     }
-    const setDown = m.latched ? this.edge.grindDown : !this.input.grind;
-    if ((setDown && m.t > 0.12) || this.speed < 2 || this.up.y < 0.9) {
+    if ((!this.input.grind && m.t > 0.12) || this.speed < 2 || this.up.y < 0.9) {
       this.manual = null;
       this.bank();
     }

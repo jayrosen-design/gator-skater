@@ -307,14 +307,15 @@ class Game {
     if (score && !run.free) this.hud.react({ type: 'left', run, score });
   }
 
-  // What is in reach. It stays on offer for a moment after the gator rolls past:
-  // at full speed a manhole is under it for half a second.
+  // What is in reach. It stays on offer for a moment after the gator rolls past,
+  // at full speed a manhole is under it for half a second, and for as long as one
+  // that braked for it, and stopped a little late, stays put.
   scan(dt) {
     const job = this.listener();
     const way = !job && this.door();
-    if (job || way) this.offer = { job, way, left: 1.2 };
+    if (job || way) this.offer = { job, way, left: 2 };
     else if (this.offer) {
-      this.offer.left -= dt;
+      if (!this.sk.parked) this.offer.left -= dt;
       if (this.offer.left <= 0 || this.session.job || this.struggle) this.offer = null;
     }
     if (!this.offer) this.passed = null;

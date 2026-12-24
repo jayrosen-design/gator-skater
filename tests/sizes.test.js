@@ -75,7 +75,8 @@ Object.keys(MAPS).forEach((id) => {
       let out = false;
       play(sk, 8, (s) => {
         out ||= Math.hypot(s.pos.x - x, s.pos.z - z) > 1.5;
-        return mash(s);
+        const want = mash(s);
+        return { ...want, y: Math.max(0, want.y) }; // told to stop, it would stay where it is
       });
       assert.ok(out, `trapped at ${x.toFixed(2)}, ${y.toFixed(1)}, ${z.toFixed(2)}`);
     }));

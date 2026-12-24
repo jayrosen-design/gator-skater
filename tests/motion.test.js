@@ -97,7 +97,7 @@ test('kerbs, rails and passing trouble are glided over, not jumped', () => {
     });
     return { real, drawn, sk };
   };
-  const kerb = farthest(flat((w) => w.box(0, 60, 20, 100, 0.3)), 1.6, () => ({}));
+  const kerb = farthest(flat((w) => w.box(0, 60, 20, 100, 0.3)), 1.6, () => ({ y: 1 }));
   assert.ok(kerb.real > 0.33 && kerb.drawn < 0.23, `kerb: ${kerb.drawn} a frame, of ${kerb.real}`);
   const rail = farthest(flat((w) => w.rail([1, 0.6, 6], [1, 0.6, 40])), 1.2, (s, t) => ({ jump: t < 0.3, grind: t > 0.5 }));
   assert.equal(rail.sk.mode, 'grind');

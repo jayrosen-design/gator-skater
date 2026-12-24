@@ -16,7 +16,7 @@ export const number = (n) => Math.round(n).toLocaleString('en-US');
 
 export const CONTROLS = {
   keys: [
-    ['Steer', 'Arrows or W A S D. Down brakes'],
+    ['Steer', 'Arrows or W A S D. Down brakes to a stop'],
     ['Ollie', 'Hold Space, let go to pop'],
     ['Flip, grab, grind', 'J K L or Z X C, with a direction'],
     ['Manual', 'Hold grind as you land'],
@@ -24,7 +24,7 @@ export const CONTROLS = {
     ['Talk, or use a way out', 'T, next to an animal or a manhole'],
   ],
   pad: [
-    ['Steer', 'Left stick or D-pad. Down brakes'],
+    ['Steer', 'Left stick or D-pad. Down brakes to a stop'],
     ['Ollie', 'Hold the bottom button, let go to pop'],
     ['Flip, grab, grind', 'Left, right and top buttons, with a direction'],
     ['Manual', 'Hold grind as you land'],
@@ -32,7 +32,7 @@ export const CONTROLS = {
     ['Talk, or use a way out', 'Left button, next to an animal or a manhole'],
   ],
   touch: [
-    ['Steer', 'Left thumb, anywhere. Down brakes'],
+    ['Steer', 'Left thumb, anywhere. Down brakes to a stop'],
     ['Ollie', 'Hold, then let go to pop'],
     ['Flip, grab, grind', 'In the air, with a direction'],
     ['Manual', 'Hold Grind as you land'],
@@ -41,9 +41,9 @@ export const CONTROLS = {
   ],
 };
 const HINTS = {
-  keys: ['Hold Space, let go to ollie', 'Press J in the air for a kickflip', 'Hold L near a rail or ledge to grind', 'Ride straight up a ramp for big air', 'Hold K to grab, let go before you land', 'Press T by an animal or a manhole'],
-  pad: ['Hold the bottom button, let go to ollie', 'Press the left button in the air to flip', 'Hold the top button near a rail to grind', 'Ride straight up a ramp for big air', 'Hold the right button to grab, let go before you land', 'Press the left button by an animal or a manhole'],
-  touch: ['Hold Ollie, then let go to jump', 'Tap Flip in the air', 'Hold Grind near a rail or ledge', 'Ride straight up a ramp for big air', 'Hold Grab in the air, let go before you land', 'By an animal or a manhole, tap Talk or Go'],
+  keys: ['Hold Space, let go to ollie', 'Press J in the air for a kickflip', 'Hold L near a rail or ledge to grind', 'Ride straight up a ramp for big air', 'Hold K to grab, let go before you land', 'Hold Down to stop by an animal or a manhole, then press T'],
+  pad: ['Hold the bottom button, let go to ollie', 'Press the left button in the air to flip', 'Hold the top button near a rail to grind', 'Ride straight up a ramp for big air', 'Hold the right button to grab, let go before you land', 'Pull back to stop by an animal or a manhole, then the left button'],
+  touch: ['Hold Ollie, then let go to jump', 'Tap Flip in the air', 'Hold Grind near a rail or ledge', 'Ride straight up a ramp for big air', 'Hold Grab in the air, let go before you land', 'Pull down to stop by an animal or a manhole, then tap Talk or Go'],
 };
 // One, several, and what to say once they are all in.
 const PRIZES = {

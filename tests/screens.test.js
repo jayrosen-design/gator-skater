@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { HANDLING, NAMES } from '../js/front.js';
+import { Front, HANDLING, NAMES } from '../js/front.js';
 import { Gator } from '../js/gator.js';
 import {
   SLOTS, STOCK, lookOf, recipe,
@@ -30,6 +30,47 @@ test('nobody falls over showing off on the skater pages', () => {
     assert.equal(sk.mode, 'ground', what);
     assert.ok(i === 2 || top > 0.5, `${what}: never left the floor`);
   })));
+});
+
+// The front end with nothing on its pages, to turn them.
+const pages = (at, rider) => {
+  const skip = () => {};
+  const none = () => [];
+  const front = Object.assign(Object.create(Front.prototype), {
+    at,
+    rider,
+    device: 'touch',
+    tabs: [],
+    prompt: {},
+    el: { dataset: {}, classList: { toggle: skip } },
+    scene: { style: { backgroundImage: 'url("img/lake.webp")' } },
+    screen: { replaceChildren: skip, querySelector: skip, querySelectorAll: none },
+    game: { sound: { play: skip }, save: { data: { skater: 'gator' }, write: skip }, mount: skip },
+    home: none,
+    skaters: none,
+    garage: none,
+  });
+  return front;
+};
+
+test('no poster is left in front of the skater on show', () => {
+  ['skaters', 'garage'].forEach((to) => {
+    const front = pages('spots');
+    front.go(to);
+    assert.equal(front.scene.style.backgroundImage, '', to);
+  });
+});
+
+test('whoever is on show when you leave the skater page is who you ride', () => {
+  const left = (id, mine) => {
+    const front = pages('skaters', ROSTER.find((r) => r.id === id));
+    front.game.save.data.mine = mine;
+    front.back();
+    return front.game.save.data.skater;
+  };
+  assert.equal(left('possum'), 'possum');
+  assert.equal(left('mine'), 'gator', 'nobody has built that one yet');
+  assert.equal(left('mine', {}), 'mine');
 });
 
 test('every close-up is of a part there is, on a joint there is', () => {

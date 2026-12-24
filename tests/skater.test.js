@@ -10,7 +10,7 @@ const make = (...at) => spawn(campus, ...at);
 test('kicks up to cruising speed on brick', () => {
   const sk = make(-49, 0, -38, Math.PI / 2);
   play(sk, 3, () => ({}));
-  assert.ok(sk.speed > 8 && sk.speed < 10.5, `speed ${sk.speed}`);
+  assert.ok(sk.speed > 7 && sk.speed < 8.5, `speed ${sk.speed}`);
 });
 
 test('ollie clears a bench but not a building', () => {
@@ -29,7 +29,7 @@ test('kickflip scores when landed, bails when thrown too late', () => {
   assert.ok(types(a).includes('bank'), types(a).join());
   assert.equal(good.score, 100);
   const late = make(-49, 0, -38, Math.PI / 2);
-  const b = play(late, 3, (s, t) => ({ jump: t > 1 && t < 1.5, flip: s.mode === 'air' && s.vel.y < -4 }));
+  const b = play(late, 3, (s, t) => ({ jump: t > 1 && t < 1.5, flip: s.mode === 'air' && s.vel.y < -7 }));
   assert.ok(types(b).includes('bail'), types(b).join());
   assert.equal(late.score, 0);
 });
@@ -110,6 +110,7 @@ test('steering eases off with speed, and brake plus steer slides round fast', ()
 
 test('it keeps kicking to stay up to speed, one or two feet at a time', () => {
   const sk = lawnless();
+  sk.speed = 8;
   let most = 0;
   let feet = new Set();
   const speeds = [];
@@ -122,7 +123,7 @@ test('it keeps kicking to stay up to speed, one or two feet at a time', () => {
   assert.ok(kicks >= 4 && kicks <= 7, `${kicks} kicks in four seconds`);
   assert.equal(most, 2);
   assert.equal(feet.size, 4, 'every foot gets a turn');
-  assert.ok(Math.min(...speeds) > 8.5 && Math.max(...speeds) < 10, `${Math.min(...speeds)} to ${Math.max(...speeds)}`);
+  assert.ok(Math.min(...speeds) > 7 && Math.max(...speeds) < 8.5, `${Math.min(...speeds)} to ${Math.max(...speeds)}`);
   // Round a right-hand bend it is the two on the left that push.
   const bend = lawnless();
   play(bend, 0.6, () => ({ x: 1 }));
@@ -162,18 +163,33 @@ test('a jump pressed a touch early pops on landing', () => {
 });
 
 test('a clean landing gains speed, a crooked one loses it', () => {
-  const land = (x) => {
+  const land = (knock) => {
     const sk = lawnless();
     let last = 0;
+    let knocked = false;
     const log = play(sk, 1.6, (s, t) => {
       last = s.mode === 'air' ? Math.hypot(s.vel.x, s.vel.z) : last;
-      return { jump: t < 0.45, x: s.mode === 'air' && s.airTime > 0.72 ? x : 0 };
+      if (s.mode === 'air' && s.vel.y < -8 && !knocked) {
+        knocked = true;
+        s.fwd.applyAxisAngle(s.up, knock); // too late to straighten out
+      }
+      return { jump: t < 0.45, y: 1 };
     });
     return { sk, last, clean: log.find((e) => e.type === 'land').clean };
   };
   const good = land(0);
   assert.ok(good.clean && good.sk.speed > good.last - 0.1, `clean ${good.sk.speed} from ${good.last}`);
-  assert.ok(!land(1).clean);
+  const bad = land(0.8);
+  assert.ok(!bad.clean && bad.sk.speed < bad.last, `crooked ${bad.sk.speed} from ${bad.last}`);
+});
+
+test('letting go of push eases it back to an easy roll, hopping or not', () => {
+  [false, true].forEach((hop) => {
+    const sk = lawnless();
+    sk.speed = 12.5;
+    play(sk, 5, (s, t) => ({ jump: hop && t % 1.2 < 0.3 }));
+    assert.ok(sk.speed < 9 && sk.speed > 6.5, `${hop ? 'hopping' : 'rolling'} at ${sk.speed}`);
+  });
 });
 
 test('mashing jump gets the gator up sooner', () => {
@@ -202,13 +218,44 @@ leap((s, t) => {
 });
 const fell = ({ log }) => types(log).includes('bail');
 
+test('an ollie is landed however long the player leans on the way', () => {
+  [0.08, 0.25, 0.45].forEach((hold) => [-1, 1].forEach((x) => {
+    for (let until = 0.1; until < 1.4; until += 0.05) {
+      const sk = lawnless();
+      const log = play(sk, 2.4, (s, t) => ({ y: 1, x: t < hold + until ? x : 0, jump: t < hold }));
+      assert.ok(types(log).includes('land') && !fell({ log }), `wound up ${hold} s, leaning ${x} until ${until.toFixed(2)} s after`);
+    }
+  }));
+});
+
+test('up and then straight down is the brake, and grind on landing is still a manual', () => {
+  const sk = lawnless();
+  const log = play(sk, 1.6, (s, t) => ({ y: t < 0.6 ? 1 : -1 }));
+  assert.ok(sk.speed === 0 && !types(log).includes('manual'), `still at ${sk.speed}`);
+  assert.ok(types(leap((s, t) => ({ grind: t > landing - 0.1 })).log).includes('manual'));
+});
+
+test('it can stop in a bend, stays stopped for a chat, and sets off when asked', () => {
+  const at = (control) => {
+    const sk = lawnless();
+    play(sk, 5, (s, t) => (t < 3 ? { x: 1, y: -1 } : control));
+    return sk.speed;
+  };
+  assert.equal(at({}), 0);
+  [{ y: 1 }, { x: 1 }].forEach((go) => assert.ok(at(go) > 3, `${JSON.stringify(go)}: ${at(go)}`));
+  const sk = lawnless();
+  const from = sk.pos.clone();
+  play(sk, 1, () => ({ y: -1 }));
+  assert.ok(sk.speed === 0 && sk.pos.distanceTo(from) < 3, `stops in ${sk.pos.distanceTo(from)} m`);
+});
+
 test('a flip a few hundredths short of done, or a grab let go as late, is landed', () => {
   const flip = (ago) => leap((s, t) => ({ flip: t > landing - ago && t < landing - ago + 0.05 }));
-  assert.ok(!fell(flip(0.29)), 'nearly there');
-  assert.ok(fell(flip(0.22)), 'half way round');
+  assert.ok(!fell(flip(0.14)), 'nearly there');
+  assert.ok(fell(flip(0.06)), 'half way round');
   const grab = (late) => leap((s, t) => ({ grab: t > 0.7 && t < landing + late }));
-  assert.ok(!fell(grab(0.05)) && grab(0.05).sk.score > 0, 'let go on touching down');
-  assert.ok(fell(grab(0.15)), 'never let go');
+  assert.ok(!fell(grab(0.12)) && grab(0.12).sk.score > 0, 'let go on touching down');
+  assert.ok(fell(grab(0.25)), 'never let go');
 });
 
 test('a trick pressed just before take-off comes off, but not by rolling off a kerb', () => {
@@ -278,7 +325,7 @@ test('leaning on a wall or a low kerb slides along it without losing speed', () 
     let slowest = Infinity;
     const log = play(sk, 1.5, (s) => {
       slowest = Math.min(slowest, s.speed);
-      return { x: lean };
+      return { x: lean, y: 1 };
     });
     const found = `${top} m at ${degrees} degrees, leaning ${lean}: down to ${slowest}, ${sk.pos.z} m along`;
     assert.ok(slowest > 7.5 && sk.pos.z > 12 && !types(log).includes('bail'), found);

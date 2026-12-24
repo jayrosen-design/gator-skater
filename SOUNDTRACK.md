@@ -4,7 +4,7 @@ Eight levels, two songs each, plus one theme. Song 1 is the loud one, with vocal
 
 **For every song**
 
-- Aim for 2:15 to 2:45. A run lasts two minutes.
+- Aim for 3:00 to 3:30. A run lasts three minutes, and when a song ends sooner the level's other song takes over.
 - Start at full energy on the first bar. No long intros or fade-ins.
 - End cleanly so it can loop.
 - Keep the mix raw and mid-heavy. Wheels, grinds and crowd noise sit on top of it.

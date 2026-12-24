@@ -27,7 +27,7 @@ One minute each, filmed in the game and cut to its own songs. *Everybody Rides* 
 
 ```mermaid
 flowchart TB
-  spot([Pick a spot]) --> skate(["<b>Skate</b><br/>two minutes on the clock"])
+  spot([Pick a spot]) --> skate(["<b>Skate</b><br/>three minutes on the clock"])
   skate <--> combo["<b>Build a combo</b><br/>land it: points × tricks<br/>fall: all of it lost"]
   skate <--> find["<b>Find things</b><br/>books, letters, bats:<br/>250 points each"]
   skate <--> job["<b>Help an animal</b><br/>the run clock waits:<br/>3,000 points,<br/>15 more seconds"]
@@ -76,7 +76,7 @@ Size changes how a gator rides: small ones are quick to push, turn and spin, big
 | ![The Sewers](img/sewers.webp) | ![Depot Park](img/depot.webp) | ![Possum Creek](img/jam.webp) |
 | The Sewers | Depot Park | Possum Creek |
 
-Two minutes each. Choosing a spot and then Free skate opens any level with no clock, no goals and no gator catcher.
+Three minutes each. Choosing a spot and then Free skate opens any level with no clock, no goals and no gator catcher.
 
 | Run | Where | What to do |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ The gator catcher patrols every timed run except the skate jam. Keep your speed 
 | Break the snare | Tap Space or any trick key | Tap any trick button | Tap the red button |
 | Pause | Esc or P | Start | Pause button |
 
-Holding a direction with flip, grab or grind changes the trick. The gator kicks itself along; push up to kick harder. Steer all the way over and its tail digs in for a tighter turn. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
+Holding a direction with flip, grab or grind changes the trick. The gator kicks itself along; push up to kick harder. Pull down to brake, turning or not: it stays stopped until you steer, push up or jump. Steer all the way over and its tail digs in for a tighter turn. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Let go of a spin late and the gator still squares itself up as it comes down. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
 
 ## How it is built
 

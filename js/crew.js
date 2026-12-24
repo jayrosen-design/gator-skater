@@ -268,7 +268,7 @@ export const CREW = [
     how: [
       'They only skate at Possum Creek. The board under your score shows who is ahead.',
       'Their points come from the tricks they really land, so every night is a little different.',
-      'Awesome Possum is usually the one to beat. Aim for 30,000.',
+      'Awesome Possum is usually the one to beat. Aim for 40,000.',
       'Your score does not stop for a fall, and neither do theirs. Keep moving.',
     ],
   },

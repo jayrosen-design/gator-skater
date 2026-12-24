@@ -205,7 +205,7 @@ export const JOBS = {
 };
 
 // How far away you can be and still strike up a conversation.
-export const EARSHOT = 4.6;
+export const EARSHOT = 5.5;
 
 // Nobody skates through a heron.
 const GIRTH = { elder: [2, 3.6], pale: [1.5, 2.6], crows: [1.5, 1.2] };

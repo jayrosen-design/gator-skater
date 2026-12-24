@@ -438,13 +438,13 @@ export class Crowd {
     p.stuck = moved ? 0 : (p.stuck || 0) + dt;
     if (!moved) {
       p.speed = 0;
-      // Wedged against something: shuffle back to the nearest open floor.
+      // Wedged against something: a hop back to the nearest open floor.
       const at = p.stuck > 0.4 && this.nav.near(p.x, p.z, 3);
       if (at) {
-        const k = Math.min(1, dt * 3);
-        p.x += (at[0] - p.x) * k;
-        p.z += (at[1] - p.z) * k;
-        p.y += (this.nav.h[this.nav.cell(...at)] - p.y) * k;
+        this.become(p, 'dodge');
+        Object.assign(p, {
+          path: null, dive: false, side: 0, stuck: 0, from: [p.x, p.y, p.z], to: [at[0], this.nav.h[this.nav.cell(...at)], at[1], p.yaw], span: 0.46, arc: 0.55,
+        });
       }
     }
     p.phase += p.speed * dt * (p.speed > 2.6 ? 3 : 4.2);
