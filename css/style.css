@@ -452,6 +452,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .garage .gorow { justify-self: stretch; }
   .garage .big { flex: 1 0 100%; }
   .garage .gorow .alt { flex: 1; }
+  .tag input { font-size: 20px; }
   .slots { --runs: along; display: flex; margin-inline: -14px; padding: 8px 14px 6px; overflow-x: auto; scrollbar-width: none; clip-path: var(--torn); }
   .slot { flex: 1 0 auto; width: auto; min-height: 46px; border: 0; }
   .slot span { display: none; }
@@ -582,6 +583,15 @@ h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
   .tally { margin-bottom: 4px; }
   .tally b { font-size: 28px; }
 }
+/* The smallest phones, on their side: two words a line on the buttons. */
+@container game (width < 740px) and (height < 480px) {
+  .garage { grid-template-columns: minmax(0, 152px) minmax(0, 132px) minmax(0, 1fr); gap: 5px 7px; }
+  .garage .big { flex: 1 0 auto; padding-inline: 10px; font-size: 17px; white-space: nowrap; }
+  .garage .gorow .alt { flex: 0 1 74px; padding: 7px 3px 4px; font-size: 13px; line-height: 1.1; white-space: normal; }
+  .slot, .part { padding-inline: 8px; }
+  .slot span { font-size: 13px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #toasts p { animation-name: fade; }
   #mash b, .home h1, .home .hero { animation: none; }
