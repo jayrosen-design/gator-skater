@@ -1,101 +1,124 @@
 // The sewers under everything: two half pipes, a green cistern, a canal with
 // pipes strung along it, and the swamp coming back in through the walls.
 import {
-  AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial,
-} from '../../vendor/three.module.min.js';
-import { Batch } from '../batch.js';
-import { place } from '../buildings.js';
-import { mulberry } from '../textures.js';
-import { surface } from '../water.js';
-import {
-  World, N, S, W,
+  World, N, S, E, W,
 } from '../world.js';
+import {
+  BANKS, BERM, BERMS, BRIDGE, CANAL, CHAMBERS, COLUMNS, DECK, DEN, HALL, HIGH, ISLAND, isWater, KERB, LEAP, MASS, RAIL, RIM, ROOTS, SHORE, SKIRT, TALL, VAULTS,
+} from './sewers-plan.js';
+import { dress, paint } from './sewers-dress.js';
 
-const LEVEL = -0.32;
-const TALL = 8.5; // crown of the big tunnels
-const LOW = 6; // and of the short ones between them
-const HALL = 11; // the cistern
-// Open water, as [x0, z0, x1, z1].
-const POOLS = [[-14, -4, 14, 4], [-34, 36, -3, 40], [3, 36, 34, 40]];
-// Solid ground between the tunnels.
-const MASS = [
-  [-36, -30, -8, -20], [-36, -20, -24, -7], [8, -30, 36, -20], [24, -20, 36, -7],
-  [-36, 20, -8, 30], [-36, 7, -24, 20], [8, 20, 36, 30], [24, 7, 36, 20],
-];
-// Vaulted lengths: [x0, z0, x1, z1, which way they run, where the arch springs, crown].
-const VAULTS = [
-  [-36, -48, -9, -30, 'x', 3.6, TALL], [9, -48, 36, -30, 'x', 3.6, TALL],
-  [-36, 30, -9, 48, 'x', 3.6, TALL], [9, 30, 36, 48, 'x', 3.6, TALL],
-  [-54, -30, -36, -7, 'z', 3.6, TALL], [-54, 7, -36, 30, 'z', 3.6, TALL],
-  [36, -30, 54, -7, 'z', 3.6, TALL], [36, 7, 54, 30, 'z', 3.6, TALL],
-  [-8, -30, 8, -20, 'z', 2.4, LOW], [-8, 20, 8, 30, 'z', 2.4, LOW],
-  [-36, -7, -24, 7, 'x', 2.4, LOW], [24, -7, 36, 7, 'x', 2.4, LOW],
-];
-// Flat-topped chambers where they meet.
-const CHAMBERS = [
-  [-54, -48, -36, -30], [-9, -48, 9, -30], [36, -48, 54, -30], [-54, -7, -36, 7],
-  [36, -7, 54, 7], [-54, 30, -36, 48], [-9, 30, 9, 48], [36, 30, 54, 48],
-];
-const COLUMNS = [[-15.2, -5.2], [15.2, -5.2], [15.2, 5.2], [-15.2, 5.2]];
+const [SW, NE] = [-Math.PI / 4, (Math.PI * 3) / 4];
 
 function build() {
   const world = new World('sewers', {
     x0: -54, x1: 54, z0: -48, z1: 48,
   });
-  world.isWater = (x, z) => POOLS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+  world.isWater = isWater;
   MASS.forEach(([a, b, c, d]) => world.box((a + c) / 2, (b + d) / 2, c - a, d - b, 14, { look: 'none' }));
-  VAULTS.forEach(([a, b, c, d, , , crown]) => world.room('tunnel', a, b, c, d, crown, { bare: true }));
-  CHAMBERS.forEach(([a, b, c, d]) => world.room('chamber', a, b, c, d, TALL, { bare: true }));
+  VAULTS.forEach(([a, b, c, d, , , crown, zone]) => world.room(zone, a, b, c, d, crown, { bare: true }));
+  CHAMBERS.forEach(([a, b, c, d, zone]) => world.room(zone, a, b, c, d, TALL, { bare: true }));
   world.room('cistern', -24, -20, 24, 20, HALL, { bare: true });
+  world.room('den', 11, 20, 29, 30, DEN, { bare: true });
+  // The floor of the island is a sheet of its own.
+  world.terrain = [[-450, -450, 450, 450, 0], [-ISLAND, -ISLAND, ISLAND, ISLAND, DECK]];
+  // A low kerb with deep water behind it, which lies along `yaw`. Its top leans
+  // away from the water, so nobody gets to their feet up there and rolls in.
+  const lip = (x, z, long, yaw, top, name) => {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    world.box(x, z, long, 0.5, top, { yaw, look: 'kerb' });
+    world.ramp(x + sin * 0.08, z + cos * 0.08, long, 0.34, top, top + 0.11, yaw, { look: 'kerb' });
+    world.rail([x - (cos * long) / 2, top + 0.06, z + (sin * long) / 2], [x + (cos * long) / 2, top + 0.06, z - (sin * long) / 2], 'ledge', name);
+  };
 
   // --- The Main Line: a half pipe either side of the campus shaft --------------
   world.quarter(-22.5, -45.12, 24, 2.6, N, { mat: 'concrete', name: 'Main Line Coping' });
   world.quarter(-22.5, -32.88, 24, 2.6, S, { mat: 'concrete', name: 'Main Line Coping' });
   world.quarter(22.5, -44.82, 24, 3.2, N, { mat: 'concrete', name: 'Deep End Coping' });
   world.quarter(22.5, -33.18, 24, 3.2, S, { mat: 'concrete', name: 'Deep End Coping' });
+  [-7.4, 7.4].forEach((x) => world.ledge(x, -25, 0.8, 7, 0.48, { look: 'tiled', railKind: 'bench', name: 'Tiled Bench' }));
 
   // --- The cistern -------------------------------------------------------------
-  COLUMNS.forEach(([x, z]) => world.box(x, z, 1.3, 1.3, 14, { look: 'none' }));
-  [[-16, N, -17.3], [16, N, -17.3], [-16, S, 17.3], [16, S, 17.3]].forEach(([x, yaw, z]) => {
-    world.quarter(x, z, 14, 2.2, yaw, { mat: 'concrete', name: 'Cistern Coping' });
+  const side = ISLAND * 2 * Math.tan(Math.PI / 8);
+  [[side, ISLAND * 2, 0], [ISLAND * 2, side, 0], [side, ISLAND * 2, Math.PI / 4], [ISLAND * 2, side, Math.PI / 4]].forEach(([w, d, yaw]) => world.box(0, 0, w, d, DECK, { yaw, look: 'island' }));
+  COLUMNS.forEach(([x, z]) => world.box(x, z, 0.9, 0.9, 14, { look: 'none', yaw: Math.atan2(x, z) }));
+  // Up onto it from six of its eight sides: over the bridges and the gratings.
+  // `shift` widens a bridge on the side away from the pool, to meet the grating.
+  const slope = (yaw, w, shift, look) => {
+    const d = ISLAND + SKIRT / 2;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    world.ramp(sin * d + cos * shift, cos * d - sin * shift, w, SKIRT, 0, DECK, yaw + Math.PI, { mat: 'stone', look });
+  };
+  [[N, -1], [S, -1], [E, 1], [W, 1]].forEach(([yaw, k]) => slope(yaw, BRIDGE + 4.8, k * 0.85, 'bridge'));
+  [SW, NE].forEach((yaw) => slope(yaw, 9.6, 0, 'grating'));
+  // The other two sides look out over the pools.
+  [1, -1].forEach((k) => {
+    const out = k > 0 ? Math.PI / 4 : (-Math.PI * 3) / 4;
+    const slant = (d, s) => [k * (d + s) * Math.SQRT1_2, k * (d - s) * Math.SQRT1_2];
+    const railing = (x, z, w, d, yaw, top, name) => world.ledge(x, z, w, d, top, { yaw, look: 'railing', name });
+    lip(...slant(ISLAND - 0.25, 0), LEAP, out, RIM, 'Leap Lip');
+    lip(...slant(SHORE + 0.25, 0), LEAP, out + Math.PI, KERB, 'Leap Lip');
+    [[ISLAND - 0.25, side, HIGH], [SHORE + 0.25, 8.8, RAIL]].forEach(([d, long, top]) => {
+      [-1, 1].forEach((i) => railing(...slant(d, (i * (long + LEAP)) / 4), (long - LEAP) / 2, 0.5, out, top, 'Pool Rail'));
+    });
+    const long = SHORE + 0.6 - ISLAND + 0.5;
+    const mid = k * (ISLAND - 0.5 + long / 2);
+    railing(k * (BRIDGE + 0.23), mid, 0.46, long, 0, HIGH, 'Bridge Rail');
+    railing(mid, k * (BRIDGE + 0.23), long, 0.46, 0, HIGH, 'Bridge Rail');
+    railing(k * 3.95, k * (SHORE + 0.25), 1.3, 0.5, 0, RAIL, 'Pool Rail');
+    railing(k * (SHORE + 0.25), k * 3.95, 0.5, 1.3, 0, RAIL, 'Pool Rail');
   });
-  world.rail([-9.4, 0.95, 5.8], [9.4, 0.95, -5.8], 'log', 'The Big Root');
-  world.rail([-2, 0.65, -5], [13.6, 0.65, -5], 'beam', 'Cistern Pipe');
-  world.rail([-13.6, 0.65, 5], [2, 0.65, 5], 'beam', 'Cistern Pipe');
-  world.ramp(8, 6.1, 4, 3.4, 0, 1.15, N, { mat: 'wood' });
-  world.ramp(-8, -6.1, 4, 3.4, 0, 1.15, S, { mat: 'wood' });
-  world.gaps.push({
-    id: 'pool', name: 'Do not drink it', points: 800, from: [4.5, 11.5, 4, 8.4], minY: 0.4, to: [3, 13, -10, -4], maxY: 0.8,
-  }, {
-    id: 'pool', name: 'Do not drink it', points: 800, from: [-11.5, -4.5, -8.4, -4], minY: 0.4, to: [-13, -3, 4, 10], maxY: 0.8,
+  ROOTS.forEach(([a, b]) => world.rail(a, b, 'log', 'The Big Root'));
+  // Off the island or onto it, over either pool.
+  [1, -1].forEach((k) => {
+    const [on, off] = [[0.5, 7], [4.7, 19]].map(([a, b]) => (k > 0 ? [a, b, a, b] : [-b, -a, -b, -a]));
+    world.gaps.push({
+      id: 'pool', name: 'Do not drink it', points: 800, from: on, minY: DECK - 0.1, to: off, maxY: KERB + 0.2,
+    }, {
+      id: 'pool', name: 'Do not drink it', points: 800, from: off, minY: -0.1, to: on, maxY: RIM + 0.2,
+    });
   });
-  world.ledge(-23.2, -11.8, 0.9, 6, 0.48, { look: 'bench', railKind: 'bench', name: 'Crate Bench' });
-  world.ledge(23.2, 11.8, 0.9, 6, 0.48, { look: 'bench', railKind: 'bench', name: 'Crate Bench' });
+  [[-16, N, -17.3], [16, N, -17.3], [-16, S, 17.3]].forEach(([x, yaw, z]) => {
+    world.quarter(x, z, 14, 2.2, yaw, { mat: 'stone', name: 'Cistern Coping' });
+  });
 
   // --- The Roots, down the west side ---------------------------------------------
-  world.quarter(-51.3, -18.5, 17, 2.2, W, { mat: 'concrete', name: 'Root Coping' });
-  world.quarter(-51.3, 18.5, 17, 2.2, W, { mat: 'concrete', name: 'Root Coping' });
-  world.pyramid(-43.6, -18.5, 6, 6, 1, 2.3, { mat: 'concrete' });
+  world.quarter(-51.3, -18.5, 17, 2.2, W, { mat: 'wood', name: 'Root Coping' });
+  world.quarter(-51.3, 18.5, 17, 2.2, W, { mat: 'wood', name: 'Root Coping' });
+  world.ramp(-52.5, 0, 13, 3, 0, 1.2, W, { look: 'mud', mat: 'mud' });
+  world.pyramid(-43.6, -18.5, 6, 6, 1, 2.3, { look: 'mud', mat: 'mud' });
   world.rail([-40, 0.7, -28], [-38.4, 1.3, -10], 'log', 'Cypress Root');
   world.rail([-46.6, 0.7, 10], [-42, 1.4, 27], 'log', 'Cypress Root');
-  world.ledge(-37, 18.5, 1.6, 12, 0.55, { mat: 'planter', name: 'Moss Ledge' });
+  world.ledge(-37, 18.5, 1.6, 12, 0.55, { look: 'moss', name: 'Moss Ledge' });
 
   // --- The canal ----------------------------------------------------------------
-  [[-31, -6], [6, 31]].forEach(([a, b], i) => {
-    world.rail([a, 0.6, 35.2], [b, 0.6, 35.2], 'beam', 'Canal Pipe');
-    world.rail([a, i ? 1.35 : 0.9, 38], [b, i ? 0.6 : 0.9, 38], 'beam', 'Canal Pipe');
-    world.quarter((a + b) / 2 + (i ? 4 : -4), 45.32, 23, 2.2, S, { mat: 'concrete', name: 'Canal Coping' });
+  CANAL.forEach(([a, b]) => {
+    lip((a + b) / 2, BANKS[0] - 0.25, b - a + 1, S, KERB, 'Canal Kerb');
+    lip((a + b) / 2, BANKS[1] + 0.25, b - a + 1, N, KERB, 'Canal Kerb');
+    lip(a - 0.25, 38, 2.4, E, KERB, 'Canal Kerb');
+    lip(b + 0.25, 38, 2.4, W, KERB, 'Canal Kerb');
+    const [near, far] = [[a, b, 30, BANKS[0]], [a, b, BANKS[1], 45]];
+    world.gaps.push({
+      id: 'canal', name: 'Canal leap', points: 500, from: far, minY: -0.1, to: near, maxY: 0.6,
+    }, {
+      id: 'canal', name: 'Canal leap', points: 500, from: near, minY: -0.1, to: far, maxY: 0.6,
+    });
   });
-  world.gaps.push({
-    id: 'canal', name: 'Canal leap', points: 500, from: [-34, 34, 40, 45], minY: -0.1, to: [-34, 34, 30, 36], maxY: 0.5,
-  }, {
-    id: 'canal', name: 'Canal leap', points: 500, from: [-34, 34, 32, 36], minY: -0.1, to: [-34, 34, 40, 46], maxY: 0.5,
+  [[-34.4, 0.95, -2.6, 0.95], [2.6, 1.35, 34.4, 0.85]].forEach(([a, ya, b, yb], i) => {
+    world.rail([a, ya, 38], [b, yb, 38], 'beam', 'Canal Pipe');
+    world.quarter(i ? 22.5 : -22.5, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' });
   });
-  world.ledge(0, 47.2, 6, 0.9, 0.48, { look: 'bench', railKind: 'bench', name: 'Crate Bench' });
+  world.ledge(0, 47.2, 6, 0.9, 0.48, { look: 'bench', railKind: 'bench', name: 'Waiting Bench' });
+
+  // --- The den, where the locals live ----------------------------------------------
+  world.ledge(12, 25, 0.9, 6, 0.5, { look: 'pallets', name: 'Pallet Ledge' });
+  world.ledge(21.4, 25, 0.9, 5, 0.62, { look: 'fridge', name: 'Fridge Ledge' });
+  world.ledge(28.5, 25, 0.95, 4.4, 0.5, { look: 'sofa', railKind: 'bench', name: 'The Good Sofa' });
 
   // --- Pump Street, up the east side -----------------------------------------------
   world.ramp(43, -24.4, 4, 3.4, 0, 1.15, S, { mat: 'wood' });
   world.ramp(43, -12.6, 4, 3.4, 0, 1.15, N, { mat: 'wood' });
+  world.ledge(43, -18.5, 4.6, 1.1, 0.8, { look: 'main', railKind: 'beam', name: 'The Main' });
   world.gaps.push({
     id: 'pump', name: 'Under pressure', points: 500, from: [40, 46, -26, -21.5], minY: 0.5, to: [40, 46, -15.5, -8], maxY: 1.4,
   }, {
@@ -104,329 +127,36 @@ function build() {
   world.box(51.6, -18.5, 4.8, 15, 2.6, { look: 'pumps' });
   world.rail([47.6, 0.65, -27], [47.6, 0.65, -10], 'beam', 'Pump Pipe');
   world.climb('Mind the drip', 51.9, 28, N, 3.8, { gap: 5, second: 5.4, pipe: 'High Pipe' });
+
+  // --- The four corners --------------------------------------------------------------
+  BERMS.forEach(([i, j]) => {
+    const yaw = Math.atan2(i, j);
+    const at = (d) => [i * (54 - d * Math.SQRT1_2), j * (48 - d * Math.SQRT1_2)];
+    world.ramp(...at(6), 16, 4, 0, BERM, yaw, { mat: 'concrete', look: 'berm' });
+    world.box(...at(2), 8.2, 4, BERM, { yaw, mat: 'concrete', look: 'berm' });
+    const [x, z] = at(4);
+    world.rail([x + j * 2.6, BERM + 0.03, z - i * 2.6], [x - j * 2.6, BERM + 0.03, z + i * 2.6], 'coping', 'Corner Coping');
+  });
   return world;
 }
 
 function mask({
-  rect, CONC, WATER, BRICK,
+  rect, shape, CONC, WATER, SLAB, STREET, SETTS, SHELL, TILE, TAR, BRICK,
 }) {
   rect(-75, -75, 75, 75, CONC);
-  [[-54, -30, -36, -7], [-54, 7, -36, 30], [-24, -20, 24, 20]].forEach(([a, b, c, d]) => rect(a, b, c, d, BRICK));
-  POOLS.forEach(([a, b, c, d]) => rect(a, b, c, d, WATER));
-}
-
-// Every stretch of wall in the place: [x0, z0, x1, z1], seen from its left.
-const WALLS = [
-  [-54, -48, 54, -48], [54, 48, -54, 48], [-54, 48, -54, -48], [54, -48, 54, 48],
-  ...MASS.flatMap(([a, b, c, d]) => [[a, d, c, d], [c, b, a, b], [a, b, a, d], [c, d, c, b]]),
-];
-
-// A lamp every ten metres of wall, as [x, z, facing], but none where the
-// daylight gets in.
-const lampsAlong = () => WALLS.flatMap(([x0, z0, x1, z1]) => {
-  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 10));
-  const yaw = Math.atan2(-(z1 - z0), x1 - x0);
-  return Array.from({ length: n }, (_, i) => [x0 + ((x1 - x0) * (i + 0.5)) / n, z0 + ((z1 - z0) * (i + 0.5)) / n, yaw]);
-}).filter(([x, z]) => Math.abs(x) <= 53 || z <= 28);
-
-// Slime, stains and arrows on the floor.
-function paint({
-  g, X, L, line, text,
-}) {
-  const rand = mulberry(41);
-  const pool = (x, z, r, color) => {
-    const soft = g.createRadialGradient(X(x), X(z), 0, X(x), X(z), L(r));
-    soft.addColorStop(0, color);
-    soft.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
-    g.fillStyle = soft;
-    g.fillRect(X(x - r), X(z - r), L(r * 2), L(r * 2));
-  };
-  // Darker at the foot of the walls, greener near the water.
-  const night = document.createElement('canvas');
-  night.width = 512;
-  night.height = 512;
-  const n = night.getContext('2d');
-  const k = 512 / 150;
-  n.fillStyle = 'rgba(15,18,12,0.84)';
-  n.fillRect(0, 0, 512, 512);
-  n.globalCompositeOperation = 'destination-out';
-  lampsAlong().forEach(([x, z, yaw], i) => {
-    const [cx, cz] = [(x + Math.sin(yaw) * 1.6 + 75) * k, (z + Math.cos(yaw) * 1.6 + 75) * k];
-    const r = (5.5 + (i % 3)) * k;
-    const lit = n.createRadialGradient(cx, cz, 0, cx, cz, r);
-    lit.addColorStop(0, 'rgba(0,0,0,0.95)');
-    lit.addColorStop(0.5, 'rgba(0,0,0,0.5)');
-    lit.addColorStop(1, 'rgba(0,0,0,0)');
-    n.fillStyle = lit;
-    n.fillRect(cx - r, cz - r, r * 2, r * 2);
-  });
-  g.drawImage(night, 0, 0, L(150), L(150));
-  POOLS.forEach(([a, b, c, d]) => {
-    for (let i = 0; i < 46; i += 1) {
-      const t = rand();
-      const side = Math.floor(rand() * 4);
-      const [x, z] = [[a + (c - a) * t, d], [a + (c - a) * t, b], [a, b + (d - b) * t], [c, b + (d - b) * t]][side];
-      pool(x, z, 0.7 + rand() * 1.8, `rgba(64,92,26,${0.3 + rand() * 0.4})`);
-    }
-  });
-  for (let i = 0; i < 90; i += 1) pool(-54 + rand() * 108, -48 + rand() * 96, 0.6 + rand() * 2.6, rand() < 0.5 ? 'rgba(70,84,34,0.5)' : 'rgba(10,12,9,0.55)');
-  const yellow = 'rgba(196,158,68,0.8)';
-  [[-34, -39], [34, -39]].forEach(([x]) => line([[x * 0.3, -39], [x, -39]], 0.14, yellow));
-  [[-52, -28, -52, 28]].forEach(([x, z0, , z1]) => line([[x + 14.8, z0], [x + 14.8, z1]], 0.14, yellow));
-  text('KEEP LEFT', 0, -26, 1.5, 0, yellow, "'Permanent Marker', Impact, sans-serif");
-  text('NO DIVING', -8.4, 9.4, 1.4, Math.PI, 'rgba(176,74,95,0.9)', "'Permanent Marker', Impact, sans-serif");
-}
-
-const SLIME = [0.26, 0.34, 0.13];
-const DAMP = [0.44, 0.44, 0.31];
-const DRY = [0.6, 0.55, 0.45];
-
-// A length of old brick wall: green at the foot, damp above that.
-function face(m, x0, z0, x1, z1, y0, y1) {
-  const len = Math.hypot(x1 - x0, z1 - z0);
-  place(m, x0, 0, z0, Math.atan2(-(z1 - z0), x1 - x0));
-  [[0, 0.8, SLIME], [0.8, 2.2, DAMP], [2.2, 20, DRY]].forEach(([a, b, tint]) => {
-    const lo = Math.max(a, y0);
-    const hi = Math.min(b, y1);
-    if (hi > lo) m.brick.poly([[0, lo, 0], [len, lo, 0], [len, hi, 0], [0, hi, 0]], tint);
-  });
-}
-
-// The curved roof of a tunnel, with ribs, and the wall over each mouth.
-function vault(b, [x0, z0, x1, z1, axis, spring, crown]) {
-  const across = axis === 'x' ? z1 - z0 : x1 - x0;
-  const along = axis === 'x' ? x1 - x0 : z1 - z0;
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  b.at(cx, 0, cz, axis === 'x' ? Math.PI / 2 : 0);
-  const steps = 14;
-  const at = (i, grow = 0) => {
-    const a = (i / steps) * Math.PI;
-    return [-Math.cos(a) * (across / 2 - grow), spring + Math.sin(a) * (crown - spring - grow)];
-  };
-  const half = along / 2;
-  for (let i = 0; i < steps; i += 1) {
-    const [xa, ya] = at(i);
-    const [xb, yb] = at(i + 1);
-    const k = 0.4 + 0.2 * Math.abs((2 * i + 1) / steps - 1);
-    b.poly([[xb, yb, -half], [xb, yb, half], [xa, ya, half], [xa, ya, -half]], [k, k * 0.96, k * 0.82]);
-    // Ribs, every six metres or so.
-    const ribs = Math.max(2, Math.round(along / 6));
-    for (let r = 0; r <= ribs; r += 1) {
-      const z = -half + 0.35 + ((along - 0.7) * r) / ribs;
-      const [ia, ja] = at(i, 0.34);
-      const [ib, jb] = at(i + 1, 0.34);
-      b.poly([[ib, jb, z - 0.3], [ib, jb, z + 0.3], [ia, ja, z + 0.3], [ia, ja, z - 0.3]], 0.72);
-      b.poly([[ib, jb, z + 0.3], [xb, yb, z + 0.3], [xa, ya, z + 0.3], [ia, ja, z + 0.3]], 0.5);
-      b.poly([[xb, yb, z - 0.3], [ib, jb, z - 0.3], [ia, ja, z - 0.3], [xa, ya, z - 0.3]], 0.5);
-    }
-    // Over the mouths, up to whatever is next door.
-    [1, -1].forEach((k2) => {
-      const lid = [[xa, HALL, k2 * half], [xa, ya, k2 * half], [xb, yb, k2 * half], [xb, HALL, k2 * half]];
-      b.poly(k2 > 0 ? lid : lid.reverse(), [0.5, 0.47, 0.38]);
-    });
-  }
-}
-
-// A soft pool of lamplight on a wall.
-const glowTexture = () => {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext('2d');
-  const r = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-  r.addColorStop(0, 'rgba(255,214,140,0.95)');
-  r.addColorStop(0.25, 'rgba(230,170,84,0.42)');
-  r.addColorStop(1, 'rgba(160,110,40,0)');
-  g.fillStyle = r;
-  g.fillRect(0, 0, 128, 128);
-  return new CanvasTexture(c);
-};
-
-function dress(kit, world) {
-  const { m, tex } = kit;
-  const rand = mulberry(9);
-  WALLS.forEach(([x0, z0, x1, z1]) => face(m, x0, z0, x1, z1, 0, HALL));
-  const roof = new Batch(2.1);
-  VAULTS.forEach((v) => vault(roof, v));
-  // Lids on the chambers and the cistern. No roof down here casts a shadow, or
-  // the light would fall in hard squares.
-  roof.at(0, 0, 0, 0);
-  [...CHAMBERS.map((c) => [...c, TALL]), [-24, -20, 24, 20, HALL]].forEach(([a, b, c, d, y]) => roof.poly([[a, y, b], [c, y, b], [c, y, d], [a, y, d]], 0.3));
-  CHAMBERS.forEach(([a, b, c, d]) => {
-    for (let x = a + 3; x < c; x += 4) roof.box(x - 0.16, TALL - 0.5, b, x + 0.16, TALL, d, 0.14, { bottom: true, top: false });
-  });
-  kit.add(roof.mesh(new MeshLambertMaterial({ map: tex.brick.map, vertexColors: true })), { shadow: false });
-  place(m, 0, 0, 0, 0);
-  // Columns and arches in the cistern.
-  COLUMNS.forEach(([x, z]) => {
-    place(m, x, 0, z, 0);
-    m.brick.box(-0.65, 0, -0.65, 0.65, HALL, 0.65, DAMP, { foot: 0.5 });
-    m.stone.box(-0.8, LEVEL, -0.8, 0.8, 0.5, 0.8, 0.5);
-    m.stone.box(-0.85, 6.6, -0.85, 0.85, 7.1, 0.85, 0.6, { bottom: true });
-  });
-  const arch = (x0, z0, x1, z1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
-    place(m, x0, 0, z0, yaw);
-    for (let i = 0; i < 12; i += 1) {
-      const p = (k) => [(k / 12) * len, 7 + Math.sin((k / 12) * Math.PI) * 2.6];
-      const [xa, ya] = p(i);
-      const [xb, yb] = p(i + 1);
-      m.brick.poly([[xa, ya, 0.45], [xb, yb, 0.45], [xb, HALL, 0.45], [xa, HALL, 0.45]], [0.5, 0.47, 0.37]);
-      m.brick.poly([[xb, yb, -0.45], [xa, ya, -0.45], [xa, HALL, -0.45], [xb, HALL, -0.45]], [0.5, 0.47, 0.37]);
-      m.brick.poly([[xa, ya, -0.45], [xb, yb, -0.45], [xb, yb, 0.45], [xa, ya, 0.45]], 0.36);
-    }
-  };
-  arch(-15.2, -5.2, 15.2, -5.2);
-  arch(-15.2, 5.2, 15.2, 5.2);
-  [-15.2, 15.2].forEach((x) => {
-    arch(x, 5.2, x, -5.2);
-    arch(x, -5.2, x, -20);
-    arch(x, 20, x, 5.2);
-  });
-
-  // Green water, with stone sides going down into it.
-  POOLS.forEach(([a, b, c, d]) => {
-    place(m, 0, 0, 0, 0);
-    [[[a, b], [c, b]], [[c, b], [c, d]], [[c, d], [a, d]], [[a, d], [a, b]]].forEach(([[xa, za], [xb, zb]]) => {
-      m.stone.poly([[xa, -0.8, za], [xb, -0.8, zb], [xb, 0, zb], [xa, 0, za]], SLIME);
-      const [ox, oz] = [Math.sign(zb - za) * 0.28, -Math.sign(xb - xa) * 0.28];
-      m.stone.poly([[xa, 0.02, za], [xb, 0.02, zb], [xb + ox, 0.02, zb + oz], [xa + ox, 0.02, za + oz]], 0.5);
-    });
-    surface(kit, {
-      x: (a + c) / 2, z: (b + d) / 2, w: c - a, d: d - b, y: LEVEL, down: [0.035, 0.085, 0.02], across: [0.14, 0.2, 0.07],
-    });
-    // Duckweed.
-    for (let i = 0; i < (kit.high ? 160 : 80); i += 1) {
-      const x = a + 0.3 + rand() * (c - a - 0.6);
-      const z = b + 0.3 + rand() ** 2 * (d - b - 0.6);
-      const r = 0.05 + rand() * 0.16;
-      const rim = [];
-      for (let k = 0; k < 6; k += 1) rim.push([x + Math.cos(k * 1.047) * r, LEVEL + 0.012, z - Math.sin(k * 1.047) * r]);
-      m.plaster.poly(rim, [0.08 + rand() * 0.06, 0.15, 0.03]);
-    }
-  });
-
-  // Caged lamps along the walls, each with its own pool of light.
-  const pools = new Batch();
-  lampsAlong().forEach(([x, z, yaw], i) => {
-    place(m, x, 3.3, z, yaw);
-    pools.at(x, 3.3, z, yaw);
-    m.dark.box(-0.16, -0.22, 0, 0.16, 0.24, 0.1, 1.5, { bottom: true });
-    m.glow.tube([[0, -0.15, 0.16, 0.07], [0, 0.12, 0.16, 0.08]], 8, [2.6, 1.75, 0.8]);
-    [-0.09, 0.09].forEach((k) => m.dark.bar([k, -0.2, 0.25], [k, 0.2, 0.25], 0.02, 0.02, 1.5));
-    const r = 2.6 + (i % 3) * 0.5;
-    pools.poly([[-r, -r, 0.06], [r, -r, 0.06], [r, r * 0.8, 0.06], [-r, r * 0.8, 0.06]], 0.62, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  });
-  const light = pools.mesh(new MeshBasicMaterial({
-    map: kit.own(glowTexture()), vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
-  }));
-  light.castShadow = false;
-  kit.scene.add(light);
-
-  // The swamp coming in: roots down the walls, moss off the ribs, mushrooms.
-  const bark = new Batch(1.2);
-  const root = (x, z, dx, dz, size) => {
-    const path = [];
-    const lean = rand() * 6;
-    for (let i = 0; i <= 9; i += 1) {
-      const t = i / 9;
-      const out = 0.15 + t ** 2.4 * 2.2 * size;
-      path.push([
-        x + dx * out + Math.sin(lean + t * 5) * 0.4 * Math.abs(dz), 5.6 * (1 - t) ** 1.25 + 0.02,
-        z + dz * out + Math.sin(lean + t * 5) * 0.4 * Math.abs(dx), (0.3 - t * 0.2) * size,
-      ]);
-    }
-    bark.tube(path, 7, 0.75);
-  };
-  for (let i = 0; i < 16; i += 1) root(-54, -29 + i * 1.5 + rand(), 1, 0, 0.5 + rand() * 0.5);
-  for (let i = 0; i < 12; i += 1) root(-36, -29 + i * 1.9 + rand(), -1, 0, 0.4 + rand() * 0.45);
-  for (let i = 0; i < 12; i += 1) root(-54, 8 + i * 1.8 + rand(), 1, 0, 0.5 + rand() * 0.5);
-  for (let i = 0; i < 9; i += 1) root(-24 + i * 1.7, -20, 0, 1, 0.3 + rand() * 0.25);
-  for (let i = 0; i < 9; i += 1) root(9 + i * 1.7, 20, 0, -1, 0.3 + rand() * 0.25);
-  kit.add(bark.mesh(new MeshStandardMaterial({
-    map: tex.bark.map, normalMap: tex.bark.normalMap, roughness: 1, vertexColors: true,
-  })), { shadow: false });
-  const moss = new Batch();
-  const hang = (x, y, z, yaw) => {
-    const w = 0.4 + rand() * 0.45;
-    const h = 0.9 + rand() * 1.9;
-    moss.at(x, y, z, yaw);
-    moss.poly([[-w, -h, 0], [w, -h, 0], [w, 0, 0], [-w, 0, 0]], 0.55 + rand() * 0.4, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  };
-  VAULTS.forEach(([x0, z0, x1, z1, axis, spring, crown]) => {
-    for (let i = 0; i < (kit.high ? 54 : 26); i += 1) {
-      const u = 0.12 + rand() * 0.76;
-      const v = rand();
-      const y = spring + Math.sin(Math.acos(1 - u * 2)) * (crown - spring) - 0.05;
-      hang(axis === 'x' ? x0 + (x1 - x0) * v : x0 + (x1 - x0) * u, y, axis === 'x' ? z0 + (z1 - z0) * u : z0 + (z1 - z0) * v, rand() * 6);
-    }
-  });
-  for (let i = 0; i < (kit.high ? 90 : 44); i += 1) hang(-23 + rand() * 46, HALL, -19 + rand() * 38, rand() * 6);
-  kit.add(moss.mesh(new MeshLambertMaterial({
-    map: tex.moss, color: 0xa9bf7c, alphaTest: 0.42, side: DoubleSide, vertexColors: true,
-  })), { shadow: false });
-  for (let i = 0; i < 70; i += 1) {
-    const [x0, z0, x1, z1] = WALLS[Math.floor(rand() * WALLS.length)];
-    const t = 0.05 + rand() * 0.9;
-    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
-    place(m, x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t, yaw);
-    for (let k = 0; k < 4; k += 1) {
-      const px = (rand() - 0.5) * 0.7;
-      const pz = 0.12 + rand() * 0.25;
-      const h = 0.12 + rand() * 0.3;
-      m.plaster.tube([[px, 0, pz, 0.025], [px, h, pz, 0.018]], 5, [0.6, 0.62, 0.45], { cap: false });
-      m.glow.tube([[px, h - 0.02, pz, 0.09 + h * 0.2], [px, h + 0.05, pz, 0.05 + h * 0.14], [px, h + 0.075, pz, 0.01]], 8, [0.16, 0.5, 0.26]);
-    }
-  }
-
-  // Mains along the walls, high up and out of the way.
-  const RUST = [0.34, 0.15, 0.07];
-  const main = (a, b, r, tint) => {
-    place(m, 0, 0, 0, 0);
-    m.paint.tube([[...a, r], [...b, r]], 10, tint, { cap: false });
-    const n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4);
-    for (let i = 0; i <= n; i += 1) {
-      const p = a.map((v, k) => v + ((b[k] - v) * i) / n);
-      const d = a[0] === b[0] ? [0, 0, 0.09] : [0.09, 0, 0];
-      m.paint.tube([[p[0] - d[0], p[1], p[2] - d[2], r * 1.22], [p[0] + d[0], p[1], p[2] + d[2], r * 1.22]], 10, tint.map((v) => v * 0.7));
-    }
-  };
-  main([-54, 4.7, -47.5], [54, 4.7, -47.5], 0.26, RUST);
-  main([-54, 5.4, -47.6], [54, 5.4, -47.6], 0.15, [0.14, 0.2, 0.16]);
-  main([53.5, 4.9, -47], [53.5, 4.9, 30], 0.3, RUST);
-  main([-54, 4.8, 47.5], [54, 4.8, 47.5], 0.22, [0.2, 0.24, 0.16]);
-
-  world.solids.filter((s) => s.look === 'pumps').forEach((s) => {
-    place(m, s.x, 0, s.z, 0);
-    [-5, 0, 5].forEach((z) => {
-      m.concrete.box(-2.3, 0, z - 2.2, 2.4, 0.5, z + 2.2, 0.55);
-      m.paint.tube([[0.4, 0.5, z, 1.5], [0.4, 1.7, z, 1.5], [0.4, 2.2, z, 1.15], [0.4, 2.55, z, 0.4]], 18, [0.12, 0.2, 0.17]);
-      m.paint.tube([[-2.4, 1.2, z, 0.34], [-0.6, 1.2, z, 0.34]], 10, RUST);
-      m.steel.tube([[-2.42, 1.2, z, 0.5], [-2.28, 1.2, z, 0.5]], 14, 0.6);
-      for (let k = 0; k < 4; k += 1) m.paint.bar([-2.5, 1.2 + Math.cos(k * 0.785) * 0.42, z + Math.sin(k * 0.785) * 0.42], [-2.5, 1.2 - Math.cos(k * 0.785) * 0.42, z - Math.sin(k * 0.785) * 0.42], 0.05, 0.06, [0.5, 0.08, 0.06]);
-      m.glow.box(-1.05, 1.9, z - 0.1, -1, 2.1, z + 0.1, [0.4, 1.6, 0.5]);
-    });
-  });
-
-  // Drips, everywhere, all the time.
-  const drips = Array.from({ length: kit.high ? 26 : 12 }, (_, i) => {
-    const [a, b, c, d, , , crown] = [...VAULTS, [-14, -4, 14, 4, '', 0, HALL]][i % (VAULTS.length + 1)];
-    return [a + (c - a) * (0.25 + rand() * 0.5), b + (d - b) * (0.25 + rand() * 0.5), crown - 0.4, rand()];
-  });
-  const drop = new Batch();
-  drop.box(-0.012, 0, -0.012, 0.012, 0.42, 0.012, [0.5, 0.62, 0.46]);
-  const water = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6 });
-  drips.forEach(([x, z, top, seed]) => {
-    const mesh = drop.mesh(water);
-    mesh.castShadow = false;
-    kit.scene.add(mesh);
-    kit.tick((time) => {
-      const t = (time * 0.55 + seed * 3) % 1.4;
-      mesh.position.set(x, Math.max(-0.5, top - 5.4 * t * t), z);
-    });
-  });
+  rect(-8, -30, 8, -20, TILE);
+  rect(-24, -20, 24, 20, STREET);
+  rect(-54, -30, -36, 30, SHELL);
+  rect(-36, -7, -24, 7, BRICK);
+  rect(-8, 20, 8, 30, SLAB);
+  rect(-54, 30, 36, 48, SETTS);
+  rect(36, -30, 54, 30, TAR);
+  // Pale stone round the water, so that its edge shows from across the hall.
+  const eight = (r) => [1, 3, 5, 7, 9, 11, 13, 15].map((k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)].map((v) => (v * r) / Math.cos(Math.PI / 8)));
+  shape(eight(SHORE + 2.6), SLAB);
+  shape(eight(SHORE), WATER);
+  shape(eight(ISLAND), SLAB);
+  CANAL.forEach(([a, b]) => rect(a, BANKS[0], b, BANKS[1], WATER));
 }
 
 // The locals. Lines are laid out as [x, z, what to do there].
@@ -488,7 +218,7 @@ export const sewers = {
   mask,
   paint,
   dress,
-  landmarks: ['pumps'],
+  landmarks: ['pumps', 'kerb', 'railing', 'island', 'bridge', 'grating', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'berm'],
   damp: 0.9,
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],

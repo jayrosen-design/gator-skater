@@ -328,14 +328,14 @@ export const RUNS = [
     word: 'SEWER',
     items: [
       ...put('duck', [
-        [0, 2, 0], // on the big root, over the water
+        [-7.6, 1.8, 7.6], // on the big root, over the grating
         [-22.5, 4.1, -46.1], // above the Main Line half pipe
         [22.5, 4.5, -32.2], // above the deep end
         [-43.6, 2.3, -18.5], // on the hump in the Roots
         [-18, 2, 38], // canal pipe
         [18, 2.1, 38], // canal pipe
         [43, 2.4, -18.5], // between the pump kickers
-        [8, 2.4, 0.6], // over the green pool
+        [6.4, 2.4, 6.4], // over the green pool
       ]),
       ...spell('SEWER', [
         [16, 3.7, -18.3], // above the cistern coping
