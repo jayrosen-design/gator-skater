@@ -226,7 +226,7 @@ function drawRamp(m, s) {
   skin.poly([[hw, 0, hd], [hw, 0, -hd], [hw, s.base, -hd], [hw, s.top, hd]], 0.7);
   if (s.base > 0) skin.poly([[hw, 0, -hd], [-hw, 0, -hd], [-hw, s.base, -hd], [hw, s.base, -hd]], 0.8);
   if (s.mat === 'wall') {
-    m.stone.bar([0, s.base + 0.02, -hd], [0, s.top + 0.02, hd], s.w + 0.1, 0.1);
+    [-hw, hw].forEach((x) => m.stone.bar([x, s.base - 0.03, -hd], [x, s.top - 0.03, hd], 0.22, 0.1));
   }
 }
 

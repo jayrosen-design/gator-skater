@@ -275,19 +275,18 @@ function smathers(m, s, sign) {
   gable(m, s, h, 6.5, 'x');
 }
 
-// `look` goes to `windowWall`; `corners` puts stones up the corners.
+// `look` goes to `windowWall`.
 function hall(m, s, sides, cols, rows, {
-  name, sign, corners = false, ...look
+  name, sign, ...look
 }) {
   sides.forEach((side) => {
     const w = face(m, s, side);
     windowWall(m, {
       x0: -w / 2, x1: w / 2, y0: 0.9, y1: s.top - 0.6, cols: Math.round((cols * w) / Math.max(s.w, s.d)), rows, w: 1.35, h: 2.1, sill: 1, ...look,
     });
-    if (corners) [-1, 1].forEach((k) => quoins(m, k * (w / 2), 0.9, s.top - 0.6, k));
     m.stone.box(-w / 2, 0, 0, w / 2, 0.9, 0.14);
     m.stone.box(-w / 2, s.top - 0.6, 0, w / 2, s.top, 0.32, 1, { bottom: true });
-    if (name && side === sides[0]) {
+    if (side === sides[0]) {
       m.stone.box(-2.4, 0, 0, 2.4, 4.6, 0.5);
       m.dark.box(-1.3, 0, 0.4, 1.3, 3, 0.55);
       sign(name, 0, 3.8, 0.54, 4.2, 0.46, '#3a332b');
@@ -458,14 +457,6 @@ export function buildLandmarks(m, world, sign) {
         name: 'TURLINGTON HALL', sign, wall: 'brickPale', lintel: 'brick', string: true,
       });
       flatRoof(m, s, s.top);
-    }
-    if (s.look === 'hallEast') {
-      hall(m, s, ['W', 'S', 'N'], 18, 3, { corners: true });
-      gable(m, s, s.top, 6, 'z');
-    }
-    if (s.look === 'hallWest') {
-      hall(m, s, ['E', 'S', 'N'], 18, 3, { wall: 'brickOld', lintel: 'brick', string: true });
-      gable(m, s, s.top, 6, 'z', 0.5, 'brickOld');
     }
   });
   // No two of the same kind in sight of each other.
