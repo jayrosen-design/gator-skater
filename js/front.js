@@ -210,7 +210,7 @@ export class Front {
   // after it on the page, entered at whatever is picked there already.
   step(action) {
     const here = document.activeElement;
-    const list = here.closest('nav, .picks, .tag, .gorow');
+    const list = here.closest('nav, .strip, .picks, .tag, .gorow');
     let to = null;
     if (list) {
       const picks = list.matches('.picks');
