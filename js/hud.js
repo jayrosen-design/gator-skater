@@ -2,6 +2,7 @@
 import { Vector3 } from '../vendor/three.module.min.js';
 import { JOB_TIME, RUNS } from './runs.js';
 import { JOBS } from './jobs.js';
+import { fill } from './talk.js';
 import { WAYS, wayLabel } from './ways.js';
 
 const $ = (id) => document.getElementById(id);
@@ -216,7 +217,7 @@ export class Hud {
     const prize = job.spot ? 'Get there' : `Fetch all ${job.fetch.length}`;
     const timed = Number.isFinite(this.game.session.timeLeft);
     head.set(...job.at).project(this.game.chase.camera);
-    this.openMenu(job.name, job.ask, [make('p', 'terms', `${prize} in ${job.time} seconds.${timed ? ` Your run waits, and gains ${JOB_TIME} seconds if you make it.` : ''}`)], [
+    this.openMenu(job.name, fill(job.ask, this.game.sk.ride), [make('p', 'terms', `${prize} in ${job.time} seconds.${timed ? ` Your run waits, and gains ${JOB_TIME} seconds if you make it.` : ''}`)], [
       ['Deal!', accept, true],
       ['Not now', decline],
     ], { look: head.x < 0 ? 'card' : 'card left', controls: false, leave: decline });
@@ -303,7 +304,7 @@ export class Hud {
     else cell('Best run', number(this.game.save.data.best[run.id] || 0));
     const left = run.goals.length - this.game.save.done(run).length;
     const [top] = contest ? contest.table : [];
-    const lead = (top && (top.you ? 'You won the jam! The possum has fainted.' : `${top.name} takes the jam with ${number(top.points)}. Rematch?`))
+    const lead = (top && (top.you ? 'You won the jam! The old possum has fainted.' : `${top.name} takes the jam with ${number(top.points)}. Rematch?`))
       || (caught && 'The gator catcher got you. Keep moving, jump the snare, and if it lands, tap like mad.')
       || (session.fresh.length && `${session.fresh.length} new ${session.fresh.length === 1 ? 'goal' : 'goals'} done${left ? `, ${left} to go` : '. That is all of them'}.`)
       || (record && 'Your best score yet.')

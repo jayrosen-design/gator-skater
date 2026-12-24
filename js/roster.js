@@ -2,20 +2,21 @@
 
 // Handling is a multiple of the gator's own, so all ones is how the gator rides:
 // flat-out speed, how hard a kick shoves, how tight a bend, how high an ollie,
-// how fast a spin, and how long a grind or a manual stays upright. `size` is
-// how big the body is, and `reach` how far ahead its nose looks for walls.
+// how fast a spin, and how long a grind or a manual stays upright. `kind` is what
+// sort of animal it is, `size` how big the body is, and `reach` how far ahead its
+// nose looks for walls.
 export const STATS = ['top', 'kick', 'turn', 'pop', 'spin', 'steady'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const ride = (size = 1, own = {}) => ({
-  top: 1, kick: 1, turn: 1, pop: 1, spin: 1, steady: 1, ...own, size, reach: clamp(size, 0.8, 1.2),
+const ride = (kind, size = 1, own = {}) => ({
+  top: 1, kick: 1, turn: 1, pop: 1, spin: 1, steady: 1, ...own, kind, size, reach: clamp(size, 0.8, 1.2),
 });
-export const PLAIN = ride();
+export const PLAIN = ride('gator');
 
 // A small alligator is nippy and light on its wheels. A big one takes a while to
 // get going, and is then hard to stop or to knock off a rail.
 export const sized = (size) => {
   const big = size - 1;
-  return ride(size, {
+  return ride('gator', size, {
     top: 1 + big * 0.12, kick: 1 - big * 0.3, turn: 1 - big * 0.26, pop: 1 - big * 0.1, spin: 1 - big * 0.32, steady: 1 + big * 0.5,
   });
 };
@@ -25,19 +26,19 @@ export const sized = (size) => {
 // but then nothing stops it, the armadillo is built for rails, the iguana is quick
 // off the mark and all nerves, and the snake turns on nothing at all but has
 // nothing to kick with.
-const POSSUM = ride(1.1, {
+const POSSUM = ride('possum', 1.1, {
   kick: 0.96, pop: 1.1, spin: 1.06, steady: 0.88,
 });
-const TURTLE = ride(1.1, {
+const TURTLE = ride('turtle', 1.1, {
   top: 1.1, kick: 0.88, turn: 0.84, pop: 1.02, spin: 0.88, steady: 1.25,
 });
-const ARMADILLO = ride(1.05, {
+const ARMADILLO = ride('armadillo', 1.05, {
   top: 0.97, kick: 1.08, turn: 0.95, pop: 0.95, spin: 0.9, steady: 1.4,
 });
-const IGUANA = ride(1, {
+const IGUANA = ride('iguana', 1, {
   top: 1.05, kick: 1.12, turn: 1.14, pop: 0.95, spin: 1.12, steady: 0.8,
 });
-const SNAKE = ride(1, {
+const SNAKE = ride('snake', 1, {
   top: 0.96, kick: 0.84, turn: 1.3, spin: 1.04, steady: 1.4,
 });
 

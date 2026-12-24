@@ -27,12 +27,28 @@ const ball = new Sphere(new Vector3(), 2);
 export class Rides {
   constructor(list, tex, high) {
     this.group = new Group();
-    this.list = list.map((rider) => {
-      const { kind, look, size = 1 } = rider;
-      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high, true);
-      if (kind === 'gator') model.root.scale.multiplyScalar(size);
-      this.group.add(model.root);
-      return { rider, model };
+    this.list = list.map((rider) => ({ rider }));
+    this.build = ({ kind, look, size = 1 }) => {
+      if (kind !== 'gator') return new Critter(kind, size, high, true);
+      const model = new Gator(tex, { ...LOOKS[look], lite: high ? 0.6 : 0.4 });
+      model.root.scale.multiplyScalar(size);
+      return model;
+    };
+    this.dress();
+  }
+
+  // A body for everybody who is new here, or not who they were.
+  dress() {
+    this.list.forEach((one) => {
+      const { rider, model, name } = one;
+      if (name === rider.name) return;
+      if (model) {
+        model.root.removeFromParent();
+        model.dispose();
+      }
+      one.name = rider.name; // eslint-disable-line no-param-reassign
+      one.model = this.build(rider); // eslint-disable-line no-param-reassign
+      this.group.add(one.model.root);
     });
   }
 
