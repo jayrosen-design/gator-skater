@@ -440,8 +440,10 @@ export function buildGround(map, world, tex, scene, high, sheen) {
       .replace('#include <map_fragment>', `
         vec2 w = vGround;
         vec2 wx = dFdx(w), wy = dFdy(w);
-        vec3 near = texture2D(tWear, w / 5.3).rgb;
+        // Whatever repeats is pulled about by something that takes far longer to.
         vec3 far = texture2D(tWear, w / 27.0).rgb;
+        vec2 pull = far.rb * 0.7;
+        vec3 near = texture2D(tWear, SLANT * w / 5.3 + pull).rgb;
         vec2 spot = w / ${FIELD.toFixed(1)} + 0.5;
         vec4 mask = texture2D(tMask, spot);
         vec3 blades = texture2D(tGrass, w / 2.9).rgb;
@@ -483,13 +485,13 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec4 unit = UNIT[kind];
         vec2 border = BORDER[kind];
         bool loose = ${is('SHELL')} || ${is('TAR')};
-        bool edged = gap < border.y;
         vec2 ax = ${is('HERRING')} ? vec2(0.70711) : vec2(1.0, 0.0);
         bool slab = false;
-        if (${is('CONC')}) { // cast in bays: a grid where it is broad, straight across where it is a path
+        if (${is('CONC')} || ${is('SLAB')}) { // a pattern where it is broad, straight across where it is a path
           vec4 bay = texelFetch(tKinds, ivec2(((floor(w / 3.0) + 0.5) * 3.0 / ${FIELD.toFixed(1)} + 0.5) * ${EDGE_SIZE.toFixed(1)}), 0);
           slab = bay.a < 0.501 || int(bay.b * 255.0 + 0.5) >> 4 != kind;
         }
+        bool edged = !slab && gap < border.y;
         // A path is cast in straight lengths, even round a bend.
         float way = floor(turn * ${(16 / Math.PI).toFixed(5)} + 0.5);
         if (slab) out1 = vec2(cos(way * ${(Math.PI / 16).toFixed(6)}), sin(way * ${(Math.PI / 16).toFixed(6)}));
@@ -499,9 +501,11 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         vec2 foot = max(abs(vec2(dot(wx, ax), dot(wx, ay))), abs(vec2(dot(wy, ax), dot(wy, ay))));
         vec2 size = unit.xy, at, id;
         if (slab) { // joints straight across a path
-          size = vec2(1.5);
-          id = vec2(floor(p.x / 1.5), mod(way, 16.0));
-          at = vec2(p.x - id.x * 1.5, 0.75);
+          size = ${is('SLAB')} ? vec2(1.2, 0.9) : vec2(1.5, 100.0);
+          float row = floor(gap / size.y);
+          float x = p.x + row * 0.5;
+          id = vec2(floor(x / size.x), mod(way, 16.0) + row * 16.0);
+          at = vec2(x - id.x * size.x, row > 0.0 ? gap - row * size.y : max(gap, size.y * 0.5)); // no joint along the edge itself
         } else if (edged) { // the course along an edge
           size = border;
           id = vec2(floor(p.x / border.x), -40.0);
@@ -518,7 +522,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         if (!loose || edged) {
           float joint = edged && loose ? 0.01 : unit.z;
           cover = clear(e.x, size.x, foot.x, joint) * clear(e.y, size.y, foot.y, joint);
-          if (!edged && border.y > 0.0) cover *= clear(gap - border.y, 9.0, max(foot.x, foot.y), joint);
+          if (!edged && !slab && border.y > 0.0) cover *= clear(gap - border.y, 9.0, max(foot.x, foot.y), joint);
         }
         int base = kind * 4;
         vec3 stone = mix(TONE[base], TONE[base + 1], r.x);
@@ -559,7 +563,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
           }
         } else if (${is('SHELL')}) {
           float bits = grit.a * 0.6 + grit.r * 0.4;
-          paving = mix(TONE[base + 3], paving, smoothstep(0.25, 0.6, near.r * 0.5 + grit.b * 0.5));
+          paving = mix(TONE[base + 3], paving, 0.55 + 0.45 * smoothstep(0.35, 0.6, near.b * 0.6 + far.r * 0.4));
           paving = mix(paving, TONE[base + 2] * 1.15, smoothstep(0.56, 0.62, bits) * (1.0 - smoothstep(0.004, 0.03, foot.y)));
           paving *= 0.72 + 0.56 * grit.a;
         } else if (${is('TILE')}) {
@@ -581,7 +585,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         if (!loose) paving = mix(paving, dirt, smoothstep(0.5, 0.75, far.r * 0.55 + near.r * 0.45 + (1.0 - walked) * 0.1 - 0.1) * 0.55);
         paving *= tint[kind] * (0.76 + 0.44 * far.b + 0.08 * walked);
         paving *= 1.0 - 0.6 * near.g * mask.g;
-        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.52, 0.62, far.b);
+        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w.yx / 13.7 + pull).r - 0.5)) * smoothstep(0.52, 0.62, far.b);
         if (${is('CONC')} || ${is('TAR')}) paving *= 1.0 - 0.45 * crack;
         float bald = smoothstep(0.5, 0.62, far.r * 0.7 + near.b * 0.3);
         vec3 sand = vec3(0.33, 0.275, 0.195) * (0.5 + near.b * 0.55 + grit.a * 0.32);
@@ -599,7 +603,7 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
         ground = ground * (1.0 - decal.a) + decal.rgb * (0.88 + grit.a * 0.24);` : ''}
         // Leaves lie thickest under the trees and along the foot of a wall.
-        vec4 fallen = texture2D(tLitter, w / 1.9);
+        vec4 fallen = texture2D(tLitter, w / 1.9 + pull);
         fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
         ground = ground * (1.0 - fallen.a) + fallen.rgb;
         // Puddles after rain, or where a pipe drips.

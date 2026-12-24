@@ -170,9 +170,10 @@ export function masonry(kind, wear, metres) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 foot = max(abs(dFdx(vLay.xy)), abs(dFdy(vLay.xy)));
         vec4 grit = texture2D(tWear, vLay.xy / 0.83);
-        // Read on the slant, so that they never come round again along a wall.
-        vec4 near = texture2D(tWear, SLANT * vLay.xy / 5.2);
+        // Read on the slant, and the smaller pulled about by the larger, so that
+        // nothing comes round again along a wall.
         vec4 far = texture2D(tWear, SLANT * vLay.xy / 23.0 + 0.37);
+        vec4 near = texture2D(tWear, SLANT * vLay.xy / 5.2 + far.rb * 0.7);
         vec2 at;
         vec2 size = vec2(0.0, ${f(w.course)});
         vec2 id;

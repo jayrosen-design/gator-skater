@@ -63,8 +63,8 @@ const spread = (width, step) => {
   return Array.from({ length: n }, (_, i) => (i + 0.5 - n / 2) * (width / n));
 };
 
-// Every kind draws its front on the plane z = 0, facing +z, and says how the
-// rest is roofed.
+// Every kind draws its front on the plane z = 0, facing +z, and says what the
+// rest is built of: `pitch` for a gabled roof, `floor` for windows in the ends.
 const KINDS = {
   // Collegiate brick: sashes in pairs under stone lintels, a porch in the middle.
   hall(m, w, h, rand) {
@@ -88,7 +88,7 @@ const KINDS = {
     m.dark.box(-1, 0, 0.95, 1, 2.9, 1, 1.3);
     for (let r = 1; r < floors; r += 1) pane(m, rand, -0.9, 1.7 + r * 3.7, 0.9, 4 + r * 3.7, 0.73, { bars: 2 });
     [-1, 1].forEach((k) => quoins(m, k * (w / 2), 1, h - 0.6, k));
-    return { wall: 'brick', pitch: 5.5 };
+    return { wall: 'brick', pitch: 5.5, floor: 3.7 };
   },
 
   // Buttresses, tall pointed lights and a steep roof with a gable to the front.
@@ -127,7 +127,7 @@ const KINDS = {
     [0.35, 0.7].forEach((t) => flat(m.stone, -1.9, 4.1 + (h - 5.5) * t, 1.9, 4.2 + (h - 5.5) * t, 0.92));
     m.stone.poly([[-1.3, 0, 0.86], [1.3, 0, 0.86], [1.3, 2.3, 0.86], [0, 3.4, 0.86], [-1.3, 2.3, 0.86]], 0.95);
     m.dark.poly([[-0.95, 0, 0.9], [0.95, 0, 0.9], [0.95, 2.2, 0.9], [0, 3, 0.9], [-0.95, 2.2, 0.9]]);
-    return { wall: 'brickOld', pitch: 7.5 };
+    return { wall: 'brickOld', pitch: 7.5, floor: h * 0.45 };
   },
 
   // Sixties science block: slabs, long bands of glass, sun fins, plant on the roof.
@@ -186,7 +186,7 @@ const KINDS = {
     for (let r = 1; r <= floors; r += 1) m.concrete.box(-w / 2, r * 3 - 0.1, 0, w / 2, r * 3 + 0.12, 0.08, 0.85, { bottom: true });
     m.concrete.box(-w / 2 - 0.15, h - 0.35, 0, w / 2 + 0.15, h + 0.35, 0.2, 0.9, { bottom: true });
     m.steel.tube([[w / 4, h, -4, 1.1], [w / 4, h + 2.2, -4, 1.1], [w / 4, h + 2.9, -4, 0.1]], 10, 0.6);
-    return { wall: 'brickPale' };
+    return { wall: 'brickPale', floor: 3 };
   },
 
   // Old brick sheds by the tracks: big steel windows, a roller door, a ghost sign.
@@ -222,7 +222,7 @@ const KINDS = {
     m.brickOld.box(-w * 0.2, h + 0.7, -0.5, w * 0.2, h + 1.7, 0.32, 1, { top: false });
     m.stone.box(-w / 2 - 0.3, h + 0.7, -0.6, w / 2 + 0.3, h + 0.85, 0.42, 0.85, { bottom: true });
     m.stone.box(-w * 0.2 - 0.1, h + 1.7, -0.6, w * 0.2 + 0.1, h + 1.85, 0.42, 0.85, { bottom: true });
-    return { wall: 'brickOld' };
+    return { wall: 'brickOld', floor: h };
   },
 };
 
@@ -290,16 +290,27 @@ export function backdrop(m, y, list, { flat: town = false } = {}) {
       houses(m, width, back, h, rand);
       return;
     }
-    const { wall, tint = 1, pitch } = KINDS[kinds[i]](m, width, h, rand);
-    // The other sides, which show past the end of the front.
+    const {
+      wall, tint = 1, pitch, floor,
+    } = KINDS[kinds[i]](m, width, h, rand);
     const hw = width / 2;
-    m[wall].poly([[hw, 0, 0], [hw, 0, -back], [hw, h, -back], [hw, h, 0]], tint);
-    m[wall].poly([[-hw, 0, -back], [-hw, 0, 0], [-hw, h, 0], [-hw, h, -back]], tint);
     m[wall].poly([[hw, 0, -back], [-hw, 0, -back], [-hw, h, -back], [hw, h, -back]], tint);
     if (pitch) {
       gable(m, {
         x, z, w, d,
       }, y + h, pitch, w > d ? 'x' : 'z', 0.5, wall);
     } else m.concrete.poly([[-hw, h, 0], [hw, h, 0], [hw, h, -back], [-hw, h, -back]], 0.6);
+    // The two ends, which show past the front.
+    [-1, 1].forEach((k) => {
+      place(m, x + Math.cos(yaw) * k * hw, y, z - Math.sin(yaw) * k * hw, yaw + (k * Math.PI) / 2);
+      flat(m[wall], -back / 2, 0, back / 2, h, 0, tint);
+      if (!floor) return;
+      for (let up = 1.5; up + 2 < h; up += floor) {
+        spread(back, 5.5).forEach((at) => {
+          if (rand() < 0.8) pane(m, rand, at - 0.6, up, at + 0.6, up + 1.7, 0.03);
+          m.stone.box(at - 0.75, up - 0.18, 0, at + 0.75, up, 0.08, 0.95);
+        });
+      }
+    });
   });
 }

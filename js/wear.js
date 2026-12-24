@@ -125,8 +125,8 @@ export function weather(material, kind, wear, metres) {
         {
           float upright = step(0.5, vUpright);
           vec2 lay = ${FLAT.has(kind) ? 'vLay' : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), upright)'};
-          vec3 near = texture2D(tWear, SLANT * lay / 5.2).rgb;
           vec3 far = texture2D(tWear, SLANT * lay / 24.0 + 0.37).rgb;
+          vec3 near = texture2D(tWear, SLANT * lay / 5.2 + far.rb * 0.7).rgb;
           // Some stretches get skated and some never do, and nobody scuffs a
           // wall higher than they can reach.
           float skated = smoothstep(0.42, 0.56, far.r) * (1.0 - 0.9 * upright * smoothstep(1.5, 3.5, vSpot.y));
