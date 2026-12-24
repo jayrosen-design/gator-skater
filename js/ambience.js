@@ -18,8 +18,8 @@ const inShape = (x, z, points) => points.reduce((inside, [ax, az], i) => {
   return (az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !inside : inside;
 }, false);
 
-// Every map paints its own ground: grass, brick and concrete, one on top of the
-// other. The same brush strokes say what is under the wheels.
+// Every map paints its own ground, one kind on top of the other: see ground.js.
+// The same brush strokes say what is under the wheels.
 export function floorPlan(map) {
   const marks = [];
   map.mask({
