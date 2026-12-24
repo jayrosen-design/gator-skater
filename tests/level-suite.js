@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Skater } from '../js/skater.js';
 import { RUNS, inReach } from '../js/runs.js';
 import { JOBS, reached } from '../js/jobs.js';
+import { PLAIN, ROSTER } from '../js/roster.js';
 import {
   build, masher, play, rng,
 } from './helpers.js';
@@ -178,8 +179,9 @@ const climbs = (id) => ROUTES[id].forEach(({
   test(`${id}: the ${who} spot takes a jump, and a fair one`, () => {
     const world = build(id);
     const job = JOBS[id].find((j) => j.id === who);
-    const attempt = (speed, early) => {
+    const attempt = (speed, early, ride = PLAIN) => {
       const sk = new Skater(world, rng(3));
+      sk.ride = ride;
       const [x, , z, yaw] = from;
       sk.spawn(x, world.sample(x, z, {}).h, z, yaw);
       sk.speed = speed;
@@ -197,6 +199,14 @@ const climbs = (id) => ROUTES[id].forEach(({
     }));
     assert.ok(made >= 6, `${made} of 12 tries made it`);
     assert.ok(!attempt(6, Infinity), 'rolling off the edge is not enough');
+    // Whoever is on the board, big, small or without legs.
+    ROSTER.forEach(({ name, ride }) => {
+      made = 0;
+      [6, 8, 10, 12].forEach((speed) => [0.3, 0.7, 1.1, 1.6, 2, 2.4].forEach((early) => {
+        if (made < 5 && attempt(speed, early, ride)) made += 1;
+      }));
+      assert.equal(made, 5, `${name} made ${made} of 24 tries`);
+    });
   });
 });
 
