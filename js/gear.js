@@ -436,7 +436,9 @@ const FACES = {
       kit.on(place(0, lerp(lip.y, tip.y, 0.42), Math.max(lip.z, tip.z) + 0.022), fit.bones.head);
       kit.finish = CLOTH;
       const wide = 0.085 + lip.x * 0.9;
-      [1, -1].forEach((k) => kit.tube((t) => V(k * (0.004 + wide * Math.sin(t * 2.1)), -0.03 * Math.sin(t * 2.8) + 0.075 * Math.max(0, t - 0.45) ** 1.1 * 2, 0.012 * Math.sin(t * 3) - 0.09 * t * t), (t) => 0.004 + 0.022 * Math.sin(Math.min(1, t * 1.25 + 0.22) * Math.PI) ** 0.9 * (1 - t * 0.3), hair, { rows: 14, cols: 10 }));
+      const curl = (k) => (t) => V(k * (0.004 + wide * Math.sin(t * 2.1)), -0.03 * Math.sin(t * 2.8) + 0.075 * Math.max(0, t - 0.45) ** 1.1 * 2, 0.012 * Math.sin(t * 3) - 0.09 * t * t);
+      const thick = (t) => 0.004 + 0.022 * Math.sin(Math.min(1, t * 1.25 + 0.22) * Math.PI) ** 0.9 * (1 - t * 0.3);
+      [1, -1].forEach((k) => kit.tube(curl(k), thick, hair, { rows: 14, cols: 10 }));
     },
   },
   ring: {
@@ -448,6 +450,16 @@ const FACES = {
     },
   },
 };
+
+// Cloth in the wind: a run of joints that lift with speed, ripple, trail behind
+// a turn and never fall into the back they lie on.
+const stream = (joints, {
+  time, flow, swing, heave,
+}, lift, ripple) => joints.forEach((b, i) => {
+  const wave = Math.sin(time * (5 + flow * 8) - i * 1.15);
+  const up = flow * lift * (i < 2 ? 1 : 0.55) + wave * ripple * (0.12 + flow * 0.88) * (0.3 + i * 0.16) - heave[i][0] * 1.3;
+  b.rotation.set(Math.max(i < 2 ? 0 : -0.2, up), swing[i][0] * 0.9 + Math.sin(time * 3.1 - i * 0.8) * 0.05 * flow, 0);
+});
 
 const NECKS = {
   chain: {
@@ -572,7 +584,7 @@ const NECKS = {
       }, (u, v) => shade(wool(u), 0.8 + 0.2 * Math.sin(v * TAU * 5)));
     },
     move(joints, now) {
-      stream(joints, now, 0.11, 0.17); // eslint-disable-line no-use-before-define
+      stream(joints, now, 0.11, 0.17);
     },
   },
   lei: {
@@ -595,16 +607,6 @@ const NECKS = {
     },
   },
 };
-
-// Cloth in the wind: a run of joints that lift with speed, ripple, trail behind
-// a turn and never fall into the back they lie on.
-const stream = (joints, {
-  time, flow, swing, heave,
-}, lift, ripple) => joints.forEach((b, i) => {
-  const wave = Math.sin(time * (5 + flow * 8) - i * 1.15);
-  const up = flow * lift * (i < 2 ? 1 : 0.55) + wave * ripple * (0.12 + flow * 0.88) * (0.3 + i * 0.16) - heave[i][0] * 1.3;
-  b.rotation.set(Math.max(i < 2 ? 0 : -0.2, up), swing[i][0] * 0.9 + Math.sin(time * 3.1 - i * 0.8) * 0.05 * flow, 0);
-});
 
 // `covers` is the stretch of back a thing lies on: nothing grows up through it.
 const BACKS = {

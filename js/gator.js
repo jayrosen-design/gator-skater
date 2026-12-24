@@ -61,10 +61,10 @@ const LEGS = [
 ];
 
 // `look` makes a relative: `parts` picks its head, body, arms and legs, `size` how
-// far it is from grown up (the scaling is left to whoever places it), and `coat`
-// its hide; `gear` is what it wears. `tone`, `iris`, `glow` and `marks` do the same by hand. `paint` and
-// `word` do the deck, and `lite`, from 0 to 1, is how detailed a plainer model is,
-// for when there are a dozen of them.
+// far it is from grown up (the scaling is left to whoever places it), `coat` its
+// hide, and `gear` what it wears. `tone`, `iris`, `glow` and `marks` do a hide by
+// hand. `paint` and `word` do the deck, and `lite`, from 0 to 1, is how detailed a
+// plainer model is, for when there are a dozen of them.
 export class Gator {
   constructor(tex, look = {}) {
     this.look = { ...COATS[look.coat], ...look };
@@ -323,7 +323,7 @@ export class Gator {
       out.lerp(Gator.v7, pose.plant);
     }
     if (pose.brake > 0.01) {
-      Gator.v7.set(side * 0.33, FLOOR, z0 + (front ? 0.21 : 0.12));
+      Gator.v7.set(side * 0.33, FLOOR, z0 + (front ? 0.21 * leg.out : 0.12));
       out.lerp(Gator.v7, pose.brake);
     }
     if (pose.tuck > 0.01) {

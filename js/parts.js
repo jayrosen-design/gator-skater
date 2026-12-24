@@ -74,9 +74,14 @@ export const recipe = (saved) => {
   return { name: tidy(from.name) || STOCK.name, ...Object.fromEntries(parts) };
 };
 
-// Something for the Surprise me button. It keeps the name.
+// Something for the Surprise me button. It keeps the name, and goes without about
+// half of what could be worn: everything at once hides the gator.
 export const surprise = (mine, random = Math.random) => ({
-  ...mine, ...Object.fromEntries(SLOTS.map(({ id, options }) => [id, options[Math.floor(random() * options.length)].id])),
+  ...mine,
+  ...Object.fromEntries(SLOTS.map(({ id, options }) => {
+    const bare = options[0].id === 'none' && random() < 0.45;
+    return [id, options[bare ? 0 : Math.floor(random() * options.length)].id];
+  })),
 });
 
 // What the gators with a name to live up to are made of. The rest differ by hide and size.

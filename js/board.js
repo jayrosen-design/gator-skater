@@ -315,12 +315,12 @@ const art = (paint, word) => {
   font(size);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.lineWidth = size * 0.15;
+  g.lineWidth = (size * 18) / 122;
   g.lineJoin = 'round';
   g.strokeStyle = '#211d1c';
-  g.strokeText(word, 0, size * 0.065, 480);
+  g.strokeText(word, 0, (size * 8) / 122, 480);
   g.fillStyle = '#e6dac0';
-  g.fillText(word, 0, size * 0.065, 480);
+  g.fillText(word, 0, (size * 8) / 122, 480);
   g.restore();
   // Down to bare maple across the middle, and at the tail.
   scratch(22, 380, 190, 260, 80, 'rgba(158,118,76,.62)', 58, 0.05);

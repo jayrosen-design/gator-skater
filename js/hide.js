@@ -43,7 +43,10 @@ const PINK = [0.72, 0.27, 0.23];
 const IVORY = [0.98, 0.9, 0.68];
 const CLAW = [0.03, 0.027, 0.022];
 const INK = [0.012, 0.012, 0.01];
-const mixColor = (a, b, t) => a.map((v, i) => lerp(v, b[i], clamp(t, 0, 1)));
+const mixColor = (a, b, t) => {
+  const k = clamp(t, 0, 1);
+  return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+};
 
 // Which scales a patch of skin wears: how much of pebbles, scutes, wrinkles, lozenges.
 // Below zero in the second place is a thing with a colour of its own, whatever
@@ -268,6 +271,23 @@ const grow = (skin, at, bones, [z, a, x, y, back, curl, length, radius]) => {
   spike(skin, at(z, a).addScaledVector(dir, -radius * 0.6), dir, new Vector3(-Math.sign(x) * curl, Math.abs(curl), 0), radius, length, bones);
 };
 
+// A pleated ruff of skin round the neck, on ribs. It opens and shuts by its bone.
+const collar = (skin, head, ruff) => {
+  const pleat = (a) => Math.cos(a * 15);
+  skin.sheet(8, 60, (u, v) => {
+    const a = lerp(-0.62, Math.PI + 0.62, v);
+    const edge = 1 + 0.07 * pleat(a) * u;
+    const r = lerp(0.11, 0.33, u) * edge * (1 - 0.18 * Math.max(0, -Math.sin(a)) * u);
+    return new Vector3(Math.cos(a) * r, 0.155 + Math.sin(a) * r * 0.95, 0.53 - 0.13 * u ** 1.4 + 0.016 * pleat(a) * u);
+  }, (u, v) => {
+    const rib = 0.5 + 0.5 * pleat(lerp(-0.62, Math.PI + 0.62, v));
+    const skinned = mixColor([0.62, 0.2, 0.08], [0.92, 0.6, 0.2], rib);
+    return {
+      uv: [v * 5, u], color: mixColor(skinned, [0.22, 0.07, 0.07], (u - 0.82) * 5), bones: [head, ruff, 1], region: DULL,
+    };
+  });
+};
+
 const skull = (skin, shape, {
   head, jaw, throat, ruff,
 }) => {
@@ -350,24 +370,7 @@ const skull = (skin, shape, {
   teeth.tusks.forEach(([z, size]) => tooth(jawAt, 1, jaw, 1.02, z, size, 0.25));
 
   horns.forEach((line) => grow(skin, headAt, [head], line));
-  if (ruff !== undefined) collar(skin, head, ruff); // eslint-disable-line no-use-before-define
-};
-
-// A pleated ruff of skin round the neck, on ribs. It opens and shuts by its bone.
-const collar = (skin, head, ruff) => {
-  const pleat = (a) => Math.cos(a * 15);
-  skin.sheet(8, 60, (u, v) => {
-    const a = lerp(-0.62, Math.PI + 0.62, v);
-    const edge = 1 + 0.07 * pleat(a) * u;
-    const r = lerp(0.11, 0.33, u) * edge * (1 - 0.18 * Math.max(0, -Math.sin(a)) * u);
-    return new Vector3(Math.cos(a) * r, 0.155 + Math.sin(a) * r * 0.95, 0.53 - 0.13 * u ** 1.4 + 0.016 * pleat(a) * u);
-  }, (u, v) => {
-    const rib = 0.5 + 0.5 * pleat(lerp(-0.62, Math.PI + 0.62, v));
-    const skinned = mixColor([0.62, 0.2, 0.08], [0.92, 0.6, 0.2], rib);
-    return {
-      uv: [v * 5, u], color: mixColor(skinned, [0.22, 0.07, 0.07], (u - 0.82) * 5), bones: [head, ruff, 1], region: DULL,
-    };
-  });
+  if (ruff !== undefined) collar(skin, head, ruff);
 };
 
 // Eyeballs, and lids above and below that turn about them.
@@ -516,6 +519,26 @@ const armour = (skin, body, weightAt, bare) => {
   }
 };
 
+// A coil of steel between the knee and the ankle, with a cup at either end.
+const spring = (skin, leg, { turns, radius, wire }, [bright, dim]) => {
+  const m = leg.lower.matrixWorld;
+  const length = leg.lengths[1];
+  const [a, b] = [leg.lower.userData.index, leg.foot.userData.index];
+  const spin = (t) => new Vector3(Math.cos(t * turns * TAU) * radius, Math.sin(t * turns * TAU) * radius, t * length * 0.94);
+  skin.sheet(78, 5, (u, v) => {
+    const p = spin(u);
+    const out = new Vector3(p.x, p.y, 0).normalize();
+    return p.addScaledVector(out, Math.cos(v * TAU) * wire).add(new Vector3(0, 0, Math.sin(v * TAU) * wire)).applyMatrix4(m);
+  }, (u, v) => ({ color: mixColor(dim, bright, 0.55 + 0.45 * Math.cos(v * TAU)), bones: [a, b, u ** 3 * 0.7] }));
+};
+
+// A sock: skin above the top of it, a rolled edge, then stripes.
+const tube = ([top, knit, stripes], t, s) => {
+  if (t < top) return null;
+  const stripe = stripes.find(([a, b]) => t > a && t < b);
+  return { color: (stripe ? stripe[2] : knit).map((c) => c * (0.86 + 0.14 * s)), region: DULL };
+};
+
 const limb = (skin, leg, shape) => {
   const { front } = leg;
   const {
@@ -544,8 +567,8 @@ const limb = (skin, leg, shape) => {
     });
   };
   segment(leg.upper, leg.lower, leg.lengths[0], upper, coat('upper'));
-  if (coil) spring(skin, leg, coil, dye.lower); // eslint-disable-line no-use-before-define
-  else segment(leg.lower, leg.foot, leg.lengths[1], lower, coat('lower'), sock && ((t, s) => tube(sock, t, s))); // eslint-disable-line no-use-before-define
+  if (coil) spring(skin, leg, coil, dye.lower);
+  else segment(leg.lower, leg.foot, leg.lengths[1], lower, coat('lower'), sock && ((t, s) => tube(sock, t, s)));
 
   const m = leg.foot.matrixWorld;
   const bones = [leg.foot.userData.index];
@@ -553,8 +576,8 @@ const limb = (skin, leg, shape) => {
     uv: [v * 0.5, u * 0.4], color: color(u, v), bones, region,
   }), flip);
   const own = coat('foot');
-  if (FEET[foot]) { // eslint-disable-line no-use-before-define
-    FEET[foot]({ // eslint-disable-line no-use-before-define
+  if (FEET[foot]) {
+    FEET[foot]({
       skin, put, m, bones, tone, size, side: leg.side,
     });
     return;
@@ -605,26 +628,6 @@ const limb = (skin, leg, shape) => {
     }
   }
   if (spur) skin.horn(new Vector3(0, 0.004, -0.02).applyMatrix4(m), new Vector3(0, -0.05, -1).transformDirection(m), new Vector3(0, -0.2, 0), 0.011, 0.07, dye.foot[0], bones, 6);
-};
-
-// A sock: skin above the top of it, a rolled edge, then stripes.
-const tube = ([top, knit, stripes], t, s) => {
-  if (t < top) return null;
-  const stripe = stripes.find(([a, b]) => t > a && t < b);
-  return { color: (stripe ? stripe[2] : knit).map((c) => c * (0.86 + 0.14 * s)), region: DULL };
-};
-
-// A coil of steel between the knee and the ankle, with a cup at either end.
-const spring = (skin, leg, { turns, radius, wire }, [bright, dim]) => {
-  const m = leg.lower.matrixWorld;
-  const length = leg.lengths[1];
-  const [a, b] = [leg.lower.userData.index, leg.foot.userData.index];
-  const spin = (t) => new Vector3(Math.cos(t * turns * TAU) * radius, Math.sin(t * turns * TAU) * radius, t * length * 0.94);
-  skin.sheet(78, 5, (u, v) => {
-    const p = spin(u);
-    const out = new Vector3(p.x, p.y, 0).normalize();
-    return p.addScaledVector(out, Math.cos(v * TAU) * wire).add(new Vector3(0, 0, Math.sin(v * TAU) * wire)).applyMatrix4(m);
-  }, (u, v) => ({ color: mixColor(dim, bright, 0.55 + 0.45 * Math.cos(v * TAU)), bones: [a, b, u ** 3 * 0.7] }));
 };
 
 // The ends of legs that are not feet. Each is made in the foot's own space: z the
@@ -701,11 +704,12 @@ const STEELY = [0.4, 0.4, 0.41];
 
 // The pieces a hide is stitched from, in order. Growing one is slow, so those that
 // have been worn lately are kept: trying on a hat should not mean a new gator.
+// Forty is every size of one gator and a slot or two besides, some 13 MB.
 const grown = new Map();
 const piece = (key, detail, make) => {
   const kept = grown.get(key);
   grown.delete(key);
-  if (!kept && grown.size > 24) grown.delete(grown.keys().next().value);
+  if (!kept && grown.size >= 40) grown.delete(grown.keys().next().value);
   const skin = kept || new Skin(detail);
   if (!kept) make(skin);
   grown.set(key, kept || skin.pack());
