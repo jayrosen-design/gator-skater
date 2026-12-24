@@ -202,10 +202,10 @@ export function paint(brush) {
   words('ALSO A QUEUE', 20.6, 53.6, 0.6, Math.PI / 2, MUST);
 
   // The students' queue, and how it is going.
-  [['STUDENT LINE STARTS HERE', -34.6, 0.85], ['3 HOURS FROM HERE', -10.4, 0.8], ['NEARLY', 10.6, 0.95], ['YOU HAVE GONE PAST IT', 34, 0.8]].forEach(([string, x, h]) => words(string, x, 59.4, h, Math.PI / 2, 'rgba(120,64,44,0.8)', HAND));
+  [['STUDENT LINE STARTS HERE', -34.6, 0.85], ['3 HOURS FROM HERE', -10.4, 0.8], ['NEARLY', 10.6, 0.95], ['YOU HAVE GONE PAST IT', 34, 0.8]].forEach(([string, x, h]) => words(string, x, 59.4, h, N, 'rgba(120,64,44,0.8)', HAND));
   for (let x = -62; x < 62; x += 6) if (Math.abs(x + 22) > 5) line([[x, 67.2], [x + 3, 67.2]], 0.14, 'rgba(188,150,72,0.85)');
   for (let x = -25; x < -19; x += 1.1) rect(x, 61.4, x + 0.6, 67.8, LINE);
-  words('SLOW', 34.6, 62.6, 1.6, Math.PI / 2, LINE);
+  words('SLOW', 34.6, 63.6, 1.6, Math.PI / 2, LINE);
 
   // Gator Walk, cut into the stone.
   words('GATOR WALK', 53.4, -54.4, 1, 0, 'rgba(92,60,44,0.75)', 'Georgia, serif');

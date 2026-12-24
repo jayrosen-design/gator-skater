@@ -113,6 +113,14 @@ function build() {
   PIERS.side.forEach((z) => [-1, 1].forEach((k) => world.box(43 * k, z, 0.9, 0.8, G + 14, { look: 'none' })));
   PIERS.north.forEach((x) => world.box(x, -58, 0.8, 0.9, G + 14, { look: 'none' }));
   PIERS.south.forEach((x) => world.box(x, 58, 0.8, 0.9, G + 14, { look: 'none' }));
+  // A stone plinth fills the bays between the piers, wherever there is no gate or
+  // window, so that nobody (and no camera) slides along with a cheek to the brick.
+  const plinth = (x0, x1, z0, z1) => world.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, G + 0.45, { mat: 'stone' });
+  const bays = [[-58.45, -40], [-18, -8], [8, 18], [40, 58.45]];
+  bays.forEach(([a, b]) => plinth(42.6, 43.45, a, b));
+  [...bays, [-27, -18], [18, 27]].forEach(([a, b]) => plinth(-43.45, -42.6, a, b));
+  [[-42.6, -32.5], [-5, 1], [11, 20], [30.5, 42.6]].forEach(([a, b]) => plinth(a, b, -58.45, -57.6));
+  [[-42.6, -26.5], [-17, -9], [9, 17], [27, 42.6]].forEach(([a, b]) => plinth(a, b, 57.6, 58.45));
   // The masts of the floodlights come down through the four corners.
   [-38, 38].forEach((x) => [-53, 53].forEach((z) => world.box(x, z, 0.7, 0.7, G + 26, { look: 'none' })));
   [[30, -57, 42, 57], [-42, -57, -30, 57], [-30, 48, 30, 57], [-30, -57, 30, -48]].forEach((r) => {
