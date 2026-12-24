@@ -243,13 +243,13 @@ const DRAW = {
     [-1, 1].forEach((k) => {
       m.paint.bar([k * w * 0.5, a[1] - 0.04, a[2]], [k * w * 0.5, b[1] - 0.04, b[2]], 0.05, 0.14, [0.28, 0.07, 0.05]);
       for (let i = 0; i < 4; i += 1) {
-        const t = 0.06 + i * 0.29;
+        const t = 0.04 + i * 0.3;
         const [y, z] = [a[1] + (b[1] - a[1]) * t, a[2] + d * t];
         m.dark.box(k * w * 0.5 - 0.03, 0, z - 0.03, k * w * 0.5 + 0.03, y - 0.08, z + 0.03);
       }
     });
-    for (let i = 0; i < 30; i += 1) {
-      const t = (i + 0.5) / 30;
+    for (let i = 0; i < 44; i += 1) {
+      const t = (i + 0.5) / 44;
       const [y, z] = [a[1] + (b[1] - a[1]) * t - 0.03, a[2] + d * t];
       m.steel.tube([[-w / 2, y, z, 0.034], [w / 2, y, z, 0.034]], 6, 0.95, { cap: false });
     }
@@ -274,7 +274,7 @@ const DRAW = {
     });
     prints.lay(inner(-1), 2.4, 1.2, (g) => {
       words(g, 'B is for', 62, 40, 30, '#3a2c22');
-      words(g, 'BRAKES (NONE)', 62, 80, 17, '#7a2f24', { font: BLOCK });
+      words(g, 'BRAKES (NONE)', 64, 80, 12, '#7a2f24', { font: BLOCK });
       g.strokeStyle = '#3a2c22';
       g.lineWidth = 4;
       [[150, 88], [205, 88]].forEach(([x0, y0]) => blob(g, x0, y0, 11, 11, '#3a2c22'));
@@ -286,10 +286,10 @@ const DRAW = {
   oakBench({ m }, { w, d, top }) {
     [0, 1, 2].forEach((i) => {
       const z = -d / 2 + (i * d) / 3;
-      const k = [0.72, 1.12, 0.8][i];
-      m.wood.box(-w / 2, top - 0.09, z + 0.02, w / 2, top, z + d / 3 - 0.02, k, { bottom: true });
+      const k = [0.9, 1.35, 1][i];
+      m.wood.box(-w / 2, top - 0.14, z + 0.015, w / 2, top, z + d / 3 - 0.015, [k, k * 0.78, k * 0.5], { bottom: true });
     });
-    [-w / 2 + 0.5, 0, w / 2 - 0.5].forEach((x) => m.stone.box(x - 0.16, 0, -d / 2 + 0.06, x + 0.16, top - 0.09, d / 2 - 0.06, 0.85));
+    [-w / 2 + 0.5, 0, w / 2 - 0.5].forEach((x) => m.stone.box(x - 0.2, 0, -d / 2 + 0.05, x + 0.2, top - 0.14, d / 2 - 0.05, 0.85));
   },
   collegeSign({ m, prints }, { w, d, top }) {
     m.brick.box(-w / 2, 0, -d / 2, w / 2, top - 0.12, d / 2, 1, { top: false, foot: 0.7 });
@@ -319,7 +319,7 @@ const DRAW = {
     }
   },
   sedan({ m, prints }, { paint, w, d }) {
-    const tint = [[0.36, 0.33, 0.24], [0.12, 0.2, 0.2]][paint];
+    const tint = [[0.36, 0.33, 0.24], [0.12, 0.2, 0.2], [0.3, 0.07, 0.04]][paint];
     const [l, h] = [w / 2, d / 2];
     const slab = (batch, x0, x1, y0, y1, in0, in1, color) => {
       const [a, b] = [h - in0, h - in1];
@@ -341,11 +341,33 @@ const DRAW = {
       m.steel.tube([[x, 0.31, k * h, 0.17], [x, 0.31, k * (h + 0.03), 0.16]], 10, 0.7);
     }));
     // One of them has been here since the spring term, and has the boot to show.
-    if (paint) m.paint.box(-1.7, 0.1, h, -1, 0.52, h + 0.12, [0.75, 0.42, 0.03]);
+    if (paint === 1) m.paint.box(-1.7, 0.1, h, -1, 0.52, h + 0.12, [0.75, 0.42, 0.03]);
     prints.lay([[-l - 0.06, 0.52, -0.26], [-l - 0.06, 0.52, 0.26], [-l - 0.06, 0.66, 0.26], [-l - 0.06, 0.66, -0.26]], 0.52, 0.14, (g, gw, gh) => {
       g.fillStyle = '#e8e2d0';
       g.fillRect(0, 0, gw, gh);
-      words(g, paint ? 'L8 4 CLS' : 'TENURED', gw / 2, 8, 9, '#3f5d49', { font: BLOCK, room: 46 });
+      words(g, ['TENURED', 'L8 4 CLS', 'DEANS 1'][paint], gw / 2, 8, 9, '#3f5d49', { font: BLOCK, room: 46 });
+    });
+  },
+  // Every chair the school has thrown out since it opened.
+  skip({ m }, { x: cx, z: cz, w, d, top }) {
+    const [l, h] = [w / 2, d / 2];
+    const tint = [0.5, 0.3, 0.05];
+    [1, -1].forEach((k) => {
+      const face = [[-l + 0.5, 0.1, h - 0.1], [l - 0.5, 0.1, h - 0.1], [l, top, h], [-l, top, h]];
+      m.paint.poly(face.map(([x, y, z]) => [x * k, y, z * k]), tint);
+      m.paint.poly([[l - 0.5, 0.1, h - 0.1], [l - 0.5, 0.1, -h + 0.1], [l, top, -h], [l, top, h]].map(([x, y, z]) => [x * k, y, z * k]), tint);
+      m.paint.box(-l - 0.04, top - 0.12, Math.min(k * h, k * (h + 0.06)), l + 0.04, top, Math.max(k * h, k * (h + 0.06)), tint, { bottom: true });
+      [-0.9, 0.9].forEach((u) => m.paint.bar([u, 0.2, k * (h - 0.06)], [u, top - 0.1, k * (h + 0.02)], 0.08, 0.06, tint));
+    });
+    m.dark.box(-l + 0.05, top - 0.3, -h + 0.05, l - 0.05, top - 0.22, h - 0.05, 0.8);
+    const heap = [[-1.4, 0.2, 0.4, 0.5], [-0.5, -0.3, 2, 0.7], [0.4, 0.3, 3.6, 0.62], [1.2, -0.2, 5.2, 0.5], [0, 0.1, 1, 1]];
+    heap.forEach(([u, v, yaw, y], i) => {
+      place(m, cx + u, y + 0.35, cz + v, yaw);
+      const c = [ORANGE, BLUE, [0.3, 0.32, 0.2]][i % 3];
+      m.paint.poly([[-0.2, 0.1, 0.2], [0.2, 0.25, 0.2], [0.2, 0.25, -0.2], [-0.2, 0.1, -0.2]], c);
+      m.paint.poly([[-0.2, 0.1, -0.2], [0.2, 0.25, -0.2], [0.2, 0.25, 0.2], [-0.2, 0.1, 0.2]], c);
+      m.paint.poly([[-0.2, 0.14, 0], [-0.36, 0.52, 0], [-0.36, 0.52, 0.36], [-0.2, 0.14, 0.36]], c);
+      [[-0.18, 0.18], [0.18, 0.18], [-0.18, -0.18], [0.18, -0.18]].forEach(([a, b]) => m.steel.bar([a, 0.18, b], [a + 0.1, 0.6, b * 1.3], 0.025, 0.025, 0.8));
     });
   },
   // The bus has been about to leave since 1977.
@@ -762,15 +784,15 @@ function readingRoom(kit, world) {
   place(m, 17, 0.752, 23.1, 0.1);
   prints.lay([[-0.7, 0.004, 0.45], [0.7, 0.004, 0.45], [0.7, 0.004, -0.45], [-0.7, 0.004, -0.45]], 1.4, 0.9, atlas, { fine: 0.7 });
   // Rules for the desk, and what is on which shelf.
-  place(m, -8.6, 0, 27.79, Math.PI);
+  place(m, -11.6, 0, 27.79, Math.PI);
   prints.hang(0, 0.55, 0.03, 5, 0.46, (g, w, h) => words(g, 'CIRCULATION', w / 2, h / 2, 36, '#e4c98f', { room: w }));
-  place(m, -8.6, 0, 29.01, 0);
+  place(m, -11.6, 0, 29.01, 0);
   prints.hang(0, 0.55, 0.03, 5, 0.46, (g, w, h) => words(g, 'PLEASE KEEP CIRCULATING', w / 2, h / 2, 30, '#e4c98f', { room: w }));
-  place(m, -8.6, 1, 28.4, 0);
+  place(m, -11.6, 1, 28.4, 0);
   m.steel.tube([[2.6, 0, 0.2, 0.05], [2.6, 0.03, 0.2, 0.09], [2.6, 0.1, 0.2, 0.02]], 9, [1.2, 0.85, 0.35]);
   [0, 1, 2, 3].forEach((k) => m.plaster.box(-2.8 + k * 0.03, k * 0.07, -0.2, -2.4 + k * 0.02, k * 0.07 + 0.06, 0.1, [[0.4, 0.12, 0.07], [0.12, 0.2, 0.26], [0.5, 0.4, 0.16], [0.16, 0.24, 0.12]][k]));
   // The far end of the rollers: a sign on a stick, long ignored.
-  place(m, -17.9, 0, 29.3, -Math.PI / 2);
+  place(m, -23.4, 0, 29.6, -Math.PI / 2);
   m.dark.box(-0.02, 0, -0.02, 0.02, 1.1, 0.02);
   m.wood.box(-0.42, 1.1, -0.02, 0.42, 1.7, 0.02, 0.5, { bottom: true });
   prints.hang(0, 1.4, 0.03, 0.8, 0.56, notice([['BOOKS ONLY', 0.36, 12], ['this means you', 0.68, 8]], '#e9dfc4', '#7a2f24'));
@@ -779,7 +801,7 @@ function readingRoom(kit, world) {
   place(m, plank.x, 0, plank.z, plank.yaw);
   books.at(plank.x, 0, plank.z, plank.yaw);
   const [hw, hd, h] = [plank.w / 2, plank.d / 2, plank.top];
-  m.wood.poly([[hw, 0, -hd], [-hw, 0, -hd], [-hw, h, hd], [hw, h, hd]], 1.05);
+  m.wood.poly([[hw, 0, -hd], [-hw, 0, -hd], [-hw, h, hd], [hw, h, hd]], [1.15, 0.86, 0.52]);
   [-1, 1].forEach((k) => {
     const x = k * (hw - 0.1);
     const side = [[x, 0, hd], [x, 0, -hd + 0.3], [x, h - 0.08, hd]];
@@ -849,7 +871,7 @@ function courtyard(kit, world) {
     m.glow.tube([[0, 0.05, 0, 0.07], [0, 0.34, 0, 0.09]], 6, [2.4, 1.6, 0.7]);
     m.dark.tube([[0, 0, 0, 0.13], [0, 0.05, 0, 0.13]], 6);
     [0, 1, 2].forEach((k) => m.dark.bar([Math.sin(k * 2.09) * 0.12, 0.04, Math.cos(k * 2.09) * 0.12], [Math.sin(k * 2.09) * 0.14, 0.37, Math.cos(k * 2.09) * 0.14], 0.014, 0.014));
-    light.pool(ox + dx, oz + dz, 2.6, [0.12, 0.075, 0.025]);
+    light.pool(ox + dx, oz + dz, 3, [0.26, 0.15, 0.05]);
   });
   // Stone over each door, carved when people still said such things out loud.
   const over = (x, z, yaw, w, text, sub) => {
@@ -1043,18 +1065,23 @@ function westSide(kit) {
     m.stone.poly(k > 0 ? [[0, 1.68, 0.4], [0.3, 1.76, 0.4], [0.3, 2, 0.62], [0, 1.92, 0.62]].reverse() : [[-0.3, 1.76, 0.4], [0, 1.68, 0.4], [0, 1.92, 0.62], [-0.3, 2, 0.62]].reverse(), 1.1);
     m.stone.poly(k > 0 ? [[0, 1.68, 0.4], [0.3, 1.76, 0.4], [0.3, 2, 0.62], [0, 1.92, 0.62]] : [[-0.3, 1.76, 0.4], [0, 1.68, 0.4], [0, 1.92, 0.62], [-0.3, 2, 0.62]], 0.8);
   });
-  // Bulbs over the patio, and somewhere to sit.
-  [[-20, 0.6], [-9.4, 0.6]].forEach(([z]) => {
-    place(m, -46.4, 0, z, 0);
-    m.dark.tube([[0, 0, 0, 0.06], [0, 4.2, 0, 0.04]], 7);
-    bulbs(m, [-46.4, 4.1, z], [-34.4, 4.7, z + 1.4], 9, 0.7);
-  });
-  bulbs(m, [-46.4, 4.1, -20], [-46.4, 4.1, -9.4], 9, 0.7);
+  // Bulbs over the patio, from lamp to lamp to wall, and somewhere to sit.
+  bulbs(m, [-45.6, 4.2, -19], [-45.6, 4.2, -1], 16, 0.7);
+  [[-19, -18.6], [-1, -1.4]].forEach(([z, to]) => bulbs(m, [-45.6, 4.2, z], [-34.4, 4.8, to], 10, 0.6));
   [[-43, -16.6], [-43, -14.6], [-43, -5.4], [-43, -3.4], [-40, -16.4], [-40, -14.8], [-40, -5.2]].forEach(([x, z], i) => chair(m, x, z, x < -41 ? Math.PI / 2 : -Math.PI / 2, i % 3 ? [0.05, 0.05, 0.06] : [0.36, 0.1, 0.05]));
 }
 
-function street(kit) {
+function street(kit, world) {
   const { m, prints } = kit;
+  // The barrier to the faculty car park, down since the last faculty meeting.
+  const { a, b } = world.rails.find((q) => q.kind === 'arm');
+  place(m, 0, 0, 0, 0);
+  m.paint.box(b[0] + 0.25, 0, b[2] - 0.2, b[0] + 0.7, 1.15, b[2] + 0.2, [0.5, 0.3, 0.04]);
+  for (let i = 0; i < 9; i += 1) {
+    const x = a[0] + (i * (b[0] - a[0] + 0.25)) / 9;
+    m.paint.box(x, a[1] - 0.09, a[2] - 0.03, x + (b[0] - a[0] + 0.25) / 9, a[1] - 0.01, a[2] + 0.03, i % 2 ? [0.72, 0.68, 0.6] : [0.42, 0.06, 0.04], { bottom: true });
+  }
+  m.steel.box(a[0] + 0.1, 0, a[2] - 0.04, a[0] + 0.18, a[1] - 0.08, a[2] + 0.04, 0.7);
   // Across the road, where the bus never comes.
   busShelter(kit, 24, 0, 62.2, Math.PI);
   if (kit.high) {
@@ -1105,7 +1132,7 @@ export function dress(base, world) {
   courtyard(kit, world);
   front(kit, world);
   westSide(kit);
-  street(kit);
+  street(kit, world);
   kit.add(books.mesh(new MeshStandardMaterial({ map: kit.own(spineTexture()), vertexColors: true, roughness: 0.75 })));
   kit.prints.finish();
   kit.light.finish();

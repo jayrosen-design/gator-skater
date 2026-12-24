@@ -12,6 +12,11 @@ const CEIL = 4.6;
 const READING = 7.2; // the reading room goes up into the roof
 const OAK = [5, 1]; // the courtyard oak
 const CREAM = [1, 0.86, 0.64];
+// Flower beds under the courtyard walls, between the doors.
+const BEDS = [
+  [-15.7, -19.7, -2, -18.4], [6, -19.7, 25.7, -18.4], [24.4, -18.4, 25.7, -13.4], [24.4, -6.6, 25.7, -1.8], [24.4, 5.8, 25.7, 18.4],
+  [-15.7, 18.4, 1.2, 19.7], [8.8, 18.4, 25.7, 19.7], [-15.7, -18.4, -14.4, -13.4], [-15.7, -6.6, -14.4, -3.4], [-15.7, 4.2, -14.4, 8.6], [-15.7, 15.4, -14.4, 18.4],
+];
 
 function build() {
   const world = new World('norman', {
@@ -24,7 +29,7 @@ function build() {
   world.isGrass = (x, z) => {
     const { lawn: l } = world;
     if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) return Math.abs(x - 2) > 4.6 && Math.abs(z + 43) > 2.2 && Math.hypot(x - 2, z + 43) > 5.6;
-    return x > -15 && x < 25 && z > -19 && z < 19 && Math.hypot(x - OAK[0], z - OAK[1]) < 6.5;
+    return Math.hypot(x - OAK[0], z - OAK[1]) < 6.6 || BEDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   };
 
   // --- Walls ---------------------------------------------------------------
@@ -87,6 +92,7 @@ function build() {
   world.box(-32.85, -24, 2.9, 7.4, 1.4, { look: 'stage' });
   world.ramp(-29.6, -24, 7.4, 3.6, 0, 1.4, W, { look: 'stairs', steps: 8 });
   world.rail([-32, 2.1, -24], [-27, 0.55, -24], 'rail', 'Schoolhouse Handrail');
+  world.rail([-27, 0.55, -24], [-20.6, 0.55, -24], 'rail', 'Schoolhouse Handrail');
   world.gaps.push({
     id: 'schoolstairs', name: 'Late for class', points: 600, from: [-34.6, -31, -28, -20], minY: 1.3, to: [-27.7, -14, -28, -20], maxY: 0.6,
   });
@@ -121,10 +127,10 @@ function build() {
   // --- The reading room: up the book return, along the desk, up the plank and
   // over the tops of the shelves, all in one line from door to door ----------------
   const LINE = 28.4;
-  world.ramp(-14.8, LINE, 0.7, 5.3, 0.42, 1, E, { look: 'chute' });
-  world.rail([-17.4, 0.46, LINE], [-12.2, 1.04, LINE], 'chute', 'Book Return');
-  world.ledge(-8.6, LINE, 7, 1.2, 1, { look: 'desk', name: 'Checkout Desk' });
-  world.ramp(10.4, LINE, 1.8, 4.2, 0, 1.3, E, { look: 'plank' });
+  world.ramp(-19.1, LINE, 0.7, 7.8, 0.42, 1, E, { look: 'chute' });
+  world.rail([-22.9, 0.46, LINE], [-15.2, 1.04, LINE], 'chute', 'Book Return');
+  world.ledge(-11.6, LINE, 7, 1.2, 1, { look: 'desk', name: 'Checkout Desk' });
+  world.ramp(10.4, LINE, 2.8, 4.2, 0, 1.3, E, { look: 'plank' });
   [15.7, 24.3].forEach((x) => [LINE, 35].forEach((z) => {
     world.box(x, z, 6, 1, 2.15, { look: 'shelf' });
     world.rail([x - 2.9, 2.2, z], [x + 2.9, 2.2, z], 'bench', 'Bookshelf Top');
@@ -184,7 +190,11 @@ function build() {
   world.pyramid(51, LINE, 8, 8, 1, 3, { mat: 'concrete' });
   [[13.6, 18], [38, 8]].forEach(([z, d]) => world.ledge(45.6, z, 0.9, d, 0.5, { mat: 'wall', name: 'Schoolyard Wall' }));
   world.box(40, 3.2, 0.3, 0.3, 4, { look: 'hoop' });
-  [[-26.4, 0], [-13.6, 1]].forEach(([z, i]) => world.box(57.6, z, 4.4, 1.8, 1.4, { look: 'sedan', paint: i }));
+  [[-26.4, 0], [-13.6, 1], [9.2, 2]].forEach(([z, i]) => world.box(57.6, z, 4.4, 1.8, 1.4, { look: 'sedan', paint: i }));
+  world.rail([47, 0.95, 43.2], [52.4, 0.95, 43.2], 'arm', 'Faculty Barrier');
+  // Planting down the middle of the car park, and a skip for the old chairs.
+  world.ledge(52, -10, 1.4, 14, 0.6, { mat: 'planter', name: 'Car Park Island' });
+  world.box(41, -19.6, 4, 1.9, 1.2, { look: 'skip' });
   // --- South: the bus loop, and the island in the middle of it -------------------
   world.ramp(-6, 50, 4, 3.2, 0, 1.15, E, { mat: 'wood' });
   world.ramp(4, 50, 4, 3.2, 0, 1.15, W, { mat: 'wood' });
@@ -251,13 +261,18 @@ function mask({
   [15.5, 27, 33].forEach((z) => line([[-46.8, z], [-34, z]], 0.5, SETTS));
   // Blacktop for the schoolyard.
   rect(34, 2, 46.1, 42, TAR);
-  // Courtyard: pale stone, framed in brick, round a ring of earth under the oak.
-  rect(-16, -20, 26, 20, HERRING);
-  rect(-14.6, -18.6, 24.6, 18.6, SLAB);
-  rect(-16, -12.5, -14.6, -7.5, SLAB);
-  rect(24.6, -12.5, 26, -7.5, SLAB);
-  disc(OAK[0], OAK[1], 11.8, HERRING);
+  // Courtyard: pale stone with beds round it, and brick walks from every door
+  // to the ring round the oak. The straight one runs from Opus to Room 104.
+  rect(-16, -20, 26, 20, SLAB);
+  rect(-16, -12, 26, -8, HERRING);
+  rect(0, -20, 4, 0, HERRING);
+  rect(3, 2, 7, 20, HERRING);
+  rect(4, 0, 26, 4, HERRING);
+  rect(-16, 10, 4, 14, HERRING);
+  disc(OAK[0], OAK[1], 11.2, HERRING);
   disc(OAK[0], OAK[1], 8.6, SHELL);
+  disc(OAK[0], OAK[1], 6.6, GRASS);
+  BEDS.forEach((bed) => rect(...bed, GRASS));
   // Glazed floors in the school.
   rect(-34, -28, 34, -20, TILE);
   rect(26, -20, 34, 20, TILE);
@@ -304,7 +319,7 @@ function halls({
   disc(2, -22.4, 1.66, '#cfa04a');
   disc(2, -22.4, 1.56, '#2f5245');
   ring(text, 'P. K. YONGE LABORATORY SCHOOL · ', 2, -22.4, 1.28, 0.26, '#e9d6a4');
-  text('1934', 2, -22.4, 0.8, 0, '#e9d6a4');
+  text('1934', 2, -22.4, 0.8, Math.PI, '#e9d6a4');
   // Green lozenges point the way down the east hall.
   for (let z = -16; z < 20; z += 4) {
     g.fillStyle = '#7d9a80';
@@ -333,7 +348,7 @@ function rooms({
   g.lineWidth = L(0.12);
   g.strokeRect(X(-33.3), X(-18.1), L(4.6), L(4.4));
   disc(-23, -4, 0.7, '#d9b36a');
-  text('ORDER', -23, -4.16, 0.27, Math.PI / 2, '#3a241a', '"Arial Black", Impact, sans-serif');
+  text('ORDER', -23.05, -4, 0.27, -Math.PI / 2, '#3a241a', '"Arial Black", Impact, sans-serif');
   // The children's corner: a carpet like a field, and the alphabet round a pond.
   rect(-34, 0, -16, 20, '#71865f');
   for (let i = 0; i < 90; i += 1) disc(-34 + ((i * 7.3) % 18), (i * 4.7) % 20, 0.12 + (i % 4) * 0.05, i % 2 ? '#7f946b' : '#647a55');
@@ -400,10 +415,10 @@ function outside({
   disc(2, -43, 2.1, '#5d3a2c');
   disc(2, -43, 2, '#cdbb96');
   ring(text, 'COLLEGE OF EDUCATION · NORMAN HALL · ', 2, -43, 2.62, 0.62, '#5d3a2c');
-  shape([[0.6, -43.9], [2, -43.5], [3.4, -43.9], [3.4, -42.2], [2, -41.8], [0.6, -42.2]], '#5d3a2c');
-  line([[2, -43.5], [2, -41.8]], 0.08, '#cdbb96');
+  shape([[0.6, -42.1], [2, -42.5], [3.4, -42.1], [3.4, -43.8], [2, -44.2], [0.6, -43.8]], '#5d3a2c');
+  line([[2, -42.5], [2, -44.2]], 0.08, '#cdbb96');
   // Round the oak.
-  ring(text, 'SIT DOWN · LOOK UP · SIT DOWN · LOOK UP · ', OAK[0], OAK[1], 10.2, 1, '#e2d3ae');
+  ring(text, 'SIT DOWN · LOOK UP · SIT DOWN · LOOK UP · ', OAK[0], OAK[1], 9.9, 0.95, '#e2d3ae');
   // The schoolyard: a court, four square, hopscotch, and a snake of letters.
   g.strokeStyle = chalk;
   g.lineWidth = L(0.1);
@@ -428,8 +443,13 @@ function outside({
   // Bays in the car park, and the loop where the buses turn.
   const [from, to] = [-41.6, 47.4];
   for (let z = from; z < to; z += 3.2) if (Math.abs(z - 28) > 5) line([[55.4, z], [60.4, z]], 0.12, chalk);
-  text('PERMIT ONLY', 51.6, -26, 1.1, Math.PI / 2, yellow, '"Arial Black", Impact, sans-serif');
-  text('ANY PERMIT BUT YOURS', 52.9, -26, 0.55, Math.PI / 2, yellow, '"Arial Black", Impact, sans-serif');
+  for (let z = 12.4; z < 22; z += 3.2) line([[46.1, z], [49.6, z]], 0.12, chalk);
+  text('PERMIT ONLY', 51.6, -22, 1.3, Math.PI, yellow, '"Arial Black", Impact, sans-serif');
+  text('ANY PERMIT BUT YOURS', 51.6, -20.4, 0.62, Math.PI, yellow, '"Arial Black", Impact, sans-serif');
+  text('DEAN', 57.6, 4.4, 0.9, -Math.PI / 2, chalk, '"Arial Black", Impact, sans-serif');
+  text('ASSOCIATE DEAN', 57.6, 14, 0.42, -Math.PI / 2, chalk, '"Arial Black", Impact, sans-serif');
+  [[51.8, 12, 1], [51.8, 38, -1]].forEach(([x, z, k]) => shape([[x - 0.2, z - k * 1.6], [x + 0.2, z - k * 1.6], [x + 0.2, z], [x + 0.7, z], [x, z + k * 1.4], [x - 0.7, z], [x - 0.2, z]], chalk));
+  [[56.8, -20.4], [58, 1.6], [57.2, 21], [47.6, 14.4]].forEach(([x, z], i) => disc(x, z, 0.3 + i * 0.09, 'rgba(40,34,28,0.35)'));
   for (let x = -44; x < 44; x += 5) line([[x, 53.6], [x + 2.5, 53.6]], 0.13, yellow);
   line([[-48, 45.25], [45.6, 45.25]], 0.2, yellow);
   text('BUS', 38, 47, 1.6, Math.PI / 2, chalk, '"Arial Black", Impact, sans-serif');
@@ -442,10 +462,10 @@ export const norman = {
   // Where people stand about, and what they do there. [x, z, what, facing x, z]
   // Students on wheels: what they ride, the stops on their round, and how far along they start.
   traffic: [
-    ['bike', [[-54, -50], [0, -52], [54, -50], [53, 0], [48, 20], [54, 53], [0, 54], [-50, 54], [-55, 20], [-55, -20]], 0],
+    ['bike', [[-54, -50], [0, -52], [54, -50], [49.8, -10], [48, 20], [54, 53], [0, 54], [-50, 54], [-55, 20], [-55, -20]], 0],
     ['scooter', [[34, -38], [-36, -35], [-44, -50], [0, -54], [40, -50]], 0.3],
     ['board', [[-47.8, -32], [-47.8, 0], [-47.8, 40], [-54, 46], [-52, 6], [-54, -30]], 0.5],
-    ['bike', [[56, 50], [52, 0], [53, -48], [0, -54], [-57, -52], [-58, 0], [-56, 56], [0, 57]], 0.6],
+    ['bike', [[56, 50], [54, 6], [54, -48], [0, -54], [-57, -52], [-58, 0], [-56, 56], [0, 57]], 0.6],
   ],
   people: {
     count: 36,
@@ -453,7 +473,7 @@ export const norman = {
       [-4, -40, 'phone'], [-10, -44, 'talk'], [25, -42, 'phone'], [-38, -44, 'photo', -41, -41], [-4.6, -25.6, 'talk'], [-14, -25.6, 'phone'], [23.4, -26, 'read', 23.4, -28],
       [-24.6, -7, 'coffee', -21, -4], [-26.4, -7.2, 'talk'], [-18.4, -4, 'coffee', -21, -4], [-38, -17, 'coffee'], [-38, -3, 'talk'],
       [36, -5, 'read', 47, -10], [36.4, -15, 'phone', 47, -10], [-10, 11, 'read'], [8, -13, 'talk'], [18, 13, 'photo', 18, 20],
-      [-3, 12, 'photo', 3, 0], [20, -2, 'talk'], [-22, 6, 'read'], [-28, 5, 'read'], [-20, 33, 'read'], [-6.4, 26.4, 'talk', -8, 28],
+      [-3, 12, 'photo', 3, 0], [20, -2, 'talk'], [-22, 6, 'read'], [-28, 5, 'read'], [-20, 33, 'read'], [-9.4, 26.4, 'talk', -11, 28],
       [6, 37, 'phone'], [18, 31.6, 'read', 18, 35], [23, 25.6, 'read', 23, 28], [15, 21.8, 'photo', 17, 20], [6, 46.8, 'talk'],
       [28, 47.4, 'phone'], [-20, 43.6, 'phone', -28, 46], [40, 26, 'talk'], [37, 22, 'phone'], [52, 4, 'phone', 57, -13],
     ],
@@ -467,9 +487,15 @@ export const norman = {
     ...planting('azalea', [-33, 40.9], [-4, 40.9], 1.4),
     ...planting('azalea', [4, 40.9], [33, 40.9], 1.4),
     ...planting('palmetto', [-60, 63], [12, 63], 3),
+    ...BEDS.flatMap(([x0, z0, x1, z1], i) => {
+      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      const ends = x1 - x0 > z1 - z0 ? [[x0, z], [x1, z]] : [[x, z0], [x, z1]];
+      return planting(i % 3 === 1 ? 'palmetto' : 'azalea', ...ends, i % 3 === 1 ? 1.5 : 1.1, 0, 0.8);
+    }),
   ],
   dress,
-  landmarks: ['shelf', 'lowShelf', 'openBook', 'chute', 'plank', 'stage', 'counter', 'bar', 'cafeTable', 'readingTable', 'desk', 'trophies', 'oakBench', 'collegeSign', 'bikes', 'hoop', 'sedan', 'bus'],
+  tones: { SLAB: [1.07, 1, 0.9] },
+  landmarks: ['shelf', 'lowShelf', 'openBook', 'chute', 'plank', 'stage', 'counter', 'bar', 'cafeTable', 'readingTable', 'desk', 'trophies', 'oakBench', 'collegeSign', 'bikes', 'hoop', 'sedan', 'skip', 'bus'],
   mood: { sun: [-0.62, 0.62, -0.4], below: 0x8a7763, air: 'leaf' },
   loading: 'Regrowing the oak',
   title: [2, 0, -40, Math.PI],

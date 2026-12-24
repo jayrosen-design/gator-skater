@@ -172,7 +172,7 @@ export const RUNS = [
         [30.4, 2.3, 4], // east hall hump
         [38.4, 1.9, -5.2], // desks in Room 104
         [-20.6, 2.1, 4.6], // children's reading table
-        [-8.6, 2.4, 28.4], // checkout desk
+        [-11.6, 2.4, 28.4], // checkout desk
         [18, 2.1, 23.2], // map table
         [20, 1.3, 31.7], // between the shelves
         [-25, 3.4, 38], // above the book return
