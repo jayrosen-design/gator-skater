@@ -2,7 +2,7 @@
 
 ![The title screen: the alligator leaps over its skateboard in front of Library West](docs/title.webp)
 
-A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in eight compressed corners of the University of Florida and Gainesville.
+A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in eight compressed corners of the University of Florida and Gainesville. Or you are one of ten other locals, or a gator you put together yourself.
 
 It is an unofficial fan game, not affiliated with or endorsed by the University of Florida.
 
@@ -17,7 +17,7 @@ npm test         # physics, layout and reachability checks in Node
 
 ## Trailers
 
-One minute each, filmed in the game and cut to its own songs. Click a picture for the video.
+One minute each, filmed in the game and cut to its own songs. They show the levels as they were before the latest rebuild. Click a picture for the video.
 
 | [![The gator bites a skateboard out of Lake Alice](video/trailer.webp)](video/trailer.mp4) | [![The gator over the bowl at Possum Creek](video/one-shot-left.webp)](video/one-shot-left.mp4) | [![The gator scatters a stack of library books](video/overdue.webp)](video/overdue.mp4) |
 | --- | --- | --- |
@@ -39,6 +39,32 @@ flowchart TB
   skate -->|a way out| door(["<b>Next level</b><br/>by manhole or hole in a fence:<br/>score banked, new run starts"])
   results --> spot
 ```
+
+## Skaters
+
+Twelve to choose from, each with a story, a size and a way of riding: speed, push, turn, pop, spin and balance. They fall over differently, too. The possum plays dead, the turtle spins in its shell and the snake ends up in a knot. Pick somebody who already skates in a level, and The Gator takes their place there.
+
+| <img src="img/skater-gator.webp" height="72" alt=""><br>The Gator | <img src="img/skater-chomp.webp" height="72" alt=""><br>Lil Chomp | <img src="img/skater-drainpipe.webp" height="72" alt=""><br>Drainpipe | <img src="img/skater-tiny.webp" height="72" alt=""><br>Tiny | <img src="img/skater-duchess.webp" height="72" alt=""><br>Duchess | <img src="img/skater-red.webp" height="72" alt=""><br>Big Red |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="img/skater-possum.webp" height="72" alt=""><br>Awesome Possum | <img src="img/skater-turtle.webp" height="72" alt=""><br>Shell Shock | <img src="img/skater-armadillo.webp" height="72" alt=""><br>Dillo | <img src="img/skater-iguana.webp" height="72" alt=""><br>Iggy | <img src="img/skater-snake.webp" height="72" alt=""><br>Noodle | <img src="img/skater-mine.webp" height="72" alt=""><br>Your gator |
+
+![Picking a skater: The Gator in the garage, with its handling, size and story](docs/skaters.webp)
+
+### Create a Gator Skater
+
+![Create a Gator Skater: a tiger-striped gator with crab claws, high tops, a mohawk and bat wings](docs/create-a-gator.webp)
+
+Build a gator in the garage and skate as it in every level. Parts change on the live model as you go through them, *Surprise me* picks everything, and the name goes on the underside of the board. There are 7.6 billion ways to put one together.
+
+| Part | Choices |
+| --- | --- |
+| Head, body, arms, legs | 8, 7, 7, 7 |
+| Size, from Hatchling to Monster | 5 |
+| Hide | 12 |
+| Hat, face, neck, back | 10, 8, 8, 8 |
+| Board | 9 |
+
+Size changes how a gator rides: small ones are quick to push, turn and spin, big ones are faster and keep their balance better.
 
 ## Runs
 
@@ -128,7 +154,7 @@ flowchart TB
     direction TB
     run["<b>The run</b><br/>runs.js, jobs.js, contest.js<br/>goals and best scores<br/>are kept in the browser"]
     others["<b>Everybody else</b><br/>nav.js, crowd.js,<br/>traffic.js, officer.js,<br/>riders.js"]
-    skater["<b>The gator</b><br/>physics, tricks, score<br/>skater.js"]
+    skater["<b>The player</b><br/>physics, tricks, score<br/>skater.js, roster.js"]
     world[("<b>The collision world</b><br/>world.js,<br/>laid out by maps/")]
     run --> skater
     others --> skater
@@ -141,9 +167,9 @@ flowchart TB
   subgraph out["What you see and hear"]
     direction TB
     scene["<b>The level</b><br/>scene.js, buildings.js,<br/>interiors.js, scenery.js,<br/>water.js, wear.js"]
-    cast["<b>Characters and items</b><br/>gator.js, people.js,<br/>wheels.js, cast.js, rides.js,<br/>items.js, effects.js"]
+    cast["<b>Characters and items</b><br/>player.js, gator.js, critter.js,<br/>people.js, wheels.js, cast.js,<br/>rides.js, items.js, effects.js"]
     lens["<b>Camera and film finish</b><br/>camera.js, post.js"]
-    menus["<b>Interface</b><br/>hud.js, front.js,<br/>crew.js, css/"]
+    menus["<b>Interface</b><br/>hud.js, front.js,<br/>studio.js, crew.js, css/"]
     sound["<b>Sound</b><br/>audio.js, sounds.js,<br/>ambience.js, music/"]
     scene --> lens
     cast --> lens
@@ -152,7 +178,8 @@ flowchart TB
 
 - **The rules never draw.** The world, the gator, the crowd, the traffic, the rivals and the gator catcher are plain numbers, so the tests ride every level in Node with no browser.
 - **News travels as events.** When something happens, the rules report it, for instance `{ type: 'land' }`. `Game.react` passes it on to the sound, the interface, the crowd, the dust and the camera, so the physics needs to know about none of them.
-- **A level is one file in `js/maps/`.** Its `build()` lays out boxes, ramps, rails and water, which the physics rides on and `scene.js` draws. Its `dress()` adds what is only there to be looked at.
+- **A level is a layout and its dressing, both in `js/maps/`.** In a level's own file, `build()` lays out boxes, ramps, rails and water, which the physics rides on and `scene.js` draws. The files beside it named `-dress` add what is only there to be looked at.
+- **Everybody rides by the same rules.** A skater is a row in `roster.js`: a model, a size and six handling numbers. `player.js` builds it, for the run and for the garage alike.
 
 ### One frame
 
@@ -181,15 +208,20 @@ The physics takes the same small steps whatever the screen does, so a phone and 
 - `js/ways.js`: the doors between levels, and the world map.
 - `js/contest.js`, `js/fans.js`: the skate jam and its crowd. `js/riders.js`, `js/rides.js`: other animals that skate.
 - `js/world.js`: the collision world every level is built from (boxes, ramps, quarter pipes, rails, gaps, water, rooms).
-- `js/maps/`: one file per level: its layout, and what it looks like.
+- `js/maps/`: each level's layout, and beside it the `-dress` files with what it looks like. `edges.js`, `pour.js`, `placards.js`, `sheet.js` and `indoor-dress.js` hold what several levels share: water's edges, poured concrete, signs and posters, and rooms.
 - `js/skater.js`: physics, tricks and scoring.
+- `js/roster.js`, `js/player.js`: the twelve skaters and how each one handles; building whoever was picked.
+- `js/parts.js`, `js/shapes.js`, `js/gear.js`: everything a created gator can be made of: the choices, the bodies and the accessories.
+- `js/critter.js`, `js/limbs.js`, `js/coil.js`, `js/talk.js`: how the animals ride, push, slam and look about; the snake; and who says what to whom.
+- `js/studio.js`: the garage behind the skater pages.
 - `js/runs.js`: runs, item positions, goals, saving. `js/jobs.js`: the animals and their jobs.
 - `js/traffic.js`, `js/wheels.js`: the students on bicycles, scooters and skateboards: where they ride, and what they ride.
 - `js/nav.js`, `js/crowd.js`, `js/officer.js`: where people can walk, what they do about the gator, and the gator catcher.
 - `js/human.js`, `js/people.js`: the body and the wardrobe, and drawing, posing and painting the faces of the whole crowd in two draw calls.
 - `js/animals.js`, `js/cast.js`, `js/sculpt.js`: the animals, their markers, and the modelling tool behind them and the people.
 - `js/scene.js`, `js/buildings.js`, `js/interiors.js`, `js/scenery.js`, `js/textures.js`, `js/batch.js`: everything else you see, all generated in code.
-- `js/front.js`, `js/crew.js`: the title, spots, crew and how-to-skate screens, and everybody's story.
+- `js/masonry.js`, `js/paving.js`, `js/ground.js`, `js/horizon.js`: brick walls and paving laid brick by brick, so that none of it repeats; the kinds of ground and how each one sounds; and the buildings beyond the edge of a level.
+- `js/front.js`, `js/crew.js`: the title, spots, skaters, crew and how-to-skate screens, and everybody's story.
 - `js/wear.js`: what years of wheels do to a campus: scuffs, stains, flaked paint, tags, flyers and the faded film look.
 - `js/gator.js`, `js/hide.js`, `js/board.js`: the alligator's skeleton, poses and moods; its skin, plates, teeth and eyes; and its skateboard.
 - `js/critters.js`: the models for the animals of the Sewers, Depot Park and Possum Creek. `js/pelt.js`: the scales, fur and feathers of the other animals.
@@ -201,5 +233,5 @@ The physics takes the same small steps whatever the screen does, so a phone and 
 - `css/`: the interface. `css/textures.css` and `img/` are generated by `tools/`, from the game's own renders.
 - `video/`: three one-minute trailers, filmed in the game and cut to its own songs: `trailer` (how the gator got a skateboard, Lake Alice), `one-shot-left` (jam night, Possum Creek) and `overdue` (a bad day for the library).
 - `docs/`: the pictures in this README that the game itself does not use.
-- `tests/`: the skater, and for every level: button mashing, whether each item and hard spot can be reached, and whether the crowd stays unharmed; and that everything the game reports has a sound. The world, skater, crowd and officer have no rendering in them, so all of it runs in Node.
+- `tests/`: the skater, every playable character and part, the camera, and for every level: button mashing, whether each item and hard spot can be reached, whether anybody rolls into water without jumping, and whether the crowd stays unharmed; and that everything the game reports has a sound. The world, skater, crowd and officer have no rendering in them, so all of it runs in Node.
 - `vendor/`: three.js 0.187.0 (MIT), minified.
