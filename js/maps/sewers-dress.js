@@ -482,7 +482,7 @@ const GREEN = [0.16, 0.9, 0.5];
 const DAY = [1, 0.95, 0.78];
 const LIGHTS = [
   // Daylight down the shafts, and in at the breach and the outfall.
-  [0, -39, DAY, 9, 0.6], [-45, -39, DAY, 7, 0.4], [45, -39, DAY, 7, 0.4], [-49, 0, DAY, 9, 0.6], [-45, 39, DAY, 7, 0.4], [0, 33.4, DAY, 7, 0.45], [50, 35, DAY, 12, 0.4],
+  [0, -39, DAY, 8, 0.22], [-45, -39, DAY, 7, 0.2], [45, -39, DAY, 7, 0.2], [-49, 0, DAY, 9, 0.35], [-45, 39, DAY, 7, 0.2], [0, 33.4, DAY, 7, 0.22], [51, 35, DAY, 11, 0.25],
   // And down through the lantern, onto the island.
   [0, 0, DAY, 8, 0.5],
   // The Main Line.
@@ -496,7 +496,7 @@ const LIGHTS = [
   ...[-30, -18.5, 18.5, 30].map((x) => [x, 41.6, WARM, 6.5, 0.32, 'pendant', 5.2]),
   // Pump Street.
   ...[-23.5, -18.5, -13.5].map((z) => [48.6, z, AMBER, 6, 0.4, 'work', 3.5]),
-  [40, 0, WARM, 7, 0.3, 'pendant', 5.2], [42, 17, AMBER, 7, 0.3, 'pendant', 5.2], [30, 0, AMBER, 6, 0.3, 'pendant', 4.4],
+  [40, 0, WARM, 7, 0.3, 'pendant', 5.2], [42, 17, AMBER, 9, 0.45, 'pendant', 5.2], [30, 0, AMBER, 6, 0.3, 'pendant', 4.4],
   // The den.
   [24.8, 25, WARM, 6, 0.45, 'pendant', 2.9], [16.4, 25, PINK, 7, 0.4, 'heat', 2.9],
   // The Roots.
@@ -518,8 +518,8 @@ export function paint({
   LIGHTS.forEach(([x, z, , r]) => {
     const [cx, cz] = [(x + 75) * k, (z + 75) * k];
     const lit = n.createRadialGradient(cx, cz, 0, cx, cz, r * k);
-    lit.addColorStop(0, 'rgba(0,0,0,0.95)');
-    lit.addColorStop(0.55, 'rgba(0,0,0,0.6)');
+    lit.addColorStop(0, 'rgba(0,0,0,0.8)');
+    lit.addColorStop(0.55, 'rgba(0,0,0,0.5)');
     lit.addColorStop(1, 'rgba(0,0,0,0)');
     n.fillStyle = lit;
     n.fillRect(cx - r * k, cz - r * k, r * 2 * k, r * 2 * k);
@@ -547,7 +547,7 @@ export function paint({
   name('THE CANAL', 0, 26.4, toS);
   name('MAIN LINE', -12.4, -39, toW, 1.2);
   name('DEEP END', 12.4, -39, toE, 1.2);
-  name('MAIN LINE', 0, -31.6, toN, 1.4);
+  name('MAIN LINE', 0, -35.6, toN, 1.4);
   name('LOCALS ONLY', 17.2, 18.2, toS, 1.1);
   name('(YOU ARE FINE)', 17.2, 19.3, toS, 0.5);
 
@@ -658,8 +658,13 @@ export function dress(kit, world) {
   const light = drawLight(kit);
   furnish(kit, world, LIGHTS.filter((l) => l[5]).map(([x, z, , , , kind, y]) => [x, z, kind, y]), light);
   light.finish();
-  const day = beam(kit.scene, 0, 0, DECK, 14.4, 5, 2.9, [0.2, 0.185, 0.14], [0.25, 1]);
-  kit.tick((time) => {
+  // Down through the lantern, and the thin gold piece that gets in over the high
+  // ledge on Pump Street.
+  const { m } = kit;
+  place(m, 51.9, TALL - 0.03, 3.2, 0);
+  m.glow.poly([[-0.35, 0, -0.5], [0.35, 0, -0.5], [0.35, 0, 0.5], [-0.35, 0, 0.5]], [2.8, 2.3, 1.4]);
+  const days = [beam(kit.scene, 0, 0, DECK, 14.4, 5, 2.9, [0.2, 0.185, 0.14], [0.25, 1]), beam(kit.scene, 51.9, 3.2, 3.6, TALL, 1, 0.45, [0.42, 0.3, 0.1], [0.5, 1])];
+  kit.tick((time) => days.forEach((day) => {
     day.material.uniforms.time.value = time;
-  });
+  }));
 }

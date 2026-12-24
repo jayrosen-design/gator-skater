@@ -298,7 +298,7 @@ function cistern(kit, world, { put }) {
   // A warning for anybody who has already jumped.
   [1, -1].forEach((k) => {
     const yaw = k > 0 ? N / 4 : (-N * 3) / 4;
-    put('drink', k * 4.88, 0.72, k * 4.88 + 0, yaw + N, 0.9);
+    put('drink', k * 4.88, 0.72, k * 4.88, yaw + N, 0.9);
   });
 
   // The rat's desk and its shelves, which are made of other shelves.
@@ -402,7 +402,7 @@ function den(kit, world, { put }, light) {
   m.glow.box(-0.34, 0.42, 0.29, 0.18, 0.92, 0.32, [0.7, 0.86, 1.1]);
   put('scores', 25.4, 2.35, 21.02, 0, 3.7, 1.7);
   light.wash(25.4, 2.4, 21.02, 0, 3, [0.4, 0.28, 0.14]);
-  put('turns', 15.6, 3.3, 29.0 - 0.06, N, 0.7, 1.6);
+  put('turns', 15.6, 3.3, 28.94, N, 0.7, 1.6);
   // Boards that did not make it, over the pallets.
   [[0.5, 0.14, 0.12], [0.62, 0.5, 0.2], [0.12, 0.3, 0.36], [0.6, 0.56, 0.44], [0.34, 0.16, 0.3]].forEach((tint, i) => {
     place(m, 11.06, 2.4 + (i % 2) * 0.18, 22.4 + i * 1.25, E);
@@ -439,7 +439,7 @@ function pumpStreet(kit, world, { put }) {
       for (let k = 0; k <= 14; k += 1) rim.push([-2.5, 1.1 + Math.cos(k * 0.4488) * 0.42, Math.sin(k * 0.4488) * 0.42, 0.045]);
       m.paint.tube(rim, 6, [0.6, 0.09, 0.07], { cap: false });
       [0, 1.571].forEach((a) => m.paint.bar([-2.5, 1.1 + Math.cos(a) * 0.4, Math.sin(a) * 0.4], [-2.5, 1.1 - Math.cos(a) * 0.4, -Math.sin(a) * 0.4], 0.05, 0.05, [0.6, 0.09, 0.07]));
-      put(['one', 'two', 'three'][i], s.x - 1.12, 1.9 - 0.62, s.z + z + 0.62, W + 0.45, 0.62, 1.3);
+      put(['one', 'two', 'three'][i], s.x - 1.12, 1.28, s.z + z + 0.62, W + 0.45, 0.62, 1.3);
       put('dial', s.x - 1.14, 1.52, s.z + z - 0.62, W - 0.45, 0.42, 1.4);
     });
   });
@@ -505,6 +505,52 @@ function outfall(kit, world) {
   });
 }
 
+// Possum Creek in the late afternoon, as seen through a hole with this `rim`.
+function creek(rim) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const g = canvas.getContext('2d');
+  const rand = mulberry(3);
+  g.beginPath();
+  rim.forEach(([x, y]) => g.lineTo(256 + x * 46.5, 128 - (y - 3.7) * 46.5));
+  g.clip();
+  const fill = (color, x, y, w, h) => {
+    g.fillStyle = color;
+    g.fillRect(x, y, w, h);
+  };
+  const sky = g.createLinearGradient(0, 20, 0, 170);
+  sky.addColorStop(0, '#d9c892');
+  sky.addColorStop(1, '#f4e6b4');
+  fill(sky, 0, 0, 512, 170);
+  // Three rows of trees, darker as they come nearer, and what they stand in.
+  [['#a9b07a', 112, 16], ['#7c8f55', 124, 22], ['#4d6638', 138, 26]].forEach(([color, y, r]) => {
+    g.fillStyle = color;
+    for (let x = 0; x < 512; x += r * 0.7) {
+      g.beginPath();
+      g.arc(x, y + rand() * 12, r * (0.6 + rand() * 0.7), 0, 7);
+      g.fill();
+    }
+    g.fillRect(0, y, 512, 60);
+  });
+  const water = g.createLinearGradient(0, 168, 0, 240);
+  water.addColorStop(0, '#d8cf94');
+  water.addColorStop(0.3, '#7f8c52');
+  water.addColorStop(1, '#38482a');
+  fill(water, 0, 168, 512, 88);
+  for (let i = 0; i < 40; i += 1) fill('rgba(244,230,180,0.5)', rand() * 512, 172 + rand() ** 2 * 60, 10 + rand() * 40, 1.5);
+  [96, 150, 214, 330, 366, 428].forEach((x, i) => {
+    g.fillStyle = i % 2 ? '#2f3a22' : '#46512f';
+    g.beginPath();
+    [[-5, 0], [5, 0], [6, 150], [15, 186], [-15, 186], [-6, 150]].forEach(([dx, y]) => g.lineTo(x + dx, y));
+    g.fill();
+    for (let k = 0; k < 5; k += 1) fill('rgba(70,84,46,0.9)', x - 26 + rand() * 50, 0, 3 + rand() * 5, 40 + rand() * 60);
+  });
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 // The swamp, coming back in: a hole in the wall, and what came through it.
 function roots(kit, world, bark, moss) {
   const { m } = kit;
@@ -517,10 +563,9 @@ function roots(kit, world, bark, moss) {
     const k = 0.82 + rand() * 0.32;
     rim.push([Math.cos(a) * 4.4 * k, 3.7 + Math.sin(a) * 2.1 * k]);
   }
+  kit.panel(creek(rim), 0, 3.7, 0.04, 11, 5.5, { transparent: true, lit: false });
   rim.forEach(([x, y], i) => {
     const [p, q] = rim[(i + 1) % 18];
-    // Sky above, and the green of the creek below.
-    m.glow.poly([[0, 3.7, 0.05], [x, y, 0.05], [p, q, 0.05]], y + q > 7.4 ? [0.8, 0.88, 0.56] : [0.3, 0.46, 0.14]);
     // Bricks that have not made up their minds.
     [0, 0.5].forEach((t) => {
       const [bx, by] = [x + (p - x) * t, y + (q - y) * t];
@@ -614,7 +659,7 @@ function roots(kit, world, bark, moss) {
     const z = (i % 2 ? 1 : -1) * (7.4 + rand() * 21);
     hang(-54 + 18 * u, 3.6 + Math.sin(Math.acos(1 - u * 2)) * 4.9 - 0.05, z, rand() * 6, 0.4 + rand() * 0.5, 0.8 + rand() * 1.7);
   }
-  for (let i = 0; i < 9; i += half) hang(-53.7, 5.9 - Math.abs(i - 4) * 0.22, -3.8 + i * 0.95, E, 0.6, 0.8 + rand() * 0.9);
+  for (let i = 0; i < 5; i += half) hang(-53.6, 6 - Math.abs(i - 2) * 0.35, -3.4 + i * 1.7, E, 0.55, 0.7 + rand() * 0.9);
   for (let i = 0; i < 12; i += half) hang(Math.cos(i * 0.52) * 3.2, 14.3, Math.sin(i * 0.52) * 3.2, rand() * 6, 0.6, 1 + rand() * 1.8);
 
   // Mushrooms, beside the trickle and nowhere else.
@@ -743,7 +788,7 @@ export function furnish(kit, world, lamps, light) {
     sheet.put(along.join(''), i * 46.5, 3.7, j * 47.95, j < 0 ? 0 : N, 4.6, 1.4);
   });
   // Every wet wall has something leaking at the top of it.
-  [[-23.97, -14, E, 5], [23.97, 11.4, W, 6.4], [-36.03, -14, W, 4.2], [-14, 47.96, N, 3.6], [53.95, -29, W, 4.6], [-8.02 + 0.1, -24, E, 2.6]].forEach(([x, z, yaw, top]) => sheet.put('streak', x, top - 1.6, z, yaw, 1.6));
+  [[-23.97, -14, E, 5], [23.97, 11.4, W, 6.4], [-36.03, -14, W, 4.2], [-14, 47.96, N, 3.6], [53.95, -29, W, 4.6], [-7.92, -24, E, 2.6]].forEach(([x, z, yaw, top]) => sheet.put('streak', x, top - 1.6, z, yaw, 1.6));
   sheet.finish();
   drips(kit);
 }

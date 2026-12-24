@@ -51,7 +51,7 @@ test('sewers: jumping about without looking is seldom wet', () => {
   const minutes = 240;
   for (let run = 0; run < minutes; run += 1) {
     const sk = new Skater(world, random);
-    sk.spawn(0, 0, -35.4, 0);
+    sk.spawn(0, 0, -32, 0);
     let goal = somewhere();
     const mash = masher(random, 0.006, () => goal);
     wet += splashes(play(sk, 60, (s) => {
