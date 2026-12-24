@@ -20,6 +20,10 @@ export class Batch {
     this.oz = z;
     this.sin = Math.sin(yaw);
     this.cos = Math.cos(yaw);
+    // Slides the pattern along by an amount of its own in every place, so that
+    // no two walls begin with the same bricks.
+    const spot = Math.sin(x * 12.9898 + z * 78.233 + yaw * 37.719) * 43758.5453;
+    this.slide = (spot - Math.floor(spot)) * 60 * this.uvScale;
     return this;
   }
 
@@ -51,9 +55,9 @@ export class Batch {
       );
       this.normal.push(nx * this.cos + nz * this.sin, ny, -nx * this.sin + nz * this.cos);
       if (uvs) this.uv.push(uvs[i][0], uvs[i][1]);
-      else if (Math.abs(ny) > 0.7) this.uv.push(p[0] * k, p[2] * k);
-      else if (Math.abs(nx) > Math.abs(nz)) this.uv.push(p[2] * k, p[1] * k);
-      else this.uv.push(p[0] * k, p[1] * k);
+      else if (Math.abs(ny) > 0.7) this.uv.push(p[0] * k + this.slide, p[2] * k);
+      else if (Math.abs(nx) > Math.abs(nz)) this.uv.push(p[2] * k + this.slide + Math.sign(nx) * k * 9, p[1] * k);
+      else this.uv.push(p[0] * k + this.slide + (nz < 0 ? k * 5 : 0), p[1] * k);
       if (perPoint) this.color.push(tint[i], tint[i], tint[i]);
       else if (Array.isArray(tint)) this.color.push(tint[0], tint[1], tint[2]);
       else this.color.push(tint, tint, tint);
@@ -171,3 +175,13 @@ export class Batch {
     return mesh;
   }
 }
+
+// Moves every material batch to the same origin.
+export const place = (m, x, y, z, yaw) => {
+  Object.values(m).forEach((b) => b.at(x, y, z, yaw));
+};
+
+// An upright rectangle facing +z.
+export const flat = (b, x0, y0, x1, y1, z = 0, tint = 1) => {
+  b.poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], tint);
+};
