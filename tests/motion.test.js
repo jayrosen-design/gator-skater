@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ChaseCamera } from '../js/camera.js';
 import { MAPS } from '../js/maps/index.js';
-import { sized } from '../js/roster.js';
+import { ROSTER, rider } from '../js/roster.js';
 import { RUNS } from '../js/runs.js';
 import { Skater } from '../js/skater.js';
 import { World } from '../js/world.js';
@@ -259,17 +259,24 @@ test('a frame that takes no time does no harm', () => {
   assert.ok(Number.isFinite(chase.camera.position.length() + sk.view.pos.length() + sk.view.quat.x));
 });
 
-test('the camera keeps closer to a small one and stands back from a big one', () => {
-  const [small, usual, big] = [0.62, 1, 1.5].map((size) => {
+test('the camera comes as close as each animal needs to fill the picture', () => {
+  const far = Object.fromEntries(ROSTER.map(({ id, ride }) => {
     const sk = start(flat());
-    sk.ride = sized(size);
+    sk.ride = ride;
     const chase = new ChaseCamera(sk.world, true);
     chase.snap(sk);
-    const at = chase.camera.position.clone().sub(sk.view.pos);
-    return { size, far: at.length(), high: at.y };
+    return [id, chase.camera.position.distanceTo(sk.view.pos)];
+  }));
+  Object.entries(far).forEach(([id, d]) => assert.ok(d > far.gator * 0.5 && d < far.gator * 1.6, `${id}: ${d} m`));
+  ['snake', 'iguana', 'chomp', 'turtle', 'armadillo'].forEach((id) => assert.ok(far[id] < far.gator * 0.82, `${id} is lost at ${far[id]} m`));
+  assert.ok(far.tiny > far.gator * 1.4, `Tiny is cramped at ${far.tiny} m`);
+});
+
+['snake', 'tiny'].forEach((id) => {
+  test(`${id}: the camera keeps clear of walls and steady, in any level`, () => {
+    const { push, swing, inside } = shoot(RATES['60 Hz'], rider(id).ride);
+    const found = `${most(push, 0.99).toFixed()} and at worst ${most(push).toFixed()} m/s², ${most(swing).toFixed()} rad/s², inside a wall ${(inside * 100).toFixed(2)}% of the time`;
+    if (process.env.SHOW) console.log(id, found);
+    assert.ok(most(push, 0.99) < 700 && most(push) < 3500 && most(swing) < 350 && inside < 0.009, found);
   });
-  assert.ok(small.far < usual.far * 0.85 && small.high < usual.high * 0.85);
-  assert.ok(big.far > usual.far * 1.2 && big.high > usual.high * 1.2);
-  // Not so much that they all look the same size.
-  assert.ok(small.size / small.far < usual.size / usual.far && big.size / big.far > usual.size / usual.far);
 });

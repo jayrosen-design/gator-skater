@@ -4,6 +4,12 @@ import { PerspectiveCamera, Vector3 } from '../vendor/three.module.min.js';
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// How big each animal looks from behind, next to a gator of the same size: the
+// camera comes that much closer, so that they all fill the picture alike.
+const LOOKS = {
+  gator: 1, possum: 0.82, turtle: 0.67, armadillo: 0.74, iguana: 0.61, snake: 0.55,
+};
+
 // Follows a goal without ever changing speed at a stroke. A critically damped
 // spring, solved for a goal that moves steadily from one frame to the next: any
 // frame rate, even an uneven one, gives the same motion.
@@ -101,7 +107,7 @@ export class ChaseCamera {
     const { target, camera, track } = this;
     const { pos, quat } = sk.view;
     const { mode, vel } = sk;
-    const size = 1 + (sk.ride.size - 1) * 0.7; // not all the way: a small one should still look small
+    const size = sk.ride.size * LOOKS[sk.ride.kind];
     const tall = camera.aspect < 0.8;
     const over = mode === 'air' && sk.vert;
     const rush = this.rush.to(Math.min(1, sk.speed / 15), 12, dt);
@@ -150,7 +156,7 @@ export class ChaseCamera {
       y + this.nudge.x + Math.sin(this.time * 41) * jolt,
       z + Math.sin(this.time * 53) * jolt,
     );
-    this.want.set(target.x + sin * 1.1, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1);
+    this.want.set(target.x + sin * 1.1 * size, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1 * size);
     camera.lookAt(this.want);
     // Lean into the bends with the gator.
     if (!this.calm) camera.rotateZ(-bend * rush * 0.06);
