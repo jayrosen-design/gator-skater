@@ -48,7 +48,7 @@ export const JOBS = {
       ask: 'Caw! Shiny! Six sets of keys went missing from the tailgate. We did not take them. We would just very much like to have them.',
       thanks: 'Shiny! Shiny! Shiny!',
       time: 70,
-      fetch: fetch('keys', [[-28.4, 5.5, -60.6], [-34, 5.8, -64.6], [-50, 5.5, -46], [-57, 6, -36], [-51, 6, -24], [-49.6, 5.5, -10]]),
+      fetch: fetch('keys', [[-28.4, 5.5, -60.6], [-34, 5.8, -64.6], [-50, 5.5, -46], [-54, 6, -36], [-54, 6, -20], [-49.6, 5.5, -10]]),
     },
     {
       id: 'elder',
