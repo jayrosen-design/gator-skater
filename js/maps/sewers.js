@@ -70,13 +70,17 @@ function build() {
     railing(k * (SHORE + 0.25), k * 3.95, 0.5, 1.3, 0, RAIL, 'Pool Rail');
   });
   ROOTS.forEach(([a, b]) => world.rail(a, b, 'log', 'The Big Root'));
-  // Off the island or onto it, over either pool.
+  // Off the island or onto it, over either pool. No hop that stays on the island
+  // counts. The take-off is in two halves, each with a straight run at the water.
   [1, -1].forEach((k) => {
-    const [on, off] = [[0.5, 7], [4.7, 19]].map(([a, b]) => (k > 0 ? [a, b, a, b] : [-b, -a, -b, -a]));
+    const zone = (a, b, c, d) => (k > 0 ? [a, b, c, d] : [-b, -a, -d, -c]);
+    const [on, off] = [zone(0.5, 6.6, 0.5, 6.6), zone(4.96, 19, 4.96, 19)];
+    const leap = { id: 'pool', name: 'Do not drink it', points: 800 };
+    [[0.5, 3.4], [3.4, 6.6]].forEach(([c, d]) => world.gaps.push({
+      ...leap, from: zone(0.5, 6.6, c, d), minY: DECK - 0.1, to: off, maxY: KERB + 0.2,
+    }));
     world.gaps.push({
-      id: 'pool', name: 'Do not drink it', points: 800, from: on, minY: DECK - 0.1, to: off, maxY: KERB + 0.2,
-    }, {
-      id: 'pool', name: 'Do not drink it', points: 800, from: off, minY: -0.1, to: on, maxY: RIM + 0.2,
+      ...leap, from: off, minY: -0.1, to: on, maxY: RIM + 0.2,
     });
   });
   [[-16, N, -17.3], [16, N, -17.3], [-16, S, 17.3]].forEach(([x, yaw, z]) => {
@@ -110,10 +114,11 @@ function build() {
       id: 'canal', name: 'Canal leap', points: 500, from: near, minY: -0.1, to: far, maxY: 0.6,
     });
   });
-  // One pipe the whole length of it, up and over the crossing. Hold on.
-  const pipe = [[-34.4, 0.95], [-4.8, 0.95], [-2.2, 3], [2.2, 3], [4.8, 0.95], [34.4, 0.95]];
+  // One pipe the whole length of it, up and over all three crossings. Hold on.
+  const pipe = [[-34.4, 0.95], ...[-18.5, 0, 18.5].flatMap((x) => [[x - 5.1, 0.95], [x - 2.5, 3], [x + 2.5, 3], [x + 5.1, 0.95]]), [34.4, 0.95]];
   pipe.slice(1).forEach(([b, yb], i) => world.rail([pipe[i][0], pipe[i][1], 38], [b, yb, 38], 'beam', 'Canal Pipe'));
-  [-22.5, 22.5].forEach((x) => world.quarter(x, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' }));
+  // Each wall has a crossing in front of its middle, to ride straight at it.
+  [-18.5, 18.5].forEach((x) => world.quarter(x, 45.32, 23, 2.2, S, { mat: 'tile', name: 'Canal Coping' }));
   world.ledge(0, 47.2, 6, 0.9, 0.48, { look: 'bench', railKind: 'bench', name: 'Waiting Bench' });
 
   // --- The den, where the locals live ----------------------------------------------
@@ -206,7 +211,7 @@ const RIDERS = [
     kind: 'turtle', name: 'Lil Snapper', size: 0.75, pace: 8.5, line: [[16, 41.8], [21.5, 47.4, 'lip'], [27, 42.4], [35, 43], [39.4, 42], [34, 41.4]],
   },
   {
-    kind: 'gator', name: 'Tadpole', look: 'croc', size: 0.55, pace: 9.5, line: [[-12, 42.6], [-20, 47.4, 'lip'], [-26, 42.6], [-31, 47.4, 'lip'], [-24, 42.4]],
+    kind: 'gator', name: 'Tadpole', look: 'croc', size: 0.55, pace: 9.5, line: [[-9, 42.6], [-17, 47.4, 'lip'], [-23, 42.6], [-28, 47.4, 'lip'], [-21, 42.4]],
   },
   {
     kind: 'iguana', name: 'Verde', size: 1.15, pace: 10, line: [[-39.4, 8], [-40, 22], [-45, 28], [-53.4, 21, 'lip'], [-44, 14], [-53.4, 13, 'lip'], [-42, 6]],

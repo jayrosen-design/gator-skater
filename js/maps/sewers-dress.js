@@ -663,7 +663,7 @@ export function dress(kit, world) {
   const { m } = kit;
   place(m, 51.9, TALL - 0.03, 3.2, 0);
   m.glow.poly([[-0.35, 0, -0.5], [0.35, 0, -0.5], [0.35, 0, 0.5], [-0.35, 0, 0.5]], [2.8, 2.3, 1.4]);
-  const days = [beam(kit.scene, 0, 0, DECK, 14.4, 5, 2.9, [0.2, 0.185, 0.14], [0.25, 1]), beam(kit.scene, 51.9, 3.2, 3.6, TALL, 1, 0.45, [0.42, 0.3, 0.1], [0.5, 1])];
+  const days = [beam(kit.scene, 0, 0, DECK, 14.4, 5, 2.9, [0.15, 0.139, 0.105], [0.25, 1]), beam(kit.scene, 51.9, 3.2, 3.6, TALL, 1, 0.45, [0.42, 0.3, 0.1], [0.5, 1])];
   kit.tick((time) => days.forEach((day) => {
     day.material.uniforms.time.value = time;
   }));
