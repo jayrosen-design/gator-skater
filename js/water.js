@@ -63,7 +63,7 @@ export function banks(kit, shore, [cx, cz]) {
     bank.poly([lip(p), lip(q), inward(q), inward(p)], [0.42, 0.34, 0.24]);
   });
   kit.add(bank.mesh(new MeshStandardMaterial({
-    map: kit.tex.concrete, vertexColors: true, roughness: 1, side: DoubleSide,
+    map: kit.tex.stone, vertexColors: true, roughness: 1, side: DoubleSide,
   })), { shadow: false });
 }
 

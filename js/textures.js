@@ -101,51 +101,34 @@ const normalMap = (size, height, strength) => {
   return finish(tex, false);
 };
 
-// Bricks, `cols` across and `rows` courses up one tile. Running bond, or with
-// `headers` English bond: every other course shows only the ends of bricks.
-function brick(size, cols, rows, joint, palette, mortar, seed, bump, headers = false) {
-  const rand = mulberry(seed);
-  const tones = Array.from({ length: cols * 2 * rows }, () => {
-    const c = palette[Math.floor(rand() * palette.length)];
-    const k = 0.86 + rand() * 0.26;
-    return [c[0] * k, c[1] * k, c[2] * k];
-  });
-  const fine = noiseField(size, 64, 2, seed + 1);
-  const wide = noiseField(size, 4, 3, seed + 2);
-  const height = new Float32Array(size * size);
-  const map = colorMap(size, (x, y, i) => {
+// Bricks in one flat picture, for what is too dark or too far off to be laid
+// one by one in masonry.js.
+function brick(size) {
+  const [cols, rows] = [10, 28];
+  const rand = mulberry(3);
+  const tones = Array.from({ length: cols * rows }, () => 0.8 + rand() * 0.4);
+  const fine = noiseField(size, 64, 1, 4);
+  return colorMap(size, (x, y, i) => {
     const v = (y / size) * rows;
     const row = Math.floor(v);
-    const across = headers && row % 2 ? cols * 2 : cols;
-    const u = (x / size) * across + (row % 2) * 0.5;
-    const col = Math.floor(u) % across;
-    const du = Math.min(u - Math.floor(u), 1 - (u - Math.floor(u))) * (size / across);
-    const dv = Math.min(v - row, 1 - (v - row)) * (size / rows);
-    const edge = Math.min(du, dv) + (fine[i] - 0.5) * 1.6;
-    const k = clamp01((edge - joint * 0.5) / 1.4);
-    const tone = tones[row * cols * 2 + col];
-    const grain = 0.8 + fine[i] * 0.3 + (wide[i] - 0.5) * 0.35;
-    // Bricks sit a little proud of each other as well as of the mortar.
-    height[i] = k * (0.7 + fine[i] * 0.3 + (tone[0] % 1) * 0.2);
-    return [0, 1, 2].map((c) => mix(mortar[c] * (0.8 + fine[i] * 0.3), tone[c] * grain, k));
+    const u = (x / size) * cols + (row % 2) * 0.5;
+    const du = Math.min(u % 1, 1 - (u % 1)) * (size / cols);
+    const dv = Math.min(v % 1, 1 - (v % 1)) * (size / rows);
+    const k = clamp01((Math.min(du, dv) - 0.4) / 0.9);
+    const lit = 0.8 + fine[i] * 0.4;
+    const tone = tones[row * cols + (Math.floor(u) % cols)] * lit;
+    return [mix(200 * lit, 184 * tone, k), mix(186 * lit, 98 * tone, k), mix(164 * lit, 63 * tone, k)];
   });
-  return { map, normalMap: bump ? normalMap(size, height, bump) : null };
 }
 
-function concrete(size, base, seed, joints) {
-  const wide = noiseField(size, 3, 5, seed);
-  const fine = noiseField(size, 128, 1, seed + 9);
+const stone = (size) => {
+  const wide = noiseField(size, 3, 5, 27);
+  const fine = noiseField(size, 128, 1, 36);
   return colorMap(size, (x, y, i) => {
-    let k = 0.78 + wide[i] * 0.36 + (fine[i] - 0.5) * 0.14;
-    if (joints) {
-      const u = ((x / size) * joints) % 1;
-      const v = ((y / size) * joints) % 1;
-      const d = Math.min(u, 1 - u, v, 1 - v) * (size / joints);
-      k *= 0.55 + 0.45 * clamp01((d - 0.7) / 1.6);
-    }
-    return base.map((c) => c * k);
+    const k = 0.78 + wide[i] * 0.36 + (fine[i] - 0.5) * 0.14;
+    return [222 * k, 212 * k, 192 * k];
   });
-}
+};
 
 const canvasOf = (w, h, paint) => {
   const canvas = document.createElement('canvas');
@@ -662,10 +645,8 @@ const nextFrame = () => new Promise((resolve) => {
 // Painted one per task so the loading bar keeps moving.
 export async function makeTextures(onProgress) {
   const jobs = {
-    brick: () => brick(512, 10, 28, 3, [[192, 102, 62], [204, 118, 74], [178, 90, 56], [210, 134, 92], [150, 78, 56]], [200, 186, 164], 3, 2.4, true),
-    pavers: () => brick(512, 10, 20, 2.4, [[178, 110, 78], [190, 124, 90], [162, 96, 70], [196, 138, 106], [146, 88, 70]], [130, 116, 98], 13, 2),
-    concrete: () => concrete(512, [208, 200, 184], 7, 2),
-    stone: () => concrete(256, [222, 212, 192], 27, 0),
+    brick: () => ({ map: brick(256) }),
+    stone: () => stone(256),
     grass: () => grass(512),
     wood: () => wood(512),
     roof: () => roofTile(512),

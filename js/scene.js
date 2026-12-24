@@ -1,15 +1,15 @@
 // Turns the collision world into something to look at: ground, sky, light,
 // skate obstacles, landmarks and trees.
 import {
-  BackSide, BufferGeometry, BufferAttribute, Color, DataTexture, DirectionalLight, DoubleSide,
-  CanvasTexture, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  RGBAFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderTarget,
+  BackSide, BufferGeometry, BufferAttribute, Color, DirectionalLight, DoubleSide, Fog,
+  HalfFloatType, HemisphereLight, InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry, PMREMGenerator,
+  Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from '../vendor/three.module.min.js';
-import { Batch } from './batch.js';
-import { place } from './buildings.js';
-import { PAVING } from './ground.js';
+import { Batch, place } from './batch.js';
 import { drawCeilings, drawWalls } from './interiors.js';
+import { chainLink, LAID, masonry } from './masonry.js';
+import { buildGround } from './paving.js';
 import { mulberry, signTexture, STRIP } from './textures.js';
 import {
   drawTags, fadeFilm, sunHaze, weather,
@@ -33,8 +33,6 @@ const DAY = {
   clouds: [[0.5, 0.54, 0.62], [1.3, 1.22, 1.08]],
   exposure: 1.06,
 };
-const FIELD = 150; // metres covered by the ground mask
-const FLUSH = new Set(['none', 'ground', 'bleachers']); // no contact shadow
 
 // Two shadow maps share one sun. The first holds the whole campus and is drawn
 // once; the second is a small, sharp one that follows the gator every frame.
@@ -190,233 +188,6 @@ const twoSided = (material, sway = 0) => {
   material.customProgramCacheKey = () => `leafy-${sway}`;
   return material;
 };
-
-// Drawing tools in world metres, for the ground textures of each map.
-function brush(g, size) {
-  const px = size / FIELD;
-  const X = (x) => (x + FIELD / 2) * px;
-  const L = (m) => m * px;
-  const path = (points) => {
-    g.beginPath();
-    points.forEach(([x, z], i) => (i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z))));
-  };
-  return {
-    g,
-    X,
-    L,
-    rect(x0, z0, x1, z1, color) {
-      g.fillStyle = color;
-      g.fillRect(X(x0), X(z0), L(x1 - x0), L(z1 - z0));
-    },
-    line(points, width, color) {
-      g.strokeStyle = color;
-      g.lineWidth = L(width);
-      path(points);
-      g.stroke();
-    },
-    shape(points, color) {
-      g.fillStyle = color;
-      path(points);
-      g.fill();
-    },
-    disc(x, z, r, color) {
-      g.fillStyle = color;
-      g.beginPath();
-      g.arc(X(x), X(z), L(r), 0, 7);
-      g.fill();
-    },
-    text(string, x, z, height, yaw, color, font = 'Georgia, serif') {
-      g.save();
-      g.translate(X(x), X(z));
-      g.rotate(-yaw);
-      g.font = `700 ${L(height)}px ${font}`;
-      g.fillStyle = color;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(string, 0, 0);
-      g.restore();
-    },
-  };
-}
-
-// Red = grass, green = brick pavers, rest = concrete; blue holds the ambient
-// occlusion. Alpha is clear where there is water instead of ground, and a
-// little less than full under a roof, where no leaves fall.
-function paintMask(map, world, size) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const g = canvas.getContext('2d', { willReadFrequently: true });
-  const { X, L } = brush(g, size);
-  map.mask({
-    ...brush(g, size),
-    ...Object.fromEntries(Object.entries(PAVING).map(([k, sound]) => [k, sound === 'brick' ? '#00ff00' : '#000000'])),
-    GRASS: '#ff0000',
-    BRICK: '#00ff00',
-    CONC: '#000000',
-    WATER: '#0000ff',
-  });
-  const color = g.getImageData(0, 0, size, size).data;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, size, size);
-  g.fillStyle = '#fff';
-  world.rooms.forEach((r) => !r.open && g.fillRect(X(r.x0), X(r.z0), L(r.x1 - r.x0), L(r.z1 - r.z0)));
-  const roofed = g.getImageData(0, 0, size, size).data;
-
-  // Soft contact darkening round everything that stands on the ground.
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, size, size);
-  const smudge = (x, z, w, d, yaw, blur, strength) => {
-    g.save();
-    g.shadowColor = `rgba(0,0,0,${strength})`;
-    g.shadowBlur = L(blur);
-    g.translate(X(x), X(z));
-    g.rotate(-yaw);
-    g.fillStyle = `rgba(0,0,0,${strength})`;
-    g.fillRect(-L(w) / 2, -L(d) / 2, L(w), L(d));
-    g.restore();
-  };
-  world.solids.forEach((s) => {
-    if (s.look === 'wall') smudge(s.x, s.z, s.w, s.d, s.yaw, 2.2, 0.7);
-    else if (!FLUSH.has(s.look)) {
-      const tall = s.top > 5 + world.grade && s.w > 2;
-      smudge(s.x, s.z, s.w, s.d, s.yaw, tall ? 5 : 1.4, tall ? 0.75 : 0.5);
-    }
-  });
-  world.props.forEach((p) => {
-    if (p.kind === 'oak') {
-      smudge(p.x, p.z, 1, 1, 0, 2, 0.8);
-      smudge(p.x, p.z, 5, 5, 0.6, 9, 0.35);
-    }
-  });
-  const ao = g.getImageData(0, 0, size, size).data;
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = color[i];
-    data[i + 1] = color[i + 1];
-    data[i + 2] = ao[i];
-    data[i + 3] = 255 - color[i + 2] - (color[i + 2] < 128 && roofed[i] > 128 ? 64 : 0);
-  }
-  const tex = new DataTexture(data, size, size, RGBAFormat);
-  tex.minFilter = LinearFilter;
-  tex.magFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-// Painted markings and floors that lie on the ground: colour and coverage.
-function paintDecals(map, size) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  map.paint(brush(canvas.getContext('2d'), size));
-  const decals = new CanvasTexture(canvas);
-  decals.flipY = false;
-  decals.premultiplyAlpha = true;
-  decals.colorSpace = SRGBColorSpace;
-  decals.anisotropy = 8;
-  return decals;
-}
-
-function buildGround(map, world, tex, scene, high) {
-  const mask = paintMask(map, world, high ? 2048 : 1024);
-  const decals = map.paint ? paintDecals(map, high ? 4096 : 2048) : null;
-  const material = new MeshLambertMaterial();
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      tMask: { value: mask },
-      tDecals: { value: decals },
-      tGrass: { value: tex.grass },
-      tBrick: { value: tex.pavers.map },
-      tRelief: { value: tex.pavers.normalMap },
-      tConcrete: { value: tex.concrete },
-      tStone: { value: tex.stone },
-      tWear: { value: tex.wear },
-      tLitter: { value: tex.litter },
-      shed: { value: map.litter ?? 1 },
-      damp: { value: map.damp ?? 0 },
-      sheen: { value: new Vector3(...{ ...DAY, ...map.mood }.low) },
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec2 vGround;
-        uniform sampler2D tMask, tGrass, tBrick, tRelief, tConcrete, tStone, tDecals, tWear, tLitter;
-        uniform float shed, damp;
-        uniform vec3 sheen;`)
-      .replace('#include <map_fragment>', `
-        vec2 w = vGround;
-        vec3 near = texture2D(tWear, w / 5.3).rgb;
-        vec3 far = texture2D(tWear, w / 27.0).rgb;
-        vec4 mask = texture2D(tMask, w / ${FIELD.toFixed(1)} + 0.5);
-        vec3 blades = texture2D(tGrass, w / 2.9).rgb;
-        // Grass creeps over the edge of a path, and gets trodden back again.
-        float lawn = texture2D(tMask, (w + (near.br - 0.5) * 0.3 + (blades.rg - 0.12) * 1.1) / ${FIELD.toFixed(1)} + 0.5).r;
-        if (max(abs(w.x), abs(w.y)) > ${(FIELD / 2 - 1).toFixed(1)}) { mask = vec4(1.0, 0.0, 1.0, 1.0); lawn = 1.0; }
-        if (mask.a < 0.5) discard;
-        float open = smoothstep(0.8, 0.95, mask.a);
-        lawn = mix(mask.r, lawn, open);
-        float fray = abs(lawn - mask.r);
-        float macro = texture2D(tGrass, w / 47.0).g * 1.6 + texture2D(tStone, w / 61.0).g * 0.5;
-        vec3 turf = blades * mix(vec3(1.06, 0.92, 0.66), vec3(1.02, 1.12, 0.9), clamp(macro * 1.6 - 0.25, 0.0, 1.0)) * (0.95 + 0.6 * far.b);
-        vec3 paving = texture2D(tConcrete, w / 4.0).rgb;
-        float bricks = smoothstep(0.35, 0.65, mask.g);
-        paving = mix(paving, texture2D(tBrick, w / 2.0).rgb, bricks);
-        paving *= 0.86 + macro * 0.3;
-        // Skated grey, stained, cracked, and worn through to the dirt.
-        paving *= (0.66 + 0.62 * far.b) * (1.0 - 0.56 * near.g);
-        paving = mix(paving, paving * vec3(0.5, 0.47, 0.43), smoothstep(0.57, 0.7, near.r * 0.7 + far.r * 0.3) * 0.75);
-        float crack = smoothstep(0.011, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)) * smoothstep(0.55, 0.66, far.b);
-        paving *= 1.0 - 0.4 * crack * (1.0 - bricks);
-        float bald = smoothstep(0.5, 0.62, far.r * 0.7 + near.b * 0.3);
-        vec3 sand = vec3(0.33, 0.275, 0.195) * (0.5 + near.b * 0.55 + texture2D(tStone, w / 1.9).g * 0.5);
-        turf = mix(turf, sand, max(bald * 0.85, fray * 0.6 * near.r));
-        vec3 ground = mix(paving, turf, smoothstep(0.35, 0.65, lawn));
-        ${decals ? `vec4 decal = texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5);
-        // Thin painted lines flake off; whole painted floors only get grubby, and
-        // a thin wash of colour is light or damp, which does not flake at all.
-        float coat = texture2D(tDecals, w / ${FIELD.toFixed(1)} + 0.5, 5.0).a;
-        float laid = smoothstep(0.55, 0.95, coat);
-        float wash = smoothstep(0.2, 0.05, abs(decal.a - coat)) * smoothstep(0.1, 0.3, coat);
-        // Dark grey floors are asphalt: stones in tar, and the cracks they patch.
-        float tar = smoothstep(0.4, 0.8, laid) * open * smoothstep(0.1, 0.05, max(decal.r, max(decal.g, decal.b)));
-        float stones = texture2D(tStone, w / 0.83).g;
-        decal.rgb *= mix(1.0, 0.9 + stones * 1.7 + 0.9 * far.b - 0.35 * smoothstep(0.02, 0.0, abs(texture2D(tWear, w / 13.0 + 0.31).r - 0.5)), tar);
-        decal.a = mix(decal.a, 1.0, tar);
-        laid = max(laid, tar);
-        float chips = near.r * 0.6 + texture2D(tWear, w / 1.4 + 0.13).r * 0.4;
-        decal *= 1.0 - (1.0 - max(laid, wash)) * (1.0 - (1.0 - 0.85 * smoothstep(0.52, 0.58, chips)) * (1.0 - 0.5 * near.g));
-        decal.rgb *= mix(1.0, (0.66 + 0.6 * far.b) * (1.0 - 0.45 * near.g), laid);
-        decal *= 1.0 - open * smoothstep(0.35, 0.65, lawn) * step(0.001, fray);
-        ground = ground * (1.0 - decal.a) + decal.rgb * (0.8 + texture2D(tStone, w / 1.7).g * 0.36);` : ''}
-        // Leaves lie thickest under the trees and along the foot of a wall.
-        vec4 fallen = texture2D(tLitter, w / 1.9);
-        fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
-        ground = ground * (1.0 - fallen.a) + fallen.rgb;
-        // Puddles after rain, or where a pipe drips.
-        float puddle = damp * (1.0 - lawn) * smoothstep(0.49, 0.4, far.r * 0.7 + near.r * 0.3);
-        ground *= 1.0 - 0.62 * puddle;
-        diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`)
-      .replace('#include <normal_fragment_maps>', `
-        vec2 lean = (texture2D(tRelief, w / 2.0).xy * 2.0 - 1.0) * bricks * (1.0 - smoothstep(0.35, 0.65, lawn)) + (blades.gr - blades.rg) * lawn * 3.0;
-        lean *= 1.0 - puddle;
-        normal = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);`)
-      .replace('#include <opaque_fragment>', `
-        outgoingLight = mix(outgoingLight, sheen, puddle * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0));
-        #include <opaque_fragment>`);
-  };
-  // One sheet for the whole world, or several at the heights a map asks for.
-  const sheets = new Batch();
-  (world.terrain || [[-450, -450, 450, 450, 0]]).forEach(([x0, z0, x1, z1, y]) => {
-    sheets.poly([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]]);
-  });
-  const mesh = new Mesh(sheets.geometry(), material);
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  return [mask, decals].filter(Boolean);
-}
 
 // ------------------------------------------------------------- obstacles
 function drawQuarter(m, s) {
@@ -1084,38 +855,37 @@ function buildLights(scene, high, mood) {
   return { sun, spot };
 }
 
-const batches = () => ({
-  brick: new Batch(2.1),
-  brickOld: new Batch(2.1), // dark, hand made, thick lime joints
-  brickPale: new Batch(2.1), // buff and cream
-  block: new Batch(2.4), // painted concrete block
-  tile: new Batch(1.2), // glazed wall tiles
-  stone: new Batch(3),
-  concrete: new Batch(4),
-  wood: new Batch(2.4),
-  steel: new Batch(),
-  dark: new Batch(),
-  paint: new Batch(),
-  plaster: new Batch(),
-  glass: new Batch(),
-  pane: new Batch(),
-  glow: new Batch(),
-  roof: new Batch(2),
-  hedge: new Batch(1.3),
-});
+// Every material there is, and the metres one step of its texture coordinates covers.
+const METRES = {
+  brick: 2.1,
+  brickOld: 2.1, // dark, hand made, thick lime joints
+  brickPale: 2.1, // buff and cream
+  block: 2.4, // painted concrete block
+  tile: 1.2, // glazed wall tiles
+  stone: 3,
+  concrete: 4,
+  wood: 2.4,
+  steel: 1,
+  dark: 1,
+  paint: 1,
+  plaster: 1,
+  glass: 1,
+  pane: 1,
+  glow: 1,
+  roof: 2,
+  hedge: 1.3,
+  wire: 1, // chain-link, seen from both sides
+};
+const batches = () => Object.fromEntries(Object.entries(METRES).map(([k, metres]) => [k, new Batch(metres)]));
 
 const materials = (tex) => {
   const std = (opts) => new MeshStandardMaterial({ vertexColors: true, ...opts });
-  const worn = (kind, opts, tile) => weather(std(opts), kind, tex.wear, tile);
+  const worn = (kind, opts) => weather(std(opts), kind, tex.wear, METRES[kind]);
   return {
-    brick: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.92 }, 2.1),
-    brickOld: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.95, color: 0xb59a8c }, 2.1),
-    brickPale: worn('brick', { map: tex.brick.map, normalMap: tex.brick.normalMap, roughness: 0.92, color: 0xf2e2c4 }, 2.1),
-    block: worn('concrete', { map: tex.concrete, roughness: 0.9 }, 2.4),
-    tile: worn('concrete', { map: tex.concrete, roughness: 0.35 }, 1.2),
-    stone: worn('stone', { map: tex.stone, roughness: 0.85 }, 3),
-    concrete: worn('concrete', { map: tex.concrete, roughness: 0.88 }, 4),
-    wood: worn('wood', { map: tex.wood, roughness: 0.78 }, 2.4),
+    ...Object.fromEntries(LAID.map((k) => [k, masonry(k, tex.wear, METRES[k])])),
+    stone: worn('stone', { map: tex.stone, roughness: 0.85 }),
+    concrete: worn('concrete', { roughness: 0.88 }),
+    wood: worn('wood', { map: tex.wood, roughness: 0.78 }),
     steel: worn('steel', {
       color: 0xb9bdc2, metalness: 0.95, roughness: 0.38, envMapIntensity: 1.7,
     }),
@@ -1131,6 +901,7 @@ const materials = (tex) => {
     glow: new MeshBasicMaterial({ vertexColors: true, fog: false }),
     roof: std({ map: tex.roof.map, normalMap: tex.roof.normalMap, roughness: 0.9 }),
     hedge: std({ map: tex.hedge, roughness: 1 }),
+    wire: chainLink(),
   };
 };
 
@@ -1152,11 +923,12 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
   const lights = buildLights(scene, high, mood);
   onProgress(0.2);
   await pause();
-  const owned = [...targets, ...buildGround(map, world, tex, scene, high)];
+  const owned = [...targets, ...buildGround(map, world, tex, scene, high, mood.low)];
   onProgress(0.5);
   await pause();
 
   const m = batches();
+  const skins = materials(tex);
   const statics = [];
   const ticks = [];
   const kit = {
@@ -1165,6 +937,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
     tex,
     high,
     world,
+    skins, // the materials themselves, for a batch of a map's own
     // A textured rectangle on whatever `place` last faced.
     panel(texture, x, y, z, width, height, opts = {}) {
       owned.push(texture);
@@ -1224,9 +997,8 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
   onProgress(0.7);
   await pause();
 
-  const skins = materials(tex);
   Object.keys(m).forEach((k) => {
-    if (m[k].index.length) kit.add(m[k].mesh(skins[k]), { shadow: k !== 'pane' && k !== 'glow' });
+    if (m[k].index.length) kit.add(m[k].mesh(skins[k]), { shadow: !['pane', 'glow', 'wire'].includes(k) });
   });
   const tags = drawTags(world, tex.tags, skip);
   if (tags) kit.add(tags, { shadow: false }).receiveShadow = true;
