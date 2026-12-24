@@ -93,13 +93,13 @@ function build() {
   [-32, 24, 37].forEach((x) => bench(x, -24.4, Math.PI, 'Lakeside Bench'));
 
   // --- Along the shore ---------------------------------------------------------------
-  const ROCKS = { grind: false, w: 1.2, top: 0.9 };
+  const ROCKS = { grind: false, w: 1.2, top: 1.1 };
   const REEDS = { grind: false, w: 1.4, top: 1.7 };
   const bank = (points, look, opts) => edge(world, points, { look, ...opts });
   // A kerb to grind with a railing at its back: hop on, and you are still ashore.
   const quay = (points, look, back) => {
     bank(points, look, { name: 'Seawall' });
-    bank(points, back, { grind: false, out: 0.34, w: 0.2, top: 1.35 });
+    bank(points, back, { grind: false, out: 0.34, w: 0.2, top: 1.62 });
   };
   bank([[-50, 3], [-49, -5], [-47.4, -12], [-44, -16.6], [-38.8, -19]], 'boulders', ROCKS);
   bank([[-38.8, -19], [-28, -18.5]], 'cattails', REEDS);
@@ -256,7 +256,7 @@ function build() {
 }
 
 function mask({
-  rect, shape, line, GRASS, CONC, WATER, SHELL, TAR, BASKET, SLAB, SETTS,
+  rect, shape, line, disc, GRASS, CONC, WATER, SHELL, TAR, BASKET, SLAB, SETTS,
 }) {
   rect(-75, -75, 75, 75, GRASS);
   TRAILS.forEach(([r, path]) => line(path, r * 2, SHELL));
@@ -267,34 +267,33 @@ function mask({
   rect(...GALLERY, BASKET);
   shape(COURT, SLAB);
   line([...COURT, COURT[0]], 0.5, SETTS);
+  // A round of small stones before the door, and one line of them to the water.
+  line([[-44, 34.4], [-44, 23]], 0.7, SETTS);
+  disc(-44, 29.4, 3.2, SETTS);
+  disc(-44, 29.4, 2.4, SLAB);
   rect(...SPILLWAY, CONC);
   shape(SHORE, WATER);
 }
 
 function paint({
-  rect, line, shape, disc, text, g, L, X,
+  line, disc, text, g, L, X,
 }) {
-  const DIRT = 'rgba(156,134,98,0.94)';
   Object.assign(g, { lineJoin: 'round', lineCap: 'round' });
-  // Trails of packed sand, darker down the middle where everybody goes.
-  TRAILS.forEach(([r, path]) => line(path, r * 2, DIRT));
-  shape(CLEARING, DIRT);
   HOUSES.forEach(([x, z]) => {
-    rect(x - 5, z - 4, x + 5, z + 6, DIRT);
     g.fillStyle = 'rgba(30,22,14,0.55)'; // guano has its price
     g.beginPath();
     g.ellipse(X(x), X(z), L(3), L(2.1), 0, 0, 7);
     g.fill();
   });
+  // The trails are darker down the middle, where everybody goes.
   TRAILS.forEach(([r, path]) => line(path, r * 0.7, 'rgba(92,74,50,0.16)'));
   line([[-15, 50], [4, 50], [8, 55]], 1.4, 'rgba(92,74,50,0.2)');
   // The road, and what is painted on it.
   g.lineCap = 'butt';
   const WHITE = 'rgba(228,226,212,0.9)';
-  rect(-75, -35.5, 75, -27.5, 'rgba(44,45,48,0.95)');
   [[-75, -42.6], [-29.4, -21], [-7, 8.4], [23.6, 75]].forEach(([a, b]) => [-31.6, -31.2].forEach((z) => line([[a, z], [b, z]], 0.12, '#d9a92a')));
   [-35, -28].forEach((z) => line([[-75, z], [75, z]], 0.12, WHITE));
-  [[-5, -29.6, -1], [22, -33.6, 1]].forEach(([x, z, k]) => ['SLOW', 'GATORS'].forEach((word, i) => text(word, x - k * i * 3.4, z, 1.5, (k * Math.PI) / 2, WHITE, "'Arial Narrow', Arial, sans-serif")));
+  [[-5, -29.6, -1], [22, -33.4, 1]].forEach(([x, z, k]) => ['SLOW', 'GATORS'].forEach((word, i) => text(word, x - k * i * 3, z, 1.25, (k * Math.PI) / 2, WHITE, "'Arial Narrow', Arial, sans-serif")));
   [-36.5, -23].forEach((z) => line([[-75, z], [75, z]], 0.24, 'rgba(178,170,150,0.9)'));
   // Out of the lake, over the walk and off towards supper: four feet and a tail.
   for (let i = 0; i < 18; i += 1) {
@@ -304,16 +303,6 @@ function paint({
     line([[x, z], [6 + Math.sin(i * 0.45 + 0.45) * 0.35, z - 0.92]], 0.1, 'rgba(62,48,32,0.4)');
   }
   for (let i = 0; i < 26; i += 1) disc(6 + Math.sin(i * 2.4) * (0.5 + i * 0.045), -18.9 - (i % 9) * 0.42, 1 - (i % 9) * 0.08, 'rgba(70,54,36,0.2)');
-  // The chapel court: a round of small stones, one line of them to the water.
-  const STONE = 'rgba(112,104,92,0.75)';
-  g.strokeStyle = STONE;
-  [3, 2.2].forEach((r) => {
-    g.lineWidth = L(0.24);
-    g.beginPath();
-    g.arc(X(-44), X(29.4), L(r), 0, 7);
-    g.stroke();
-  });
-  line([[-44, 34.4], [-44, 32.4]], 0.3, STONE);
   // Years of damp down the middle of the spillway.
   line([[44, 21.5], [50, 22.6], [53.6, 27], [53.6, 34]], 2.4, 'rgba(40,46,34,0.22)');
 }
