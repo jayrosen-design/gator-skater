@@ -1,6 +1,6 @@
 // Buildings beyond the playable edge. Each kind has its own walls, windows and
 // roof, and no two of a kind stand side by side unless a map asks for it.
-import { flat, place } from './batch.js';
+import { flat, onEnd, place } from './batch.js';
 import { mulberry } from './textures.js';
 
 const YAW = {
@@ -30,6 +30,18 @@ export function gable(m, s, base, rise, ridge, over = 0.5, wall = 'brick') {
     roof([[-w - over, 0, -d - over], [-w - over, 0, d + over], [0, rise, d + over], [0, rise, -d - over]], slope);
     m[wall].poly([[w, 0, -d], [-w, 0, -d], [0, rise, -d]]);
     m[wall].poly([[-w, 0, d], [w, 0, d], [0, rise, d]]);
+  }
+}
+
+// Corner stones, long and short by turns, up a wall that ends at `x`. `k` is 1
+// at its right-hand end and -1 at its left.
+export function quoins(m, x, y0, y1, k, mat = 'stone') {
+  const n = Math.max(2, Math.round((y1 - y0) / 0.42));
+  const up = (y1 - y0) / n;
+  for (let i = 0; i < n; i += 1) {
+    const [a, b] = [x - k * (i % 2 ? 0.34 : 0.62), x + k * 0.05];
+    const y = y0 + i * up;
+    m[mat].box(Math.min(a, b), y + 0.012, 0, Math.max(a, b), y + up - 0.012, 0.055, 0.92 + ((i * 7) % 4) * 0.035, { bottom: true });
   }
 }
 
@@ -75,9 +87,7 @@ const KINDS = {
     m.stone.box(-1.7, 0, 0.7, 1.7, 3.6, 0.95);
     m.dark.box(-1, 0, 0.95, 1, 2.9, 1, 1.3);
     for (let r = 1; r < floors; r += 1) pane(m, rand, -0.9, 1.7 + r * 3.7, 0.9, 4 + r * 3.7, 0.73, { bars: 2 });
-    [-1, 1].forEach((k) => {
-      for (let y = 1; y < h - 1; y += 0.9) m.stone.box(k * (w / 2 - 0.35) - (y % 1.8 < 0.9 ? 0.45 : 0.3), y, 0, k * (w / 2 - 0.35) + (y % 1.8 < 0.9 ? 0.45 : 0.3), y + 0.45, 0.06, 0.96);
-    });
+    [-1, 1].forEach((k) => quoins(m, k * (w / 2), 1, h - 0.6, k));
     return { wall: 'brick', pitch: 5.5 };
   },
 
@@ -203,11 +213,12 @@ const KINDS = {
           flat(rand() < 0.5 ? m.wood : m.dark, x - 1.96 + c * 0.8, y0 + r * u + 0.04, x - 1.24 + c * 0.8, y0 + (r + 1) * u - 0.04, 0.05, 0.7);
         }
         flat(m.stone, x - 2.15, y0 - 0.22, x + 2.15, y0, 0.08, 0.8);
+        onEnd(m.brickOld, (b) => flat(b, x - 2.15, y1, x + 2.15, y1 + 0.24, 0.05, 0.9));
       }
     });
     if (h > 7) flat(m.plaster, -w * 0.3, h - 2.4, w * 0.3, h - 0.7, 0.32, [0.42, 0.38, 0.3]);
     // A stepped parapet.
-    m.brickOld.box(-w / 2 - 0.2, h, -0.5, w / 2 + 0.2, h + 0.7, 0.32, 1, { top: false });
+    m.brickOld.box(-w / 2 - 0.2, h, -0.5, w / 2 + 0.2, h + 0.7, 0.32, 1, { top: false, bottom: true });
     m.brickOld.box(-w * 0.2, h + 0.7, -0.5, w * 0.2, h + 1.7, 0.32, 1, { top: false });
     m.stone.box(-w / 2 - 0.3, h + 0.7, -0.6, w / 2 + 0.3, h + 0.85, 0.42, 0.85, { bottom: true });
     m.stone.box(-w * 0.2 - 0.1, h + 1.7, -0.6, w * 0.2 + 0.1, h + 1.85, 0.42, 0.85, { bottom: true });

@@ -1,5 +1,7 @@
 // Walls you can see from both sides, ceilings, and things to put in a room.
-import { flat, place, windowWall } from './buildings.js';
+import {
+  flat, place, quoins, windowWall,
+} from './buildings.js';
 import { WALL } from './world.js';
 
 const TRIM = 0.14;
@@ -114,10 +116,11 @@ export function drawCeilings(m, world) {
 }
 
 // Windowed storeys over a rectangle, from `y0` up to a cornice at `y1`.
+// `corners` puts stones up the corners; the rest is as for `windowWall`.
 export function storeys(m, {
   x0, z0, x1, z1,
 }, y0, y1, {
-  rows = 2, bay = 3.4, w = 1.5, h = 2, sill = 0.9, wall = 'brick', cornice = true, panes, bars,
+  rows = 2, bay = 3.4, w = 1.5, h = 2, sill = 0.9, wall = 'brick', cornice = true, corners = false, panes, bars, lintel, lit, string,
 } = {}, sides = ['N', 'S', 'E', 'W']) {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
@@ -128,8 +131,9 @@ export function storeys(m, {
     const [x, z, yaw, width] = at[side];
     place(m, x, 0, z, yaw);
     windowWall(m, {
-      x0: -width / 2, x1: width / 2, y0, y1: y1 - 0.5, cols: Math.max(1, Math.round(width / bay)), rows, w, h, sill, wall, panes, bars,
+      x0: -width / 2, x1: width / 2, y0, y1: y1 - 0.5, cols: Math.max(1, Math.round(width / bay)), rows, w, h, sill, wall, panes, bars, lintel, lit, string,
     });
+    if (corners) [-1, 1].forEach((k) => quoins(m, k * (width / 2), y0 + 0.16, y1 - 0.5, k));
     m.stone.box(-width / 2, y0 - 0.12, 0, width / 2, y0 + 0.16, 0.12, 1, { bottom: true });
     if (cornice) m.stone.box(-width / 2 - 0.3, y1 - 0.5, 0, width / 2 + 0.3, y1, 0.34, 1, { bottom: true });
   });

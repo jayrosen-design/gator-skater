@@ -1,10 +1,14 @@
 // Merges many simple shapes into one mesh per material, so the whole campus
 // costs only a handful of draw calls.
 import { BufferGeometry, BufferAttribute, Mesh } from '../vendor/three.module.min.js';
+import { ON_END } from './masonry.js';
 
 export class Batch {
-  constructor(metresPerTile = 1) {
+  // `round` is the stretch of texture that goes round a tube, whatever its girth,
+  // or null for brick and the like, which must keep its size there too.
+  constructor(metresPerTile = 1, round = [0, 1]) {
     this.uvScale = 1 / metresPerTile;
+    this.round = round;
     this.position = [];
     this.normal = [];
     this.uv = [];
@@ -105,6 +109,7 @@ export class Batch {
   // Smooth tube through a list of [x, y, z, radius].
   tube(path, sides = 8, tint = 1, { cap = true } = {}) {
     const base = this.position.length / 3;
+    const [u0, u1] = this.round || [0, Math.max(...path.map((p) => p[3])) * 2 * Math.PI * this.uvScale];
     let run = 0;
     path.forEach((p, i) => {
       const q = path[Math.max(0, i - 1)];
@@ -135,7 +140,7 @@ export class Batch {
           this.oz - x * this.sin + z * this.cos,
         );
         this.normal.push(n[0] * this.cos + n[2] * this.sin, n[1], -n[0] * this.sin + n[2] * this.cos);
-        this.uv.push(k / sides, run * this.uvScale);
+        this.uv.push(u0 + (k / sides) * (u1 - u0), run * this.uvScale);
         const c = Array.isArray(tint) ? tint : [tint, tint, tint];
         this.color.push(...c);
       }
@@ -184,4 +189,13 @@ export const place = (m, x, y, z, yaw) => {
 // An upright rectangle facing +z.
 export const flat = (b, x0, y0, x1, y1, z = 0, tint = 1) => {
   b.poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], tint);
+};
+
+// Whatever `draw` adds to a batch of brick stands on end: a course over an
+// opening, under a coping or along the foot of a wall.
+export const onEnd = (b, draw) => {
+  const by = (ON_END + 200) * b.uvScale; // well past, for a wall also runs to the left of its origin
+  b.slide += by;
+  draw(b);
+  b.slide -= by;
 };
