@@ -622,9 +622,11 @@ function grotto(kit, world) {
   };
   for (let i = 0; i < 12; i += 1) {
     const [a, b] = [i / 12, (i + 1) / 12];
-    const deep = [0.05, 0.34, 0.5];
     m.stone.poly([mouth(a, 0), mouth(b, 0), mouth(b, 3), mouth(a, 3)], [0.1, 0.24, 0.32]);
-    m.glow.poly([[x + 3, 0.4, pz], mouth(a, 3), mouth(b, 3)], deep);
+    const [p, q] = [mouth(a, 3), mouth(b, 3)];
+    const inner = ([, y, z], k) => [x + 3, 0.4 + (y - 0.4) * k, pz + (z - pz) * k];
+    // Darker and darker towards the rock, like looking into a spring.
+    [[0, 0.35, 0.42, 0.5], [0.35, 0.6, 0.3, 0.4], [0.6, 0.82, 0.16, 0.26], [0.82, 1, 0.06, 0.13]].forEach(([k0, k1, green, blue]) => m.glow.poly([inner(p, k0), inner(p, k1), inner(q, k1), inner(q, k0)], [0.02 + green * 0.12, green, blue]));
     const c = mouth((a + b) / 2, -0.4);
     place(m, 0, c[1] - 1, 0, 0);
     lump(m.stone, c[0] + 0.7, c[2] + Math.cos((PI * (i + 0.5)) / 12) * 1.2, 1.5 + (i % 3) * 0.25, 2.4 + (i % 2) * 0.5, 90 + i, LIME, 0);
