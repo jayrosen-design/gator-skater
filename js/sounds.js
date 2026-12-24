@@ -1,5 +1,7 @@
 // Every sound in the game that is not a loop, written as a recipe: what is hit,
 // scraped, blown or sung, and when. All of it is worked out as it plays.
+import { PLAIN } from './roster.js';
+
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -176,6 +178,24 @@ const thud = (v, at, gain, freq = 110) => {
   v.noise(0.09, gain * 0.8, 420, { at, type: 'lowpass' });
 };
 const growl = (v, dur, gain, at = 0, pitch = 74) => v.sing([pitch, pitch * 1.25, pitch * 0.8], dur, gain, ['uh', 'ah', 'uh'], {
+  at, rough: 27, size: 1.35, breath: 0.35, rise: 0.05,
+});
+// Whoever is on the player's board: how far above an alligator each kind sounds,
+// and how much of it is hiss.
+const THROATS = {
+  gator: [1, 0], possum: [2.7, 0.35], turtle: [1.9, 0.6], armadillo: [2.4, 0.2], iguana: [2.2, 0.7], snake: [3.4, 0.9],
+};
+const rider = (v, { kind, size }, pitches, dur, gain, vowels, opts) => {
+  const [up, hiss] = THROATS[kind];
+  const k = kind === 'gator' ? size ** -0.7 : up;
+  v.sing(pitches.map((p) => p * k), dur, gain * (1 - hiss * 0.6), vowels, { ...opts, size: opts.size / k ** 0.5 });
+  if (hiss) {
+    v.noise(dur * 1.2, gain * hiss, 4800, {
+      at: opts.at, to: 3300, q: 0.7, rise: 0.05, hold: 0.4,
+    });
+  }
+};
+const snarl = (v, ride, dur, gain, at = 0, pitch = 74) => rider(v, ride, [pitch, pitch * 1.25, pitch * 0.8], dur, gain, ['uh', 'ah', 'uh'], {
   at, rough: 27, size: 1.35, breath: 0.35, rise: 0.05,
 });
 const toll = (v, midi, at, gain) => v.strike(hz(midi), BELL, gain, { at });
@@ -453,7 +473,7 @@ export const SOUNDS = {
     v.noise(0.4, 0.5, 500, { to: 1900, q: 1.3, rise: 0.12 });
     v.strike(700, TRUCK, 0.5);
   },
-  trick: (v, { kind, name }) => {
+  trick: (v, { kind, name, ride = PLAIN }) => {
     if (kind === 'grab') {
       v.noise(0.035, 0.9, 1500, { q: 0.9, at: 0.03 });
       v.strike(520, WOOD, 0.45, { at: 0.03 });
@@ -475,7 +495,7 @@ export const SOUNDS = {
       });
     }
     if (roll) {
-      growl(v, 0.8, 0.5);
+      snarl(v, ride, 0.8, 0.5);
       v.tone(90, 0.8, 0.5, { to: 260, rise: 0.3, type: 'triangle' });
     }
   },
@@ -511,18 +531,20 @@ export const SOUNDS = {
     else v.strike(on === 'stone' ? 420 : 260, WOOD, 0.6);
     v.noise(0.05, 0.6, 2300, { q: 0.9 });
   },
-  bonk: (v, { force = 6 }) => {
+  bonk: (v, { force = 6, ride = PLAIN }) => {
     const k = clamp(0.35 + force * 0.03, 0.45, 0.85);
     thud(v, 0, k, 150);
     clack(v, 0.006, 0.6 * k, 250);
     clack(v, 0.07, 0.3 * k, 330);
     if (force > 9) {
-      v.sing([150, 105], 0.17, 0.45, ['uh', 'uh'], {
+      rider(v, ride, [150, 105], 0.17, 0.45, ['uh', 'uh'], {
         at: 0.03, rough: 34, size: 1.3, breath: 0.4,
       });
     }
   },
-  bail: (v, { reason, lost, folk = 0 }) => {
+  bail: (v, {
+    reason, lost, folk = 0, ride = PLAIN,
+  }) => {
     if (reason !== 'Splash!') {
       thud(v, 0.02, 1, 105);
       let at = 0;
@@ -534,7 +556,7 @@ export const SOUNDS = {
         at: 0.08, to: 320, q: 0.8, rise: 0.04,
       });
     }
-    v.sing([175, 130, 82], 0.36, 1.2, ['uh', 'oh'], {
+    rider(v, ride, [175, 130, 82], 0.36, 1.2, ['uh', 'oh'], {
       at: 0.09, rough: 31, size: 1.3, breath: 0.4, rise: 0.015,
     });
     if (lost) { // the combo runs down the drain
@@ -583,11 +605,11 @@ export const SOUNDS = {
     v.notes([72, 77, 81, 84], 0.055, 0.22, 0.24, { type: 'square', soft: 3200 });
     v.noise(0.3, 0.25, 1400, { to: 5200, q: 1.6, rise: 0.18 });
   },
-  hot: (v) => {
+  hot: (v, { ride = PLAIN }) => {
     v.noise(0.5, 0.35, 500, { to: 5200, q: 1.8, rise: 0.42 });
     v.notes([52, 59, 64, 68], 0, 0.75, 0.2, { at: 0.36, type: 'sawtooth', soft: 2300 });
     v.notes([76, 83, 88], 0.06, 0.4, 0.22, { at: 0.36 });
-    growl(v, 0.5, 0.6, 0.4);
+    snarl(v, ride, 0.5, 0.6, 0.4);
   },
   // Every letter is a step up from the one before.
   collect: (v, { item, n = 1 }) => {
@@ -711,25 +733,25 @@ export const SOUNDS = {
     if (Math.random() < 0.4) v.strike(4300, TRUCK, 0.1, { at: 0.03 }); // keys on a belt
   },
   // The snare whips round, cracks and pulls tight.
-  caught: (v) => {
+  caught: (v, { ride = PLAIN }) => {
     v.noise(0.13, 0.7, 700, { to: 5200, q: 1.6, rise: 0.1 });
     v.noise(0.03, 1, 2600, { at: 0.12, type: 'highpass' });
     v.tone(1500, 0.06, 0.5, { at: 0.12, to: 240 });
     v.noise(0.5, 0.7, 640, {
       at: 0.17, to: 980, q: 11, rough: 38, rise: 0.05, hold: 0.6,
     });
-    growl(v, 0.8, 1, 0.22, 88);
+    snarl(v, ride, 0.8, 1, 0.22, 88);
   },
-  tug: (v, { grip = 0 }) => {
+  tug: (v, { grip = 0, ride = PLAIN }) => {
     for (let i = 0; i < 5; i += 1) v.noise(0.022, 0.8, 620 + grip * 900 + i * 60, { at: i * 0.017, q: 8 });
     v.tone(120 + grip * 170, 0.1, 0.5, { to: 90 + grip * 130, type: 'triangle' });
-    if (Math.random() < 0.4) v.sing([110 + grip * 60, 85], 0.14, 0.6, ['uh', 'uh'], { rough: 32, size: 1.3, breath: 0.4 });
+    if (Math.random() < 0.4) rider(v, ride, [110 + grip * 60, 85], 0.14, 0.6, ['uh', 'uh'], { rough: 32, size: 1.3, breath: 0.4 });
   },
-  free: (v) => {
+  free: (v, { ride = PLAIN }) => {
     v.noise(0.03, 1, 2200, { type: 'highpass' });
     v.strike(260, WOOD, 0.8);
     v.noise(0.35, 0.6, 2600, { at: 0.02, to: 600, q: 1.4 });
-    growl(v, 0.6, 1, 0.08, 96);
+    snarl(v, ride, 0.6, 1, 0.08, 96);
     v.notes([60, 67, 72, 79], 0.065, 0.3, 0.26, { at: 0.14, type: 'square', soft: 2800 });
   },
   missed: (v) => {

@@ -419,7 +419,7 @@ export const RUNS = [
     map: 'possum',
     name: 'Possum Creek',
     place: 'Possum Creek Skatepark, jam night',
-    blurb: 'Two minutes, four rivals, one scoreboard. Beat the possum, the turtle, the armadillo and the other alligator.',
+    blurb: 'Two minutes, four rivals, one scoreboard. The locals have had all year to get ready, and none of them has a job.',
     time: 120,
     spawn: [0, 0, 6, Math.PI],
     prize: 'popcorn',

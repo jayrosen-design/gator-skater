@@ -1,18 +1,31 @@
 // The gator catcher: a campus officer with a snare pole, good intentions and
 // not quite enough breath. No rendering in here.
-import { travel } from './crowd.js';
+import { CLEARANCE, room, travel } from './crowd.js';
+import { quip } from './talk.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const extra = (sk) => room(sk) - CLEARANCE; // the big ones are held at a longer arm
 
 export const DOWN_TIME = 2.4; // flat on the ground after a miss
 
 const LINES = {
-  spot: ['Hey! No skating!', 'Freeze, gator!', 'Stop that alligator!', 'License and registration!'],
+  spot: ['Hey! No skating!', 'Freeze, {it}!', 'Stop that {formal}!', 'License and registration!'],
   miss: ['Oof!', 'Almost had it!', 'Slippery thing!', 'My hat!'],
   puff: ['Too... fast...', 'I need... a minute...', 'Should have brought the cart.'],
-  hold: ['Gotcha!', 'Easy now, big fella!'],
-  dazed: ['Who put a gator on WHEELS?', 'I am too old for this.'],
+  hold: ['Gotcha!'],
+  dazed: ['Who put {a} on WHEELS?', 'I am too old for this.'],
+};
+const OWN = {
+  gator: { hold: ['Easy now, big fella!'] },
+  big: { hold: ['I am going to need a bigger pole.'], spot: ['Backup! BACKUP!'] },
+  little: { hold: ['Easy now, little fella!'] },
+  animal: { dazed: ['They only trained me for gators.'], spot: ['You are not even a gator!'] },
+  possum: { hold: ['Do not play dead. I know that one.'] },
+  turtle: { hold: ['I caught a turtle. Do not clap.'], puff: ['Outrun... by a turtle...'] },
+  armadillo: { hold: ['It is a ball. Now what?'] },
+  iguana: { hold: ['Easy now, tiny dragon!'] },
+  snake: { hold: ['Hold still! Which end is which?'], spot: ['Hands up! ...Never mind.'] },
 };
 
 // The tug of war once the snare is on. Every tap pulls; the rope pulls back.
@@ -77,8 +90,7 @@ export class Officer {
   }
 
   say(kind) {
-    const list = LINES[kind];
-    this.said.push({ who: this, text: list[Math.floor(this.random() * list.length)], kind: 'officer' });
+    this.said.push({ who: this, text: quip(this.random, kind, this.prey, LINES, OWN), kind: 'officer' });
   }
 
   // On its belly on the ground, wheels down, and not just picked up.
@@ -88,6 +100,7 @@ export class Officer {
 
   update(dt, sk) {
     this.t += dt;
+    this.prey = sk.ride;
     if (sk.mode === 'bail') this.grace = Math.max(this.grace, 1.6);
     else this.grace -= dt;
     this.distance = Math.hypot(sk.pos.x - this.x, sk.pos.z - this.z);
@@ -165,7 +178,7 @@ export class Officer {
       this.say('puff');
       return;
     }
-    if (d < 2.9 && this.catchable(sk)) {
+    if (d < 2.9 + extra(sk) && this.catchable(sk)) {
       this.become('lunge');
       return;
     }
@@ -173,7 +186,7 @@ export class Officer {
     const [vx, vz] = travel(sk);
     const lead = clamp(d / 14, 0, 0.6);
     const pace = 6.3 + clamp((d - 6) / 12, 0, 1) * 2.7;
-    if (d < 1.9) {
+    if (d < 1.9 + extra(sk)) {
       this.spot(dt, sk);
       this.state = 'chase';
       return;
@@ -191,7 +204,7 @@ export class Officer {
     this.go(dt, this.yaw, 5.2);
     const tipX = this.x + Math.sin(this.yaw) * 1.5;
     const tipZ = this.z + Math.cos(this.yaw) * 1.5;
-    if (this.catchable(sk) && Math.hypot(tipX - sk.pos.x, tipZ - sk.pos.z) < 1.1) {
+    if (this.catchable(sk) && Math.hypot(tipX - sk.pos.x, tipZ - sk.pos.z) < 1.1 + extra(sk)) {
       this.become('hold');
       this.say('hold');
       this.events.push({ type: 'caught' });

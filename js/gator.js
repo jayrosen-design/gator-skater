@@ -6,10 +6,12 @@ import {
 import {
   DECK, WHEEL, ownBoard, plainBoard,
 } from './board.js';
+import { Gear, covered } from './gear.js';
 import {
   EYE, buildHide, clamp, ease, hideMaterial, lerp,
 } from './hide.js';
 import { JOBS } from './jobs.js';
+import { COATS, shapesFor } from './shapes.js';
 import { KICK } from './skater.js';
 
 export { plainBoard };
@@ -58,21 +60,25 @@ const LEGS = [
   },
 ];
 
-// `look` makes a relative: `tone` recolours the hide, `glow` lifts it out of the
-// dark, `paint` and `word` do the deck, and `lite`, from 0 to 1, is how detailed
-// a plainer model is, for when there are a dozen of them.
-const HIDES = {}; // the geometry is slow to build and the same for everyone
+// `look` makes a relative: `parts` picks its head, body, arms and legs, `size` how
+// far it is from grown up (the scaling is left to whoever places it), `coat` its
+// hide, and `gear` what it wears. `tone`, `iris`, `glow` and `marks` do a hide by
+// hand. `paint` and `word` do the deck, and `lite`, from 0 to 1, is how detailed a
+// plainer model is, for when there are a dozen of them.
 export class Gator {
   constructor(tex, look = {}) {
-    this.look = look;
+    this.look = { ...COATS[look.coat], ...look };
+    this.shape = shapesFor(look.parts, look.size);
+    this.bare = covered(look.gear);
     this.root = new Group();
     this.root.scale.setScalar(SCALE);
     this.tilt = new Group();
     this.root.add(this.tilt);
     this.buildBones();
+    this.gear = new Gear(this, look.gear || {});
     this.buildSkin();
     this.buildBoard();
-    this.head.scale.setScalar(1.07); // a little big for its body, and better for it
+    this.head.scale.setScalar(this.shape.head.scale);
     this.time = 0;
     this.pose = {
       lift: 0,
@@ -117,16 +123,14 @@ export class Gator {
     this.glance = { yaw: 0, pitch: 0 };
   }
 
-  // The hide everybody shares stays; what is this one's own goes.
+  // What everybody shares stays: scales, the shape of the board and its paint.
   dispose() {
-    const { geometry, material } = this.rig;
-    if (!Object.values(HIDES).includes(geometry)) geometry.dispose();
-    material.dispose();
-    this.boardPivot.traverse((o) => {
-      if (!o.isMesh) return;
-      if (o.material.map) o.material.map.dispose();
-      o.material.dispose();
-    });
+    this.rig.geometry.dispose();
+    this.rig.material.dispose();
+    this.rig.skeleton.dispose();
+    this.boardPivot.children[0].material.dispose();
+    this.gear.dispose();
+    if (this.look.lite) this.boardPivot.children[0].geometry.dispose();
   }
 
   bone(name, parent, x, y, z) {
@@ -145,6 +149,7 @@ export class Gator {
   }
 
   buildBones() {
+    const { eye, ruff } = this.shape.head;
     this.bones = [];
     const body = this.bone('body', null, 0, 0.13, -0.08);
     const chest = this.bone('chest', body, 0, 0.135, 0.18);
@@ -155,9 +160,9 @@ export class Gator {
     // Upper and lower lids, turning about a line through the eye's corners.
     this.throat.userData.rest = this.throat.position.y;
     this.lids = [1, -1].flatMap((side) => [1, -1].map((way) => {
-      const ahead = EYE.look.clone().multiply(new Vector3(side, 1, 1));
+      const ahead = EYE.clone().multiply(new Vector3(side, 1, 1));
       return {
-        bone: this.bone(`lid${side}${way}`, head, side * EYE.at[0], EYE.at[1], EYE.at[2]), side, way, ahead, axle: new Vector3(0, 1, 0).cross(ahead).normalize(),
+        bone: this.bone(`lid${side}${way}`, head, side * eye.at[0], eye.at[1], eye.at[2]), side, way, ahead, axle: new Vector3(0, 1, 0).cross(ahead).normalize(),
       };
     }));
     const hips = this.bone('hips', body, 0, 0.13, -0.3);
@@ -174,15 +179,16 @@ export class Gator {
     ];
     this.legs = LEGS.map((spec) => {
       const { side, front, name } = spec;
-      const lengths = front ? [0.19, 0.19] : [0.21, 0.2];
-      const at = front ? new Vector3(side * 0.13, 0.13, 0.33) : new Vector3(side * 0.115, 0.125, -0.37);
+      const { lengths, shoulder, out } = front ? this.shape.arms : this.shape.legs;
+      const at = front ? new Vector3(side * (0.13 + shoulder), 0.13, 0.33) : new Vector3(side * (0.115 + shoulder), 0.125, -0.37);
       const upper = this.bone(`${name}Upper`, front ? chest : hips, at.x, at.y, at.z);
       const lower = this.bone(`${name}Lower`, upper, at.x, at.y, at.z + lengths[0]);
       const foot = this.bone(`${name}Foot`, lower, at.x, at.y, at.z + lengths[0] + lengths[1]);
       return {
-        ...spec, upper, lower, foot, lengths, home: new Vector3(side * 0.37, FLOOR, at.z),
+        ...spec, upper, lower, foot, lengths, out, home: new Vector3(side * 0.37 * out, FLOOR, at.z),
       };
     });
+    if (ruff) this.bone('ruff', neck, 0, 0.155, 0.53);
   }
 
   // Which bones hold the skin at `z`; `s` is 1 on the spine and -1 underneath.
@@ -237,32 +243,31 @@ export class Gator {
 
   buildSkin() {
     const {
-      lite, tone, glow, iris,
+      lite, tone, parts = {}, size = 1,
     } = this.look;
-    const key = lite || 1;
     this.rig = new Group();
     this.rig.add(this.body);
     this.strike();
-    if (!HIDES[key]) {
-      const { index: head } = this.head.userData;
-      HIDES[key] = buildHide(key, {
-        head, jaw: this.jaw.userData.index, throat: this.throat.userData.index, lids: this.lids.map(({ bone }) => bone.userData.index), legs: this.legs, weightAt: (z, s) => this.weightAt(z, s),
-      });
-    }
-    const { material, gaze } = hideMaterial({ glow, iris });
+    const at = (b) => b && b.userData.index;
+    const key = Object.fromEntries(['head', 'body', 'arms', 'legs'].map((k) => [k, `${parts[k] || 'classic'} ${size}`]));
+    const geometry = buildHide(lite || 1, this.shape, key, {
+      bare: this.bare, head: at(this.head), jaw: at(this.jaw), throat: at(this.throat), ruff: at(this.ruff), lids: this.lids.map(({ bone }) => at(bone)), legs: this.legs, weightAt: (z, s) => this.weightAt(z, s),
+    });
+    const { material, gaze } = hideMaterial(this.shape.head.eye, { marks: this.shape.marks, ...this.look });
     this.gaze = gaze.value;
-    let geometry = HIDES[key];
     if (tone) {
-      geometry = geometry.clone();
-      const { array } = geometry.attributes.color;
-      for (let i = 0; i < array.length; i += 3) array.set(tone(array.subarray(i, i + 3)), i);
+      const { color: { array }, region } = geometry.attributes;
+      for (let i = 0; i < array.length; i += 3) if (region.array[(i / 3) * 4 + 1] > -1) array.set(tone(array.subarray(i, i + 3)), i);
     }
     const mesh = new SkinnedMesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.add(this.body);
-    mesh.bind(new Skeleton(this.bones));
+    const skeleton = new Skeleton(this.bones);
+    mesh.bind(skeleton);
+    const worn = this.gear.sew(lite || 1, skeleton);
+    if (worn) mesh.add(worn);
     this.rig = mesh;
     this.tilt.add(mesh);
   }
@@ -309,7 +314,7 @@ export class Gator {
     if (k < 1) {
       const going = clamp(k / KICK.plant, 0, 1);
       const home = clamp((k - KICK.lift) / (1 - KICK.lift), 0, 1);
-      Gator.v7.set(side * 0.37, FLOOR, z0 + reach(k) * 0.23 + (front ? 0.02 : -0.03));
+      Gator.v7.set(side * 0.37, FLOOR, z0 + reach(k) * 0.23 * leg.out + (front ? 0.02 : -0.03));
       out.lerp(Gator.v7, ease(going) - ease(home));
       out.add(Gator.v7.set(0, (Math.sin(going * Math.PI) + Math.sin(home * Math.PI)) * 0.1, 0));
     }
@@ -318,7 +323,7 @@ export class Gator {
       out.lerp(Gator.v7, pose.plant);
     }
     if (pose.brake > 0.01) {
-      Gator.v7.set(side * 0.33, FLOOR, z0 + (front ? 0.21 : 0.12));
+      Gator.v7.set(side * 0.33, FLOOR, z0 + (front ? 0.21 * leg.out : 0.12));
       out.lerp(Gator.v7, pose.brake);
     }
     if (pose.tuck > 0.01) {
@@ -339,6 +344,7 @@ export class Gator {
       Gator.v7.set(side * 0.15, -0.012, 0.12);
       out.lerp(Gator.v7, grab);
     }
+    out.x += side * Math.max(0, Math.abs(out.x) - 0.15) * (leg.out - 1); // short limbs keep close to the board
   }
 
   // `sights` is anything worth a look: a list of things with x, y and z.
@@ -446,7 +452,7 @@ export class Gator {
     this.hips.rotation.set(-pose.arch * 0.45, -pose.chest * 0.8 + pose.wring * 0.17, 0);
     this.neck.rotation.set(pose.headPitch * 0.5 + breath * 0.012, pose.head * 0.5 - pose.twist * 0.11, 0);
     this.head.rotation.set(pose.headPitch * 0.5 - pose.jaw * 0.32 + flat * 0.5, pose.head * 0.5 + wave(3, 2.1) * 0.03, pose.head * -0.2 + this.glance.tilt * pose.idle);
-    this.was.jaw = Math.max(0, pose.jaw * 0.75 + this.flap[0]);
+    this.was.jaw = Math.max(0, pose.jaw * 0.75 + this.flap[0]) * this.shape.head.gape;
     this.jaw.rotation.x = this.was.jaw;
     this.throat.position.y = this.throat.userData.rest - 0.012 * (0.5 + 0.5 * Math.sin(time * 5.2) * Math.max(0, Math.sin(time * 0.8)));
     const idle = pose.idle * (0.17 + 0.09 * Math.sin(time * 0.5));
@@ -458,6 +464,9 @@ export class Gator {
       b.rotation.set(pose.tailLift * (i < 3 ? 1 : -0.45) + curl + this.heave[i][0], side * (1 - pose.tailCurl), 0);
     });
     this.express(dt);
+    this.gear.update(sk, dt);
+    // A ruff lies back at speed and goes up in the air, or when things go wrong.
+    if (this.ruff) this.ruff.scale.setScalar(damp(this.ruff.scale.x, 0.72 + pose.tuck * 0.35 + pose.wide * 0.3 + pose.joy * 0.15, 9, dt));
 
     this.root.updateMatrixWorld(true);
     this.legs.forEach((leg, i) => {
