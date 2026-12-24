@@ -28,14 +28,14 @@ const MOSS = [0.12, 0.17, 0.05];
 const ORANGE = [0.75, 0.17, 0.02];
 const STRAW = [0.62, 0.42, 0.16];
 const LEATHER = [0.13, 0.055, 0.025];
-const GOLD = [0.85, 0.52, 0.14];
+const GOLD = [0.9, 0.5, 0.07];
 const STEEL = [0.45, 0.45, 0.46];
 
 // How shiny a thing is, and how much of a metal.
 const CLOTH = [0.95, 0];
 const HARD = [0.45, 0];
 const GLOSS = [0.1, 0];
-const METAL = [0.32, 0.9];
+const METAL = [0.34, 0.6];
 
 // Makes shapes in the space of `matrix`, held by `bones`: a list as in hide.js, or
 // a function of the point that gives one.
@@ -108,7 +108,7 @@ class Fit {
     this.along = (p) => gator.weightAt(p.z, 1);
     // A hat sits behind the eyes, whatever their size, and is as wide as the skull.
     const z = eye.at[2] - eye.size * 1.3 - 0.1;
-    this.wide = headSurface(head, 0.6, 0).x / 0.162;
+    this.wide = (headSurface(head, 0.6, 0).x / 0.162) * 1.1;
     this.seat = new Matrix4().makeRotationX(-0.1).scale(V(this.wide, this.wide, this.wide)).setPosition(0, headSurface(head, z, UP).y - 0.012, z);
     this.tip = headSurface(head, 1.085, UP);
     // A big head reaches back over its own neck.
@@ -168,8 +168,8 @@ const HATS = {
       kit.tube((t) => V((t - 0.5) * 0.09, 0.012, Math.sqrt(0.0135 - ((t - 0.5) * 0.09) ** 2)), 0.008, INK, { rows: 6, cols: 4, flat: 0.4, ref: Y });
       kit.sheet(8, 12, (u, v) => {
         const x = (v * 2 - 1);
-        const out = 0.105 + u * 0.115 * Math.sqrt(1 - x * x * 0.86);
-        return V(x * 0.092, 0.012 - 0.03 * x * x - u * 0.02, -Math.sqrt(Math.max(0, 1 - (x * 0.8) ** 2)) * out);
+        const out = 0.105 + u * 0.125 * Math.sqrt(1 - x * x * 0.86);
+        return V(x * 0.096, 0.03 - 0.03 * x * x + u * 0.026, -Math.sqrt(Math.max(0, 1 - (x * 0.8) ** 2)) * out);
       }, (u) => (u > 0.86 ? shade(BONE, 0.7) : shade(DENIM, 0.7 + u * 0.4)));
     },
   },
@@ -195,11 +195,12 @@ const HATS = {
         const r = 0.128 * Math.cos(u * UP) ** 0.55;
         return V(Math.sin(v * TAU) * r, u * 0.112 + 0.008, Math.cos(v * TAU) * r * 1.14 - 0.012);
       }, (u, v) => {
-        // Two rows of holes, a stripe, and what the kerbs have taken off.
-        const hole = Math.abs(((v * 8) % 1) - 0.5) < 0.24 && u > 0.36 && u < 0.62;
-        const scuff = Math.sin(v * 61 + u * 9) * Math.sin(v * 23 - u * 31) > 0.72;
-        return (hole && INK) || (scuff && BONE) || shell;
+        const scuff = Math.sin(v * 61 + u * 9) * Math.sin(v * 23 - u * 31); // what the kerbs have taken off
+        return mix(shell, BONE, scuff * 3 - 2.2);
       });
+      [[0, 0.1], [0.04, 0.086], [-0.04, 0.086], [0.078, 0.04], [-0.078, 0.04]].forEach(([x, y]) => [0.045, -0.06].forEach((z) => {
+        kit.lump([x * 1.08, y + 0.014 - Math.abs(z) * 0.12, z], [0.011, 0.012, 0.03], INK, [0.7, 0.8], [4, 8]);
+      }));
       kit.turn([[0.128, 0.018], [0.135, 0.01], [0.128, 0.001]], INK, 24, 4);
       kit.on(new Matrix4(), fit.bones.head);
       kit.finish = CLOTH;
@@ -265,11 +266,14 @@ const HATS = {
         const a = v * TAU;
         const tooth = 1 - Math.abs(((v * N) % 1) * 2 - 1);
         const which = Math.floor(v * N);
-        const tall = 0.045 + 0.075 * tooth;
+        const tall = 0.045 + 0.09 * tooth;
         const over = which === 3 ? Math.max(0, u - 0.45) * 0.13 * tooth : 0; // one point has been sat on
         const r = 0.1 + u * 0.016 + over;
         return V(Math.sin(a) * r, u * tall - over * 0.75, Math.cos(a) * r);
       }, (u, v) => shade(GOLD, 0.7 + 0.25 * Math.sin(v * 50) * Math.sin(u * 9) + 0.15 * u));
+      kit.finish = CLOTH;
+      kit.turn([[0.104, 0.006], [0.098, 0.05], [0.06, 0.072], [0.001, 0.078]], (u, v) => shade(RED, 0.8 + 0.25 * Math.cos(v * TAU * 7)), 28, 8);
+      kit.finish = METAL;
       kit.turn([[0.1, 0.0], [0.109, 0.006], [0.109, 0.016], [0.101, 0.022]], shade(GOLD, 0.6), 28, 5);
       kit.finish = GLOSS;
       for (let i = 0; i < N; i += 1) {
@@ -307,6 +311,20 @@ const HATS = {
   },
 };
 
+HATS.egg = {
+  make(kit, fit) {
+    // Never quite got out of it.
+    kit.on(fit.seat.clone().multiply(place(0, 0, -0.012, -0.12, 0, 0.1)));
+    kit.finish = HARD;
+    const crack = (v) => 0.055 * Math.abs(((v * 9) % 1) * 2 - 1) + 0.02 * Math.sin(v * TAU * 4) - 0.035;
+    [1, 0.955].forEach((k) => kit.sheet(10, 54, (u, v) => {
+      const a = lerp(UP, 0, u);
+      const y = Math.sin(a) * 0.15 * k - u ** 3 * crack(v);
+      return V(Math.sin(v * TAU) * Math.cos(a) * 0.122 * k, y + 0.012, Math.cos(v * TAU) * Math.cos(a) * 0.132 * k);
+    }, (u, v) => shade([0.78, 0.7, 0.55], (k < 1 ? 0.6 : 0.9) + 0.12 * Math.sin(v * 60 + u * 47) * Math.sin(v * 23 - u * 70))));
+  },
+};
+
 // Two of whatever covers an eye, a bridge between them, and arms over the skull.
 const frames = (kit, fit, [w, h, far], color, bar) => {
   const { eye } = fit;
@@ -329,12 +347,12 @@ const FACES = {
       [1, -1].forEach((k) => {
         kit.on(before(fit, k, 1.42), fit.bones.head);
         kit.finish = HARD;
-        kit.lump([0, 0.06 * s, 0], [1.42 * s, 1.08 * s, 0.006], INK, [0.62, 0.5], [6, 20]);
+        kit.lump([0, 0.06 * s, 0], [1.6 * s, 1.16 * s, 0.006], INK, [0.62, 0.5], [6, 20]);
         kit.finish = GLOSS;
-        kit.lump([0, 0, 0.004], [1.16 * s, 0.84 * s, 0.0055], (u, v, p) => mix([0.012, 0.012, 0.016], [0.1, 0.06, 0.05], (p.y - fit.eye.at.y) * 14 + 0.3), [0.7, 0.5], [6, 20]);
+        kit.lump([0, 0, 0.004], [1.34 * s, 0.94 * s, 0.0055], (u, v, p) => mix([0.012, 0.012, 0.016], [0.1, 0.06, 0.05], (p.y - fit.eye.at.y) * 14 + 0.3), [0.7, 0.5], [6, 20]);
       });
       kit.finish = HARD;
-      frames(kit, fit, [1.35, 1, 1.42], INK, 0.0065);
+      frames(kit, fit, [1.52, 1, 1.42], INK, 0.0075);
     },
   },
   specs: {
@@ -398,7 +416,7 @@ const FACES = {
     make(kit, fit) {
       const { tip } = fit;
       const wood = (u, v) => shade([0.56, 0.36, 0.17], 0.82 + 0.18 * Math.sin(u * 30 + v * 5));
-      kit.on(place(0, tip.y + 0.01, tip.z - 0.02, 0.5), fit.bones.head);
+      kit.on(place(0, tip.y + 0.004, tip.z - 0.015, 0.75).scale(V(0.85, 0.85, 0.85)), fit.bones.head);
       kit.finish = CLOTH;
       // Pinched at the nose, open at the other end.
       [1, -1].forEach((k) => kit.sheet(10, 8, (u, v) => {
@@ -417,16 +435,16 @@ const FACES = {
       const hair = (u, v) => shade([0.1, 0.045, 0.02], 0.7 + 0.6 * Math.max(0, Math.sin(v * TAU * 4 + u * 5)));
       kit.on(place(0, lerp(lip.y, tip.y, 0.42), Math.max(lip.z, tip.z) + 0.022), fit.bones.head);
       kit.finish = CLOTH;
-      const wide = 0.1 + lip.x * 1.1;
-      [1, -1].forEach((k) => kit.tube((t) => V(k * (0.004 + wide * Math.sin(t * 2.1)), -0.03 * Math.sin(t * 2.8) + 0.075 * Math.max(0, t - 0.45) ** 1.1 * 2, 0.012 * Math.sin(t * 3) - 0.09 * t * t), (t) => 0.004 + 0.026 * Math.sin(Math.min(1, t * 1.25 + 0.22) * Math.PI) ** 0.9 * (1 - t * 0.3), hair, { rows: 14, cols: 10 }));
+      const wide = 0.085 + lip.x * 0.9;
+      [1, -1].forEach((k) => kit.tube((t) => V(k * (0.004 + wide * Math.sin(t * 2.1)), -0.03 * Math.sin(t * 2.8) + 0.075 * Math.max(0, t - 0.45) ** 1.1 * 2, 0.012 * Math.sin(t * 3) - 0.09 * t * t), (t) => 0.004 + 0.022 * Math.sin(Math.min(1, t * 1.25 + 0.22) * Math.PI) ** 0.9 * (1 - t * 0.3), hair, { rows: 14, cols: 10 }));
     },
   },
   ring: {
     make(kit, fit) {
       const nose = headSurface(fit.head, 1.112, UP);
-      kit.on(place(0, nose.y - 0.022, nose.z + 0.008, 0.18), fit.bones.head);
+      kit.on(place(0, nose.y - 0.026, nose.z + 0.002, 0.3), fit.bones.head);
       kit.finish = METAL;
-      kit.tube((t) => V(Math.sin(t * TAU) * 0.042, Math.cos(t * TAU) * 0.042, 0), 0.0085, GOLD, { rows: 20, cols: 7 });
+      kit.tube((t) => V(Math.sin(t * TAU) * 0.036, Math.cos(t * TAU) * 0.036, 0), 0.007, GOLD, { rows: 20, cols: 7 });
     },
   },
 };
@@ -439,22 +457,22 @@ const NECKS = {
     },
     make(kit, fit, [lock]) {
       kit.finish = METAL;
-      const N = 26;
+      const N = 20;
       for (let i = 0; i < N; i += 1) {
         const a = UP + (i / N) * TAU;
-        const p = fit.loop(a, 0.016);
-        const next = fit.loop(a + 0.1, 0.016).sub(p).normalize();
+        const p = fit.loop(a, 0.02);
+        const next = fit.loop(a + 0.1, 0.02).sub(p).normalize();
         const out = V(Math.cos(a), Math.sin(a), 0);
         const side = next.clone().cross(out).normalize();
         kit.on(new Matrix4().makeBasis(next, i % 2 ? out : side, i % 2 ? side.clone().negate() : out).setPosition(p), fit.along(p));
-        kit.tube((t) => V(Math.cos(t * TAU) * 0.028, Math.sin(t * TAU) * 0.0165, 0), 0.0062, shade(STEEL, 0.8), { rows: 9, cols: 4 });
+        kit.tube((t) => V(Math.cos(t * TAU) * 0.037, Math.sin(t * TAU) * 0.022, 0), 0.0085, shade(STEEL, 0.8), { rows: 9, cols: 4 });
       }
       const { x, y, z } = lock.userData.origin;
       kit.on(place(x, y, z, 0, 0.9, -0.5), [lock.userData.index]);
       kit.tube((t) => V(Math.cos(t * Math.PI) * 0.019, Math.sin(t * Math.PI) * 0.026 - 0.014, 0), 0.0055, STEEL, { rows: 8, cols: 5 });
-      kit.lump([0, -0.045, 0], [0.034, 0.032, 0.015], shade(GOLD, 0.62), [0.3, 0.3], [6, 12]);
+      kit.lump([0, -0.045, 0], [0.042, 0.04, 0.019], shade(GOLD, 0.62), [0.3, 0.3], [6, 12]);
       kit.finish = HARD;
-      kit.lump([0, -0.046, 0.015], [0.007, 0.012, 0.002], INK, [1, 0.6], [4, 6]);
+      kit.lump([0, -0.046, 0.019], [0.007, 0.012, 0.002], INK, [1, 0.6], [4, 6]);
     },
     move([lock], { swing, heave }) {
       lock.rotation.set(clamp(heave[2][0] * 2.2, -0.9, 0.9), 0, clamp(swing[2][0] * 3, -0.9, 0.9));
@@ -469,8 +487,8 @@ const NECKS = {
       kit.sheet(12, 14, (u, v) => {
         const a = UP - (v * 2 - 1) * lerp(1.15, 0.04, u);
         const flap = 0.02 + 0.03 * Math.sin(u * 4) * (0.6 + 0.4 * Math.sin(v * 9));
-        const z = lerp(0.42, 0.13, u);
-        return fit.trunk(z, a, flap + 0.02);
+        const z = lerp(0.42, 0.02, u);
+        return fit.trunk(z, a, flap + 0.03);
       }, (u, v, p) => ((v < 0.05 || v > 0.95) ? shade(BONE, 0.8) : print(p.x, p.z)));
       const p = fit.loop(-UP, 0.02);
       kit.lump([0, p.y, p.z], [0.03, 0.02, 0.025], shade(RED, 0.8), [1, 1], [5, 8]);
@@ -522,7 +540,7 @@ const NECKS = {
         const p = fit.loop(a, 0.014);
         const out = V(Math.cos(a), Math.sin(a), 0);
         kit.on(new Matrix4().makeBasis(Z, out, Z.clone().cross(out)).setPosition(p), fit.along(p));
-        kit.turn([[0.017, 0], [0.0145, 0.01], [0.001, 0.064]], STEEL, 7, 4);
+        kit.turn([[0.021, 0], [0.018, 0.01], [0.001, 0.08]], STEEL, 7, 4);
       }
     },
   },
@@ -550,7 +568,7 @@ const NECKS = {
         const p = spots[i].clone().lerp(spots[i + 1], k - i);
         const a = v * TAU;
         const fringe = u > 0.93 ? 0.72 + 0.28 * Math.cos(v * TAU * 4) : 1;
-        return p.add(V(Math.cos(a) * 0.058 * fringe, Math.sin(a) * 0.011 + 0.008 * Math.sin(u * 21) - Math.cos(a) * 0.022, 0));
+        return p.add(V(Math.cos(a) * 0.078 * fringe, Math.sin(a) * 0.011 + 0.008 * Math.sin(u * 21) - Math.cos(a) * 0.022, 0));
       }, (u, v) => shade(wool(u), 0.8 + 0.2 * Math.sin(v * TAU * 5)));
     },
     move(joints, now) {
@@ -560,7 +578,7 @@ const NECKS = {
   lei: {
     make(kit, fit) {
       kit.finish = CLOTH;
-      const N = 19;
+      const N = 15;
       const BLOOM = [PINK, [0.8, 0.68, 0.5], MUSTARD, [0.75, 0.24, 0.12]];
       for (let i = 0; i < N; i += 1) {
         const a = UP + (i / N) * TAU;
@@ -568,8 +586,8 @@ const NECKS = {
         const out = V(Math.cos(a), Math.sin(a), 0);
         kit.on(new Matrix4().makeBasis(Z, out, Z.clone().cross(out)).multiply(new Matrix4().makeRotationY(i * 1.3)).setPosition(p), fit.along(p));
         kit.sheet(4, 15, (u, v) => {
-          const r = u * 0.05 * (0.62 + 0.38 * Math.abs(Math.cos(v * TAU * 2.5)));
-          return V(Math.sin(v * TAU) * r, 0.012 + 0.022 * u * u - 0.02 * u, Math.cos(v * TAU) * r);
+          const r = u * 0.068 * (0.62 + 0.38 * Math.abs(Math.cos(v * TAU * 2.5)));
+          return V(Math.sin(v * TAU) * r, 0.014 + 0.03 * u * u - 0.02 * u, Math.cos(v * TAU) * r);
         }, (u) => mix(MUSTARD, BLOOM[i % 4], u * 3 - 0.4));
       }
       kit.on(new Matrix4(), fit.along);
@@ -594,7 +612,7 @@ const BACKS = {
     covers: [0.34, -0.16],
     make(kit, fit) {
       const CANVAS = shade(DENIM, 0.9);
-      const y = fit.crest(0.22, -0.08);
+      const y = fit.crest(0.22, -0.08) - 0.025;
       const bag = (color) => (u, v, p) => shade(color, 0.78 + 0.22 * Math.sin(p.z * 37 + p.x * 21) * Math.sin(p.y * 43));
       kit.on(place(0, y, 0.08), fit.along);
       kit.lump([0, 0.078, 0], [0.15, 0.092, 0.2], bag(CANVAS), [0.5, 0.45], [12, 20]);
@@ -698,7 +716,7 @@ const BACKS = {
     joints: (bone, fit) => [1, -1].map((k) => bone(`wing${k}`, fit.gator.chest, k * 0.05, fit.top(0.16) + 0.01, 0.16)),
     make(kit, fit, joints) {
       const y = fit.top(0.16) + 0.01;
-      const skin = [0.17, 0.045, 0.075];
+      const skin = [0.075, 0.03, 0.06];
       const TIPS = [[0.5, 0.06], [0.52, -0.2], [0.36, -0.38], [0.14, -0.42], [0, -0.3]]; // where each finger ends: out, along
       [1, -1].forEach((k, i) => {
         kit.on(place(k * 0.05, y, 0.16), [joints[i].userData.index]);
@@ -713,7 +731,7 @@ const BACKS = {
         kit.sheet(10, 28, (u, v) => {
           const [x, z, slack] = tipAt(v);
           return V(k * x * u, 0.1 * Math.sin(u * 2.4) * (1 - v * 0.5) - 0.03 * slack * u, z * u + 0.05 * Math.sin(u * Math.PI) * (1 - v));
-        }, (u, v) => mix(skin, [0.36, 0.1, 0.12], u * 0.8 + 0.25 * tipAt(v)[2]));
+        }, (u, v) => mix(skin, [0.25, 0.07, 0.11], u * 0.8 + 0.25 * tipAt(v)[2]));
         TIPS.slice(0, 4).forEach(([x, z], j) => kit.tube((t) => V(k * x * t, 0.1 * Math.sin(t * 2.4) * (1 - j * 0.125) + 0.004, z * t + 0.05 * Math.sin(t * Math.PI) * (1 - j * 0.25)), (t) => 0.015 * (1 - t * 0.75), INK, { rows: 9, cols: 5, ref: Y }));
       });
       kit.finish = CLOTH;
@@ -766,27 +784,25 @@ const BACKS = {
       const tall = fit.crest(0.3, -0.3) - y + 0.1;
       kit.on(place(0, y, -0.02), fit.along);
       kit.finish = HARD;
-      const [HORN, SEAM, YOLK] = [[0.17, 0.09, 0.03], [0.03, 0.022, 0.012], [0.55, 0.36, 0.1]];
-      // Scutes: five down the middle, four a side, and small ones round the rim.
-      const scute = (u, v) => {
-        const t = (v * TAU) / TAU;
-        const x = Math.sin(t * TAU) * u;
-        const z = Math.cos(t * TAU) * u;
-        const middle = Math.abs(x) < 0.3;
-        const row = middle ? (z + 1) * 2.5 : (z + 1) * 2 + 0.5;
-        const edge = u > 0.84 ? Math.min(Math.abs(((v * 24) % 1) - 0.5) * -2 + 1, (u - 0.84) * 9) : Math.min(1 - Math.abs((row % 1) - 0.5) * 2, Math.abs(Math.abs(x) - 0.3) * 4, (0.84 - u) * 8);
-        return edge < 0.12 ? SEAM : mix(YOLK, HORN, edge * 2.6 - 0.1);
+      const [HORN, SEAM, YOLK] = [[0.15, 0.075, 0.025], [0.035, 0.024, 0.012], [0.5, 0.31, 0.07]];
+      const dome = (x, z) => {
+        const r = Math.min(0.99, Math.hypot(x, z));
+        return V(x * wide, tall * (1 - r ** 2.5) ** 0.72 - 0.012, z * 0.41);
       };
-      kit.sheet(22, 48, (u, v) => {
+      kit.sheet(12, 28, (u, v) => dome(Math.sin(v * TAU) * u, Math.cos(v * TAU) * u), SEAM);
+      // Five plates down the middle and four either side, each rayed like the sun.
+      const scute = (x, z, rx, rz) => kit.sheet(6, 14, (u, v) => {
         const a = v * TAU;
-        const bump = 1 + 0.025 * Math.cos(Math.cos(a) * u * 15.7);
-        return V(Math.sin(a) * u * wide, tall * (1 - u ** 2.5) ** 0.72 * bump - 0.015 * (u > 0.9 ? 1 : 0), Math.cos(a) * u * 0.41);
-      }, scute);
-      kit.sheet(4, 40, (u, v) => {
+        const p = dome(x + pow(Math.sin(a), 0.55) * rx * u, z + pow(Math.cos(a), 0.55) * rz * u);
+        return p.add(V(x * 0.03, 0.026 * (1 - u ** 4), z * 0.02));
+      }, (u, v) => mix(HORN, YOLK, u * (0.35 + 0.75 * Math.max(0, Math.cos(v * TAU * 7)))));
+      [-0.72, -0.37, 0, 0.37, 0.72].forEach((z) => scute(0, z, 0.27, 0.17));
+      [[0.44, -0.62, 0.15, 0.13], [0.55, -0.23, 0.25, 0.18], [0.55, 0.19, 0.25, 0.19], [0.44, 0.6, 0.15, 0.14]].forEach(([x, z, rx, rz]) => [1, -1].forEach((k) => scute(k * x, z, rx, rz)));
+      kit.sheet(4, 88, (u, v) => {
         const a = v * TAU;
-        const r = 1 + 0.045 * Math.sin(u * Math.PI);
-        return V(Math.sin(a) * wide * r, 0.012 - u * 0.045, Math.cos(a) * 0.41 * r);
-      }, (u, v) => (Math.abs(((v * 24) % 1) - 0.5) > 0.42 ? SEAM : YOLK));
+        const r = 1 + 0.06 * Math.sin(u * Math.PI);
+        return V(Math.sin(a) * wide * r, 0.014 - u * 0.05, Math.cos(a) * 0.41 * r);
+      }, (u, v) => (Math.floor(v * 88 + 0.5) % 4 ? mix(HORN, YOLK, 0.75) : SEAM));
     },
   },
 };
@@ -812,7 +828,7 @@ const material = () => {
       .replace('#include <opaque_fragment>', `
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2);
         float upward = saturate((vec4(normal, 0.0) * viewMatrix).y * 0.7 + 0.45);
-        outgoingLight += diffuseColor.rgb * rim * upward * (ambientLightColor + 0.6);
+        outgoingLight += diffuseColor.rgb * rim * upward * (ambientLightColor + 0.6) * 0.6;
         #ifdef USE_FOG
           outgoingLight += diffuseColor.rgb * vec3(0.6, 0.53, 0.42) * (1.0 - smoothstep(0.05, 0.2, dot(fogColor, vec3(0.21, 0.72, 0.07))));
         #endif

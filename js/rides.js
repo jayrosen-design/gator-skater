@@ -5,6 +5,7 @@ import {
 } from '../vendor/three.module.min.js';
 import { MODELS } from './animals.js';
 import { Gator, plainBoard } from './gator.js';
+import { LOCALS } from './parts.js';
 import { pelt } from './pelt.js';
 import { DETAIL, mix } from './sculpt.js';
 
@@ -144,7 +145,7 @@ export class Rides {
     this.group = new Group();
     this.list = list.map((rider) => {
       const { kind, look, size = 1 } = rider;
-      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], size, lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high);
+      const model = kind === 'gator' ? new Gator(tex, { ...LOOKS[look], ...LOCALS[rider.name], size, lite: high ? 0.6 : 0.4 }) : new Critter(kind, size, high);
       if (kind === 'gator') model.root.scale.multiplyScalar(size);
       this.group.add(model.root);
       return { rider, model };

@@ -386,6 +386,7 @@ export function shapesFor({
     };
   };
   return {
+    marks: young ? ['bands', 27, [0.66, 0.5, 0.09], young * 0.8] : undefined,
     head: {
       ...h,
       table: wider(h.table, [

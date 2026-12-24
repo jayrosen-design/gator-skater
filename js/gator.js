@@ -253,7 +253,7 @@ export class Gator {
     const geometry = buildHide(lite || 1, this.shape, key, {
       bare: this.bare, head: at(this.head), jaw: at(this.jaw), throat: at(this.throat), ruff: at(this.ruff), lids: this.lids.map(({ bone }) => at(bone)), legs: this.legs, weightAt: (z, s) => this.weightAt(z, s),
     });
-    const { material, gaze } = hideMaterial(this.shape.head.eye, this.look);
+    const { material, gaze } = hideMaterial(this.shape.head.eye, { marks: this.shape.marks, ...this.look });
     this.gaze = gaze.value;
     if (tone) {
       const { color: { array }, region } = geometry.attributes;

@@ -188,6 +188,61 @@ function shape(fine, tones) {
   return s;
 }
 
+// The bottoms of the boards in the parts bin: a colour, and what is painted over
+// it. `g` is the stretch between the ends, 124 across and 276 from nose to tail.
+const PAINTS = {
+  pink: ['#b14a5f'],
+  moss: ['#6d7a45'],
+  mustard: ['#c08f36'],
+  denim: ['#46647c'],
+  flames: ['#26211f', (g) => ['#a8402c', '#cf7a2e', '#e3b860'].forEach((tone, i) => {
+    g.fillStyle = tone;
+    g.beginPath();
+    g.moveTo(0, 0);
+    [[14, 210], [44, 262], [74, 190], [106, 236]].forEach(([x, tall]) => {
+      const tip = tall * (1 - i * 0.27);
+      g.quadraticCurveTo(x - 17, tip * 0.6, x + (tall % 4 ? 6 : -4), tip);
+      g.quadraticCurveTo(x + 12, tip * 0.5, x + 15, 74 - i * 22);
+    });
+    g.lineTo(124, 0);
+    g.fill();
+  })],
+  checks: ['#ddd0b2', (g) => {
+    g.fillStyle = '#201c1b';
+    for (let y = 0; y < 14; y += 1) for (let x = y % 2; x < 7; x += 2) g.fillRect(x * 20.7 - 10, y * 20.7, 20.7, 20.7);
+  }],
+  stripes: ['#cdbb94', (g) => ['#7a4a30', '#a85d35', '#c98a3f', '#8d9a62'].forEach((tone, i) => {
+    g.strokeStyle = tone;
+    g.lineWidth = 13;
+    g.beginPath();
+    g.moveTo(14 + i * 13, -10);
+    g.bezierCurveTo(14 + i * 13, 120, 70 + i * 13, 140, 70 + i * 13, 290);
+    g.stroke();
+  })],
+  splat: ['#d8cdb4', (g, rand) => ['#b14a5f', '#4f7f7c', '#c08f36', '#26211f'].forEach((tone) => {
+    g.fillStyle = tone;
+    for (let i = 0; i < 26; i += 1) {
+      const [x, y, r] = [rand() * 124, rand() * 276, 1.5 + rand() ** 4 * 24];
+      g.beginPath();
+      g.ellipse(x, y, r, r * (0.7 + rand() * 0.5), rand() * 3, 0, TAU);
+      g.fill();
+      if (r > 9) g.fillRect(x - 2, y, 4, r * (1.4 + rand() * 1.6)); // it ran
+    }
+  })],
+  wood: ['#a9794b', (g, rand) => {
+    for (let i = 0; i < 40; i += 1) {
+      g.strokeStyle = `rgba(${rand() > 0.5 ? '92,58,30' : '206,160,108'},${0.2 + rand() * 0.3})`;
+      g.lineWidth = 0.6 + rand() * 1.6;
+      const x = rand() * 124;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.bezierCurveTo(x + 9 * rand(), 90, x - 10 * rand(), 180, x + 4, 276);
+      g.stroke();
+    }
+  }],
+};
+const paintOf = (paint) => PAINTS[paint] || [paint];
+
 const art = (paint, word) => {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [512, 1024];
@@ -231,24 +286,41 @@ const art = (paint, word) => {
       g.fillRect(x * 32, y * 32, 32, 32);
     }
   }
-  g.fillStyle = paint;
+  const [tone, draw] = paintOf(paint);
+  g.fillStyle = tone;
   g.fillRect(0, 214, 256, 596);
+  if (draw) {
+    g.save();
+    g.beginPath();
+    g.rect(0, 214, 256, 596);
+    g.clip();
+    g.translate(66, 214); // the edges of the sheet never reach the deck
+    g.scale(1, 2.16); // and it is stretched along it
+    draw(g, mulberry(6));
+    g.restore();
+  }
   g.fillStyle = 'rgba(230,218,192,.85)';
   g.fillRect(0, 214, 256, 7);
   g.fillRect(0, 803, 256, 7);
   g.save();
   g.translate(128, 512);
   g.rotate(-Math.PI / 2);
-  g.scale(1, -1); // the deck is seen from below
-  g.font = '122px "Rubik Distressed", Impact, sans-serif';
+  const font = (size) => {
+    g.font = `${size}px "Rubik Distressed", Impact, sans-serif`;
+  };
+  // As big as fits between the trucks. A long name gets smaller letters, a little
+  // closer together.
+  font(122);
+  const size = Math.min(122, (122 * 480) / g.measureText(word).width / 0.86);
+  font(size);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.lineWidth = 18;
+  g.lineWidth = size * 0.15;
   g.lineJoin = 'round';
   g.strokeStyle = '#211d1c';
-  g.strokeText(word, 0, 8, 540);
+  g.strokeText(word, 0, size * 0.065, 480);
   g.fillStyle = '#e6dac0';
-  g.fillText(word, 0, 8, 540);
+  g.fillText(word, 0, size * 0.065, 480);
   g.restore();
   // Down to bare maple across the middle, and at the tail.
   scratch(22, 380, 190, 260, 80, 'rgba(158,118,76,.62)', 58, 0.05);
@@ -265,11 +337,23 @@ const art = (paint, word) => {
   return map;
 };
 
+// Painting is slow, so the last board done is kept for whoever wants the same again.
+let done = {};
+const painted = (paint, word) => {
+  const key = `${paint} ${word}`;
+  if (done.key !== key) {
+    if (done.map) done.map.dispose();
+    done = { key, map: art(paint, word) };
+  }
+  return done.map;
+};
+
 let whole = null; // the shape is the same for every board, whatever its paint
-export function ownBoard(paint = '#b14a5f', word = 'CHOMP') {
+// `paint` is one of PAINTS, or any colour.
+export function ownBoard(paint = 'pink', word = 'CHOMP') {
   if (!whole) whole = shape(true, { top: [1, 1, 1], under: [1, 1, 1] }).geometry(true);
   const roll = { value: 0 };
-  const material = new MeshStandardMaterial({ vertexColors: true, map: art(paint, word) });
+  const material = new MeshStandardMaterial({ vertexColors: true, map: painted(paint, word) });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { roll });
     shader.vertexShader = shader.vertexShader
@@ -301,8 +385,8 @@ export function ownBoard(paint = '#b14a5f', word = 'CHOMP') {
 }
 
 // A board for the crowd: one mesh, no graphic.
-export function plainBoard(paint = '#b14a5f') {
-  const tone = new Color(paint);
+export function plainBoard(paint = 'pink') {
+  const tone = new Color(paintOf(paint)[0]);
   const mesh = new Mesh(shape(false, { top: [0.045, 0.045, 0.05], under: [tone.r, tone.g, tone.b] }).geometry(false), new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
   mesh.frustumCulled = false;
   return mesh;

@@ -36,7 +36,7 @@ export const SLOTS = [
   {
     id: 'hat',
     label: 'Hat',
-    options: pick(['none', 'Bare Head'], ['cap', 'Backwards Cap'], ['beanie', 'Beanie'], ['helmet', 'Mom Said So'], ['cone', 'Traffic Cone'], ['mohawk', 'Mohawk'], ['straw', 'Straw Hat'], ['crown', 'Bent Crown'], ['propeller', 'Propeller']),
+    options: pick(['none', 'Bare Head'], ['cap', 'Backwards Cap'], ['beanie', 'Beanie'], ['helmet', 'Mom Said So'], ['cone', 'Traffic Cone'], ['mohawk', 'Mohawk'], ['straw', 'Straw Hat'], ['crown', 'Bent Crown'], ['propeller', 'Propeller'], ['egg', 'Eggshell']),
   },
   {
     id: 'face',
@@ -78,6 +78,15 @@ export const recipe = (saved) => {
 export const surprise = (mine, random = Math.random) => ({
   ...mine, ...Object.fromEntries(SLOTS.map(({ id, options }) => [id, options[Math.floor(random() * options.length)].id])),
 });
+
+// What the gators with a name to live up to are made of. The rest differ by hide and size.
+export const LOCALS = {
+  'Lil Chomp': { gear: { hat: 'egg' } },
+  Drainpipe: { parts: { body: 'barrel' } },
+  Tiny: { parts: { arms: 'gym', legs: 'chunky' } },
+  Duchess: { gear: { hat: 'crown' } },
+  'Big Red': { parts: { head: 'underbite' } },
+};
 
 // What the model needs to know. `parts` names the shapes, `gear` what it wears.
 export const lookOf = (mine) => {
