@@ -7,6 +7,6 @@ export const PAVING = {
   SLAB: 'concrete', // big pale stone slabs
   SETTS: 'brick', // small granite blocks
   TAR: 'concrete', // asphalt
-  SHELL: 'concrete', // crushed shell and dirt
+  SHELL: 'dirt', // crushed shell and dirt
   TILE: 'concrete', // glazed floor tiles
 };

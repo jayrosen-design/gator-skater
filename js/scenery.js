@@ -1,41 +1,140 @@
 // Outdoor pieces that more than one map uses.
 import { Mesh, MeshStandardMaterial } from '../vendor/three.module.min.js';
-import {
-  farWall, flat, gable, place,
-} from './buildings.js';
+import { flat, place } from './batch.js';
 import { Gator } from './gator.js';
 import { Skater } from './skater.js';
+import { mulberry } from './textures.js';
 
-// A low brick wall and hedge just outside the playable area, or where the
-// woods begin a split-rail fence.
-export function perimeter(m, world, { gaps = [], height = 1.1, rustic = false } = {}) {
-  const b = world.bounds;
-  const y = world.grade;
-  const side = (x, z, yaw, half) => {
-    place(m, x, y, z, yaw);
-    const open = gaps.filter((g) => g.yaw === yaw).map((g) => [g.at - g.width / 2, g.at + g.width / 2]);
-    let start = -half;
-    [...open, [half, half]].forEach(([a, c]) => {
-      if (a - start > 0.1 && rustic) {
-        const n = Math.ceil((a - start) / 3);
-        for (let i = 0; i <= n; i += 1) m.wood.box(start + ((a - start) * i) / n - 0.08, -0.1, -0.68, start + ((a - start) * i) / n + 0.08, height + 0.12, -0.52, 0.6 + (i % 3) * 0.08);
-        [0.42, 0.95].forEach((h) => m.wood.bar([start, height * h, -0.6], [a, height * h, -0.6], 0.06, 0.15, 0.72));
-      } else if (a - start > 0.1) {
-        m.brick.box(start, 0, -1.2, a, height - 0.12, -0.5, 1, { top: false, foot: 0.7 });
-        m.stone.box(start - 0.05, height - 0.12, -1.26, a + 0.05, height, -0.44, 1, { bottom: true });
-        m.hedge.box(start, 0, -2.9, a, height + 0.35, -1.25, 1, { foot: 0.45 });
-      }
-      start = c;
+export { backdrop } from './horizon.js';
+
+// ------------------------------------------------------------ round the edge
+// Each draws one stretch of boundary from `a` to `c` along local x, 0.5 m behind
+// z = 0 and `height` tall. `rand` makes every stretch its own.
+const pieces = (a, c, step, rand) => {
+  const cuts = [a];
+  while (c - cuts[cuts.length - 1] > step * 1.5) cuts.push(cuts[cuts.length - 1] + step * (0.75 + rand() * 0.5));
+  return [...cuts, c].slice(1).map((to, i) => [cuts[i], to]);
+};
+
+const EDGES = {
+  // Brick on a plinth, with a pier now and then, and a hedge behind that has
+  // been clipped by more than one person.
+  wall(m, a, c, height, rand) {
+    m.brick.box(a, 0, -1.2, c, height - 0.12, -0.5, 1, { top: false, foot: 0.8 });
+    m.stone.box(a, 0, -0.52, c, 0.16, -0.44, 0.85);
+    m.stone.box(a - 0.05, height - 0.12, -1.26, c + 0.05, height, -0.44, 1, { bottom: true });
+    pieces(a, c, 11, rand).slice(1).forEach(([x]) => {
+      m.brick.box(x - 0.4, 0, -1.26, x + 0.4, height + 0.22, -0.4, 0.96, { top: false, foot: 0.8 });
+      m.stone.box(x - 0.48, height + 0.22, -1.34, x + 0.48, height + 0.36, -0.32, 1, { bottom: true });
     });
-  };
+    pieces(a, c, 14, rand).forEach(([x0, x1]) => {
+      if (rand() < 0.12) return; // it died, and nobody has replanted it
+      const h = height + 0.1 + rand() * 0.75;
+      m.hedge.box(x0, 0, -2.5 - rand() * 0.8, x1 - rand() * 0.5, h, -1.3, 0.85 + rand() * 0.2, { foot: 0.45 });
+    });
+  },
+
+  // Split rails, leaning on posts that lean on the rails.
+  rustic(m, a, c, height, rand) {
+    pieces(a, c, 3, rand).forEach(([x0, x1]) => {
+      const lean = (rand() - 0.5) * 0.16;
+      const tall = height + rand() * 0.2;
+      m.wood.bar([x0, -0.1, -0.6], [x0 + lean, tall, -0.6 + lean * 0.6], 0.15, 0.15, 0.52 + rand() * 0.25);
+      [0.42, 0.9].forEach((h) => {
+        const fell = h > 0.5 && rand() < 0.05;
+        m.wood.bar([x0 - 0.2, height * h + (rand() - 0.5) * 0.08, -0.56], [x1 + 0.2, fell ? 0.06 : height * h + (rand() - 0.5) * 0.08, -0.64], 0.07, 0.13 + rand() * 0.04, 0.58 + rand() * 0.24);
+      });
+    });
+  },
+
+  // Iron railings on a low wall, between brick piers with stone caps.
+  iron(m, a, c, height, rand) {
+    const tall = height + 0.75;
+    const n = Math.max(1, Math.round((c - a) / 5.6));
+    for (let i = 0; i <= n; i += 1) {
+      const x = a + ((c - a) * i) / n;
+      m.brick.box(x - 0.38, 0, -1.08, x + 0.38, tall + 0.1, -0.32, 1, { top: false, foot: 0.8 });
+      m.stone.box(x - 0.46, 0, -1.16, x + 0.46, 0.3, -0.24, 0.9);
+      m.stone.box(x - 0.48, tall + 0.1, -1.18, x + 0.48, tall + 0.24, -0.22, 1, { bottom: true });
+      m.stone.poly([[x - 0.4, tall + 0.24, -0.3], [x + 0.4, tall + 0.24, -0.3], [x, tall + 0.56, -0.7]]);
+      m.stone.poly([[x + 0.4, tall + 0.24, -1.1], [x + 0.4, tall + 0.24, -0.3], [x, tall + 0.56, -0.7]].reverse());
+      m.stone.poly([[x - 0.4, tall + 0.24, -1.1], [x - 0.4, tall + 0.24, -0.3], [x, tall + 0.56, -0.7]]);
+    }
+    m.brick.box(a, 0, -0.92, c, 0.42, -0.5, 0.95, { top: false, foot: 0.75 });
+    m.stone.box(a, 0.42, -0.98, c, 0.52, -0.44, 1);
+    [0.68, tall - 0.18].forEach((y) => m.dark.box(a, y, -0.74, c, y + 0.05, -0.68, 1.3, { bottom: true }));
+    // Bars are only ever seen from this side.
+    for (let x = a + 0.55; x < c - 0.4; x += 0.2) {
+      if (rand() > 0.006) {
+        flat(m.dark, x - 0.014, 0.52, x + 0.014, tall, -0.67, 1.4);
+        m.dark.poly([[x - 0.03, tall, -0.67], [x + 0.03, tall, -0.67], [x, tall + 0.13, -0.67]], 1.4);
+      }
+    }
+  },
+
+  // Chain-link on galvanised posts, weeds along the foot.
+  chain(m, a, c, height, rand) {
+    const tall = height + 1.3;
+    const n = Math.max(1, Math.round((c - a) / 3));
+    for (let i = 0; i <= n; i += 1) {
+      const x = a + ((c - a) * i) / n;
+      m.steel.tube([[x, 0, -0.66, 0.035], [x, tall + 0.06, -0.66, 0.035]], 6, 0.75);
+      if (i % 8 === 4) m.steel.bar([x, tall * 0.8, -0.66], [x + 1.3, 0, -0.66], 0.03, 0.03, 0.7);
+    }
+    m.steel.tube([[a, tall, -0.66, 0.022], [c, tall, -0.66, 0.022]], 5, 0.8);
+    m.steel.bar([a, 0.12, -0.66], [c, 0.12, -0.66], 0.008, 0.008, 0.7);
+    flat(m.wire, a, 0.04, c, tall, -0.64);
+    m.concrete.box(a, -0.05, -0.85, c, 0.05, -0.45, 0.8);
+    pieces(a, c, 9, rand).forEach(([x0, x1]) => {
+      if (rand() < 0.5) m.hedge.box(x0, 0, -1.7, x0 + (x1 - x0) * rand(), 0.25 + rand() * 0.6, -0.8, 0.8, { foot: 0.5 });
+    });
+  },
+
+  // Field stone, laid dry and capped with whatever was flattest.
+  stone(m, a, c, height, rand) {
+    const top = height * 0.78;
+    let y = 0;
+    [0.4, 0.34, 0.26].forEach((share, row) => {
+      const h = top * share;
+      pieces(a - row * 0.2, c, 0.62, rand).forEach(([x0, x1]) => {
+        const k = 0.6 + rand() * 0.3;
+        const z = -0.5 - rand() * 0.07;
+        const d = () => (rand() - 0.5) * 0.06;
+        const [p, q] = [Math.max(a, x0) + 0.02, x1 - 0.02];
+        m.stone.poly([[p, y + 0.01, z], [q, y + 0.01 + d() * 0.4, z + d()], [q + d(), y + h, z - 0.02], [p + d(), y + h + d() * 0.5, z - 0.03]], [k, k * 0.95, k * 0.84]);
+      });
+      y += h;
+    });
+    m.dark.box(a, 0, -1.1, c, top - 0.02, -0.6, [0.9, 0.8, 0.62]);
+    pieces(a, c, 0.95, rand).forEach(([x0, x1]) => {
+      const k = 0.72 + rand() * 0.25;
+      m.stone.box(x0 + 0.01, top - 0.02, -1.16 - rand() * 0.06, x1 - 0.01, top + 0.1 + rand() * 0.07, -0.42 - rand() * 0.06, [k, k * 0.95, k * 0.85]);
+    });
+  },
+
+  none() {},
+};
+
+// What runs round the playable area: one of the styles above, or a function
+// that is asked for each side ('N', 'S', 'E', 'W'). `gaps` leave openings.
+export function perimeter(m, world, {
+  gaps = [], height = 1.1, rustic = false, style = rustic ? 'rustic' : 'wall',
+} = {}) {
+  const b = world.bounds;
   const w = (b.x1 - b.x0) / 2 + 0.5;
   const d = (b.z1 - b.z0) / 2 + 0.5;
   const cx = (b.x0 + b.x1) / 2;
   const cz = (b.z0 + b.z1) / 2;
-  side(cx, b.z0 - 0.3 + 0.1, 0, w);
-  side(cx, b.z1 + 0.2, Math.PI, w);
-  side(b.x0 - 0.2, cz, Math.PI / 2, d);
-  side(b.x1 + 0.2, cz, -Math.PI / 2, d);
+  [['N', cx, b.z0 - 0.2, 0, w], ['S', cx, b.z1 + 0.2, Math.PI, w], ['W', b.x0 - 0.2, cz, Math.PI / 2, d], ['E', b.x1 + 0.2, cz, -Math.PI / 2, d]].forEach(([side, x, z, yaw, half], i) => {
+    const kind = typeof style === 'function' ? style(side) : style;
+    const rand = mulberry(world.id.length * 97 + i);
+    place(m, x, world.grade, z, yaw);
+    let start = -half;
+    [...gaps.filter((g) => g.yaw === yaw).map((g) => [g.at - g.width / 2, g.at + g.width / 2]), [half, half]].forEach(([a, c]) => {
+      if (a - start > 0.1) EDGES[kind](m, start, a, height, rand);
+      start = c;
+    });
+  });
 }
 
 // Plants of one kind in a line, a step apart, for a map's `plants`.
@@ -162,31 +261,6 @@ export function bluePhone({ m, sign, high }, x, y, z, yaw) {
   m.dark.box(-0.05, 1.12, 0.17, 0.05, 1.2, 0.185);
   m.glow.tube([[0, 2.95, 0, 0.09], [0, 3.12, 0, 0.1], [0, 3.2, 0, 0.03]], 8, [0.5, 0.9, 2.2]);
   if (high) sign('EMERGENCY', 0, 2.3, 0.16, 1, 0.24, '#e8ecef').rotation.z = Math.PI / 2;
-}
-
-// Brick halls out beyond the edge, so the horizon is not empty.
-// Each is [x, z, width, depth, height, side that faces the map]. Downtown they
-// are `flat` on top.
-export function backdrop(m, y, list, { flat: level = false } = {}) {
-  const turn = {
-    N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2,
-  };
-  list.forEach(([x, z, w, d, h, side]) => {
-    const deep = side === 'E' || side === 'W';
-    const width = deep ? d : w;
-    const out = (deep ? w : d) / 2;
-    const yaw = turn[side];
-    place(m, x + Math.sin(yaw) * out, y, z + Math.cos(yaw) * out, yaw);
-    farWall(m, width, h);
-    if (level) {
-      place(m, x, y, z, 0);
-      m.brick.box(-w / 2, 0, -d / 2, w / 2, h + 0.5, d / 2 - 0.05);
-    } else {
-      gable(m, {
-        x, z, w, d,
-      }, y + h, 5, w > d ? 'x' : 'z');
-    }
-  });
 }
 
 // Pop-up canopy on four legs.
