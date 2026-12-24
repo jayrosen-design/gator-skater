@@ -206,6 +206,7 @@ function build() {
   world.ledge(0, 46.2, 14, 0.8, 0.5, { look: 'bench', railKind: 'bench', name: 'Trail Bench' });
   world.rail([-26, 0.62, 48], [-14, 0.62, 48], 'rail', 'Trail Rail');
   world.pyramid(24, 48, 8, 7, 0.9, 2.6, { mat: 'wood' });
+  world.ledge(53, -17, 2.2, 11, 0.6, { mat: 'planter', name: 'Milkweed Bed' });
   world.ledge(53, 2, 0.9, 12, 0.55, { mat: 'granite', name: 'Garden Wall' });
   world.ledge(53, 32, 0.9, 10, 0.55, { mat: 'granite', name: 'Garden Wall' });
 
@@ -269,6 +270,11 @@ function mask({
   rect(40, -30, 62.6, 35, GRASS);
   rect(47, -30, 58.6, 38, SETTS);
   rect(47.6, -30, 58, 38, HERRING);
+  // Where the walk widens, narrows or meets something, it changes underfoot.
+  rect(51, -23.6, 55, -10.4, SETTS);
+  [[-30, -28.8], [-8.4, -7.2], [36.6, 38]].forEach(([a, b]) => rect(47.6, a, 58, b, SLAB));
+  line([[53, -7.2], [53, 10.4]], 2.2, SLAB);
+  line([[53, 25.6], [53, 36.6]], 2.2, SLAB);
   rect(40, 14.6, 48, 21.4, HERRING);
   disc(53, 18, 7.4, SETTS);
   disc(53, 18, 6.6, SLAB);
@@ -564,7 +570,7 @@ export const museum = {
   // Students on wheels: what they ride, the stops on their round, and how far along they start.
   traffic: [
     ['bike', [[-46, -42], [0, -44], [46, -42], [50, 0], [50, 40], [0, 40], [-50, 40], [-52, 0]], 0],
-    ['scooter', [[54, 46], [0, 50], [-50, 49], [-55, 0], [-52, -50], [0, -54], [52, -52], [56, 0]], 0.3],
+    ['scooter', [[54, 46], [0, 50], [-50, 49], [-55, 0], [-52, -50], [0, -54], [52, -52], [56.4, -30], [56, 0]], 0.3],
     ['board', [[-30, 42], [-10, 48], [12, 48], [30, 42], [12, 39], [-12, 40]], 0.5],
     ['board', [[-30, -39.5], [0, -38.5], [30, -39.5], [33, -46], [30, -50], [0, -50], [-30, -50], [-33, -46]], 0.1],
   ],
