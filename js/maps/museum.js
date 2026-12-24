@@ -351,8 +351,8 @@ const BLUES = ['#a5854e', '#2f5866', '#467682', '#7da3a2'];
 
 function plaza({ text, disc }, river) {
   river([-9.6, -60.6, 9.6, -30], BLUES);
-  text('MEGALODON', -50, -45.4, 0.95, 0, '#ead9b4');
-  text('×58', -50, -43.9, 0.95, 0, '#ead9b4');
+  text('MEGALODON', -50, -44.3, 0.66, 0, '#ead9b4');
+  text('×58', -50, -43.2, 0.66, 0, '#ead9b4');
   text('SAND DOLLAR ×125', 50, -38.4, 0.9, 0, '#5f4526');
   // Rivers of the state, in the order you would get wet.
   [['SUWANNEE', -52], ['SANTA FE', -44.8], ['ICHETUCKNEE', -39.2]].forEach(([name, z], i) => text(name, i % 2 ? -3.6 : 3.6, z, 0.62, Math.PI, '#8a6a3a'));
