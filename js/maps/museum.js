@@ -98,7 +98,8 @@ function build() {
   world.ledge(12.4, 0.6, 0.8, 4.6, 0.5, { look: 'bench', railKind: 'bench', name: 'Lobby Bench' });
   // Brass barriers, one for each way round him.
   world.rail([-4.6, 0.62, -21.6], [-4.6, 0.62, -12.4], 'brass', 'Mammoth Rail');
-  world.rail([4.6, 0.62, -12], [4.6, 0.62, -2.6], 'brass', 'Lobby Rail');
+  // Leads round the stand and on through the rainforest door.
+  world.rail([5.7, 0.62, -12.6], [3.4, 0.62, -3.6], 'brass', 'Lobby Rail');
 
   // --- Hall of fossils ---------------------------------------------------------------
   [-14.2, -9.8].forEach((z) => post(20.6, z, 0.8, 4));
@@ -206,7 +207,7 @@ function build() {
   world.ledge(0, 46.2, 14, 0.8, 0.5, { look: 'bench', railKind: 'bench', name: 'Trail Bench' });
   world.rail([-26, 0.62, 48], [-14, 0.62, 48], 'rail', 'Trail Rail');
   world.pyramid(24, 48, 8, 7, 0.9, 2.6, { mat: 'wood' });
-  world.ledge(53, -17, 2.2, 11, 0.6, { mat: 'planter', name: 'Milkweed Bed' });
+  world.ledge(53, -21, 2.2, 8, 0.6, { mat: 'planter', name: 'Milkweed Bed' });
   world.ledge(53, 2, 0.9, 12, 0.55, { mat: 'granite', name: 'Garden Wall' });
   world.ledge(53, 32, 0.9, 10, 0.55, { mat: 'granite', name: 'Garden Wall' });
 
@@ -271,7 +272,7 @@ function mask({
   rect(47, -30, 58.6, 38, SETTS);
   rect(47.6, -30, 58, 38, HERRING);
   // Where the walk widens, narrows or meets something, it changes underfoot.
-  rect(51, -23.6, 55, -10.4, SETTS);
+  rect(51, -26, 55, -16, SETTS);
   [[-30, -28.8], [-8.4, -7.2], [36.6, 38]].forEach(([a, b]) => rect(47.6, a, 58, b, SLAB));
   line([[53, -7.2], [53, 10.4]], 2.2, SLAB);
   line([[53, 25.6], [53, 36.6]], 2.2, SLAB);
