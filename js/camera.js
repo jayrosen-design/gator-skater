@@ -87,7 +87,7 @@ export class ChaseCamera {
     const b = this.world.bounds;
     if (x < b.x0 - 0.2 || x > b.x1 + 0.2 || z < b.z0 - 0.2 || z > b.z1 + 0.2) return true;
     const s = this.world.sample(x, z, this.hit);
-    if (s.solid && s.solid.w < 1.2 && s.h > 4) return false; // tree trunks
+    if (s.solid && Math.max(s.solid.w, s.solid.d) < 1.2 && s.h > 4) return false; // tree trunks
     return s.h + 0.25 > y;
   }
 
