@@ -40,6 +40,35 @@ export const outline = (g, points, color) => {
   g.fill();
 };
 
+// A gator on a board, as drawn by somebody aged seven.
+export function gator(g, x, y, k, body = '#5f7d45') {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  outline(g, [[-46, 0], [-20, -9], [16, -10], [28, -14], [48, -7], [50, -1], [28, 3], [14, 8], [-18, 8]], body);
+  [-16, 12].forEach((u) => g.fillRect(u, 5, 7, 11));
+  for (let i = 0; i < 6; i += 1) outline(g, [[-30 + i * 8, -7], [-26 + i * 8, -15], [-22 + i * 8, -8]], body);
+  blob(g, 26, -14, 4, 4, '#f3ead2');
+  blob(g, 27, -14, 1.6, 1.6, '#1d1a16');
+  g.fillStyle = '#a8553a';
+  g.fillRect(-34, 16, 68, 4);
+  [-24, 24].forEach((u) => blob(g, u, 23, 4, 4, '#1d1a16'));
+  g.restore();
+}
+
+// The same as `outline`, with the corners rounded off: animals, clouds, wings.
+export const silhouette = (g, points, color) => {
+  const mid = (i) => {
+    const [p, q] = [points[i % points.length], points[(i + 1) % points.length]];
+    return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  };
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(...mid(0));
+  for (let i = 1; i <= points.length; i += 1) g.quadraticCurveTo(...points[i % points.length], ...mid(i));
+  g.fill();
+};
+
 // Collects prints, then lays them all out on one sheet. `hang` centres one on
 // (x, y) of whatever `place` last faced and `lay` puts one on any four corners,
 // anticlockwise from the bottom left; `draw(g, w, h)` works in centimetres.
@@ -151,6 +180,18 @@ export function lamplight(kit) {
         fade([[0, 0, 0], at(i, 0.55), at(i + 1, 0.55)], [tint, half, half]);
         fade([at(i, 0.55), at(i, 1), at(i + 1, 1), at(i + 1, 0.55)], [half, dark, dark, half]);
       }
+    },
+    // Up the wall that `place` last faced, or down it if y1 is below y0.
+    wash(x0, x1, y0, y1, z, tint) {
+      const {
+        ox, oy, oz, sin, cos,
+      } = kit.m.brick;
+      Object.assign(b, {
+        ox, oy, oz, sin, cos,
+      });
+      const points = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
+      if (y1 < y0) fade(points.reverse(), [dark, dark, tint, tint]);
+      else fade(points, [tint, tint, dark, dark]);
     },
     cone(x, z, y0, y1, wide, tint, narrow = 0.12) {
       b.at(x, 0, z);

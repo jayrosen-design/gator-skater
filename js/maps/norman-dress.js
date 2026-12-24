@@ -14,7 +14,7 @@ import {
 import { mulberry, spineTexture } from '../textures.js';
 import { E } from '../world.js';
 import {
-  around, atlas, ball, blob, BLOCK, HAND, lamplight, outline, printer, TYPED, words,
+  around, atlas, ball, blob, BLOCK, gator, HAND, lamplight, outline, printer, TYPED, words,
 } from './indoor-dress.js';
 
 const CEIL = 4.6;
@@ -73,22 +73,6 @@ function lockers(m, x0, x1, z, yaw, axis = 'x') {
 }
 
 // ----------------------------------------------------------------- pictures
-// A gator on a board, as drawn by somebody aged seven.
-function gator(g, x, y, k, body = '#5f7d45') {
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  outline(g, [[-46, 0], [-20, -9], [16, -10], [28, -14], [48, -7], [50, -1], [28, 3], [14, 8], [-18, 8]], body);
-  [-16, 12].forEach((u) => g.fillRect(u, 5, 7, 11));
-  for (let i = 0; i < 6; i += 1) outline(g, [[-30 + i * 8, -7], [-26 + i * 8, -15], [-22 + i * 8, -8]], body);
-  blob(g, 26, -14, 4, 4, '#f3ead2');
-  blob(g, 27, -14, 1.6, 1.6, '#1d1a16');
-  g.fillStyle = '#a8553a';
-  g.fillRect(-34, 16, 68, 4);
-  [-24, 24].forEach((u) => blob(g, u, 23, 4, 4, '#1d1a16'));
-  g.restore();
-}
-
 const paper = (g, w, h, color = '#e9dfc4') => {
   g.fillStyle = color;
   g.fillRect(0, 0, w, h);
