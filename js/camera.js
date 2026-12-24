@@ -48,6 +48,7 @@ export class ChaseCamera {
     this.fov = new Glide(60);
     this.hold = 20; // how tightly it follows the heading
     this.shake = 0;
+    this.jolt = new Glide();
     this.time = 0;
     this.hit = {};
     this.room = null;
@@ -89,18 +90,8 @@ export class ChaseCamera {
     const { target } = this;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
-    const shut = (d) => this.blocked(target.x - sin * d, target.y + rise(d), target.z - cos * d);
     for (let d = 0.8; d <= back; d += 0.4) {
-      if (shut(d)) {
-        let open = d - 0.4;
-        let wall = d;
-        for (let i = 0; i < 5; i += 1) {
-          const mid = (open + wall) / 2;
-          if (shut(mid)) wall = mid;
-          else open = mid;
-        }
-        return Math.max(1.2, open - 0.3);
-      }
+      if (this.blocked(target.x - sin * d, target.y + rise(d), target.z - cos * d)) return Math.max(1.2, d - 0.5);
     }
     return back;
   }
@@ -153,7 +144,7 @@ export class ChaseCamera {
 
     this.shake = damp(this.shake, 0, 7, dt);
     this.time += dt;
-    const jolt = this.calm ? 0 : this.shake * 0.04;
+    const jolt = this.calm ? 0 : this.jolt.to(this.shake, 40, dt) * 0.04;
     camera.position.set(
       x + Math.sin(this.time * 47) * jolt,
       y + this.nudge.x + Math.sin(this.time * 41) * jolt,

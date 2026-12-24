@@ -1180,6 +1180,7 @@ export class Skater {
     }
     const wet = this.overWater(v1, s);
     if (v1.y <= s.h) {
+      if (!wet) this.slip.y += Math.min(0, pos.y - s.h);
       v1.y = wet ? Math.max(v1.y, -0.45) : s.h;
       vel.y = !wet && Math.abs(vel.y) > 3 ? -vel.y * 0.3 : Math.max(vel.y, wet ? -1.2 : 0);
     }
