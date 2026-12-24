@@ -248,8 +248,9 @@ export function pelt(id, high) {
     grow(mesh) {
       let fur;
       if (mesh.isSkinnedMesh) { // the same bones, and the same vertices nine times over
-        const layers = Object.assign(new InstancedBufferGeometry(), { attributes: mesh.geometry.attributes, index: mesh.geometry.index, instanceCount: LAYERS });
-        fur = new SkinnedMesh(layers, pile);
+        const { geometry } = mesh;
+        geometry.userData.pile ||= Object.assign(new InstancedBufferGeometry(), { attributes: geometry.attributes, index: geometry.index, instanceCount: LAYERS });
+        fur = new SkinnedMesh(geometry.userData.pile, pile);
         fur.bind(mesh.skeleton, mesh.bindMatrix);
       } else {
         fur = new InstancedMesh(mesh.geometry, pile, LAYERS);

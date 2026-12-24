@@ -236,6 +236,7 @@ export class Hud {
     this.resume();
     this.shown = {};
     this.shownScore = 0;
+    this.boardWait = 0;
     el.toasts.replaceChildren();
     el.combo.className = '';
     this.hush();

@@ -128,6 +128,7 @@ export class Critter {
     this.root.add(this.tilt);
     this.board = new Group();
     this.board.position.y = 0.09;
+    this.plain = plain;
     if (plain) this.board.add(plainBoard(build.paint));
     else {
       const { mesh, roll } = ownBoard(build.paint, build.word);
@@ -163,6 +164,7 @@ export class Critter {
       if (o.skeleton) o.skeleton.dispose();
       if (o.material.map) o.material.map.dispose();
       o.material.dispose();
+      if (o.parent === this.board && this.plain) o.geometry.dispose();
     });
   }
 
