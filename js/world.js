@@ -25,7 +25,9 @@ export class World {
     this.isWater = () => false;
   }
 
-  // A space with a roof over it. `ceil` is the height of the ceiling.
+  // A space with a roof over it. `ceil` is the height of the ceiling, or of the
+  // crown if it is a vault, in which case `arch` says which way the vault runs
+  // and the height it springs from.
   room(id, x0, z0, x1, z1, ceil, opts = {}) {
     this.rooms.push({
       id, x0, z0, x1, z1, ceil, ...opts,
@@ -34,6 +36,15 @@ export class World {
 
   roomAt(x, z) {
     return this.rooms.find((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) || null;
+  }
+
+  // How high the roof of a room is at a point: under a vault, lower at the sides.
+  static roofAt(room, x, z) {
+    if (!room.arch) return room.ceil;
+    const { axis, spring } = room.arch;
+    const [at, a, b] = axis === 'x' ? [z, room.z0, room.z1] : [x, room.x0, room.x1];
+    const out = Math.min(1, Math.abs(2 * at - a - b) / (b - a));
+    return spring + (room.ceil - spring) * Math.sqrt(1 - out * out);
   }
 
   // A full-height wall along x or z. Doors are [centre, width, height] and

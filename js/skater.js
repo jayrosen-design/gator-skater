@@ -635,8 +635,9 @@ export class Skater {
     v1.copy(pos).addScaledVector(vel, dt);
     this.peak = Math.max(this.peak, v1.y);
     const room = this.world.roomAt(v1.x, v1.z);
-    if (room && v1.y > room.ceil - HEADROOM && pos.y <= room.ceil) {
-      v1.y = Math.min(v1.y, Math.max(pos.y, room.ceil - HEADROOM));
+    const top = room ? World.roofAt(room, v1.x, v1.z) - HEADROOM : Infinity;
+    if (v1.y > top && pos.y <= room.ceil) {
+      v1.y = room.arch ? top : Math.min(v1.y, Math.max(pos.y, top)); // a vault turns it back down as it closes in
       vel.y = Math.min(vel.y, 0);
     }
     if (this.vert) this.keepOverQuarter(v1);

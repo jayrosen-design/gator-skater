@@ -17,7 +17,7 @@ function build() {
   });
   world.isWater = isWater;
   MASS.forEach(([a, b, c, d]) => world.box((a + c) / 2, (b + d) / 2, c - a, d - b, 14, { look: 'none' }));
-  VAULTS.forEach(([a, b, c, d, , , crown, zone]) => world.room(zone, a, b, c, d, crown, { bare: true }));
+  VAULTS.forEach(([a, b, c, d, axis, spring, crown, zone]) => world.room(zone, a, b, c, d, crown, { bare: true, arch: { axis, spring } }));
   CHAMBERS.forEach(([a, b, c, d, zone]) => world.room(zone, a, b, c, d, TALL, { bare: true }));
   world.room('cistern', -24, -20, 24, 20, HALL, { bare: true });
   world.room('den', 11, 20, 29, 30, DEN, { bare: true });
@@ -138,7 +138,8 @@ function build() {
   world.ledge(44, 17, 0.9, 9, 0.6, { look: 'spare', railKind: 'beam', name: 'Spare Pipe' });
   world.box(51.6, -18.5, 4.8, 15, 2.6, { look: 'pumps' });
   world.rail([47.6, 0.65, -27], [47.6, 0.65, -10], 'beam', 'Pump Pipe');
-  world.climb('Mind the drip', 51.9, 28, N, 3.8, { gap: 5, second: 5.4, pipe: 'High Pipe' });
+  // Wide enough that its middle is clear of the curve of the roof.
+  world.climb('Mind the drip', 50.9, 28, N, 5.8, { gap: 4.1, second: 6.3, pipe: 'High Pipe' });
 
   // --- The outfall ------------------------------------------------------------------
   world.ledge(38.4, 46.6, 3.4, 1.5, 0.6, { look: 'swan', name: 'Swan Boat' });

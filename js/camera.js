@@ -1,6 +1,8 @@
 // Chase camera: follows travel rather than spin, and stays out of buildings.
 import { PerspectiveCamera, Vector3 } from '../vendor/three.module.min.js';
+import { World } from './world.js';
 
+const EASE = 0.5; // how far under a roof the camera starts to slow down
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -51,6 +53,7 @@ export class ChaseCamera {
     this.vert = new Glide(); // 1 over a quarter pipe
     this.boom = new Glide(5);
     this.nudge = new Glide(); // up off the floor, or down from the ceiling
+    this.lid = new Glide(); // how high it may go
     this.fov = new Glide(60);
     this.hold = 20; // how tightly it follows the heading
     this.shake = 0;
@@ -80,6 +83,7 @@ export class ChaseCamera {
     const { pos, quat } = sk.view;
     ['x', 'y', 'z'].forEach((k) => this.track[k].set(pos[k]));
     this.yaw.set(2 * Math.atan2(quat.y, quat.w));
+    this.lid.set(pos.y + 8);
     for (let i = 0; i < 40; i += 1) this.update(sk, 0.05);
   }
 
@@ -149,15 +153,23 @@ export class ChaseCamera {
     const floor = this.world.sample(x, z, this.hit).h;
     let nudge = floor < target.y + 3 ? Math.max(0, floor + 0.95 - y) : 0;
     this.room = this.world.roomAt(target.x, target.z);
-    if (this.room && !this.room.open) nudge = Math.min(nudge, this.room.ceil - 0.3 - y);
-    this.nudge.to(nudge, 16, dt);
+    if (this.room && !this.room.open) nudge = Math.min(nudge, World.roofAt(this.room, x, z) - 0.3 - y);
+    // The camera has a roof of its own, with ribs under it if it is a vault, and
+    // the spring is late on a fast climb: it eases up against that rather than come
+    // out on top. Out from under a low one it takes its time to rise. Doorways and
+    // low things in a tall room do not count.
+    const here = this.world.rooms.find((r) => r.id !== 'door' && r.id !== 'low' && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+    const roof = here && !here.open ? World.roofAt(here, x, z) - (here.arch ? 0.45 : 0.1) : Infinity;
+    const lid = this.lid.to(Math.min(roof, y + 8, this.lid.goal + 4 * dt), 30, dt) - y;
+    let raise = this.nudge.to(Math.min(nudge, lid - 0.2), 16, dt);
+    if (raise > lid - EASE) raise = lid - EASE * Math.exp((lid - raise) / EASE - 1);
 
     this.shake = damp(this.shake, 0, 7, dt);
     this.time += dt;
     const jolt = this.calm ? 0 : this.jolt.to(this.shake, 40, dt) * 0.04;
     camera.position.set(
       x + Math.sin(this.time * 47) * jolt,
-      y + this.nudge.x + Math.sin(this.time * 41) * jolt,
+      y + raise + Math.sin(this.time * 41) * jolt,
       z + Math.sin(this.time * 53) * jolt,
     );
     this.want.set(target.x + sin * 1.1 * size, target.y + lift + (1 - k) * 0.15, target.z + cos * 1.1 * size);
