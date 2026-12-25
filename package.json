@@ -1,6 +1,7 @@
 {
   "name": "gator-skater",
   "version": "1.0.0",
+  "author": "jayrosen-design (https://github.com/jayrosen-design)",
   "private": true,
   "type": "module",
   "scripts": {

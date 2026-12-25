@@ -4,7 +4,33 @@
 
 A small 3D skateboarding game for the browser, in the spirit of Tony Hawk's Pro Skater. You are an alligator lying belly-down on a skateboard, loose in eight compressed corners of the University of Florida and Gainesville. Or you are one of ten other locals, or a gator you put together yourself.
 
-It is an unofficial fan game, not affiliated with or endorsed by the University of Florida.
+Made by [jayrosen-design](https://github.com/jayrosen-design). It is an unofficial fan game, not affiliated with or endorsed by the University of Florida.
+
+## Trailers
+
+One minute each, filmed in the game and cut to its own songs. These are silent previews: click one for the whole trailer, with sound.
+
+| [![Everybody Rides: the skaters jump in the garage, then a gator tries on new heads and arms](docs/trailer-everybody-rides.webp)](video/everybody-rides.mp4) | [![From the Lake: the gator bites a skateboard out of Lake Alice](docs/trailer-from-the-lake.webp)](video/trailer.mp4) |
+| :---: | :---: |
+| **[Everybody Rides](video/everybody-rides.mp4)**<br>The other skaters, and how to build your own | **[From the Lake](video/trailer.mp4)**<br>How the gator got a skateboard |
+| [![One Shot Left: the gator flips over the bowl at Possum Creek](docs/trailer-one-shot-left.webp)](video/one-shot-left.mp4) | [![Overdue: the gator jumps a cyclist and scatters a stack of library books](docs/trailer-overdue.webp)](video/overdue.mp4) |
+| **[One Shot Left](video/one-shot-left.mp4)**<br>Jam night at Possum Creek | **[Overdue](video/overdue.mp4)**<br>A bad day for the library |
+
+*Everybody Rides* shows the levels as they are now, the other three as they were before the latest rebuild.
+
+## Screenshots
+
+One from each of the eight places, during a run.
+
+| ![The gator grabs its board in the air above the library stairs, with Century Tower ahead](docs/play-library.webp) | ![Tiny, the biggest gator, flies between the goalposts at the stadium](docs/play-stadium.webp) |
+| :---: | :---: |
+| **Library West.** Off the top of the stairs | **The Swamp.** Tiny, over the crossbar |
+| ![The gator grinds a limb of the Norman oak while two students shout](docs/play-norman.webp) | ![Shell Shock the turtle grinds a fallen cypress across Lake Alice](docs/play-lake.webp) |
+| **Norman Hall.** Down a limb of the Norman oak | **Lake Alice.** Shell Shock on the Fallen Cypress |
+| ![The gator jumps through the jaws of a megalodon](docs/play-museum.webp) | ![Iggy the iguana grinds a root above a green pool in the sewers](docs/play-sewers.webp) |
+| **Florida Museum.** Into the jaws | **The Sewers.** Iggy on the Big Root |
+| ![Awesome Possum grinds a fallen pine across the pond, with the old depot ahead](docs/play-depot.webp) | ![The gator leaves the ramp in front of a full grandstand and the jam's scoreboard](docs/play-jam.webp) |
+| **Depot Park.** Awesome Possum on the Fallen Pine | **Possum Creek.** Jam night, in front of the stands |
 
 ## Run it
 
@@ -14,14 +40,6 @@ There is no build step. Serve the folder with any static server and open `index.
 npm start        # http-server on port 8080
 npm test         # physics, layout and reachability checks in Node
 ```
-
-## Trailers
-
-One minute each, filmed in the game and cut to its own songs. *Everybody Rides* shows the levels as they are now, the other three as they were before the latest rebuild. Click a picture for the video.
-
-| [![Eleven skaters jump at once in the garage](video/everybody-rides.webp)](video/everybody-rides.mp4) | [![The gator bites a skateboard out of Lake Alice](video/trailer.webp)](video/trailer.mp4) | [![The gator over the bowl at Possum Creek](video/one-shot-left.webp)](video/one-shot-left.mp4) | [![The gator scatters a stack of library books](video/overdue.webp)](video/overdue.mp4) |
-| --- | --- | --- | --- |
-| **Everybody Rides.** The other skaters, and how to build your own. | **From the Lake.** How the gator got a skateboard. | **One Shot Left.** Jam night at Possum Creek. | **Overdue.** A bad day for the library. |
 
 ## How a run plays
 
@@ -138,6 +156,8 @@ The gator catcher patrols every timed run except the skate jam. Keep your speed 
 | Break the snare | Tap Space or any trick key | Tap any trick button | Tap the red button |
 | Pause | Esc or P | Start | Pause button |
 
+![On a phone: a thumb stick on the left, and Ollie, Flip, Grab and Grind on the right](docs/play-phone.webp)
+
 Holding a direction with flip, grab or grind changes the trick. The gator kicks itself along; push up to kick harder. Pull down to brake, turning or not: it stays stopped until you steer, push up or jump. Steer all the way over and its tail digs in for a tighter turn. Brake while turning at speed to slide round. Ollie pressed just before landing still counts. Let go of a spin late and the gator still squares itself up as it comes down. Land lined up with the way you are travelling for a little extra speed; land crooked and you lose some. After a fall, press Ollie to get up sooner.
 
 ## How it is built
@@ -232,6 +252,6 @@ The physics takes the same small steps whatever the screen does, so a phone and 
 - `js/main.js`: start-up, the frame loop and the resolution scaler.
 - `css/`: the interface. `css/textures.css` and `img/` are generated by `tools/`, from the game's own renders.
 - `video/`: four one-minute trailers, filmed in the game and cut to its own songs: `everybody-rides` (the skaters and Create a Gator Skater), `trailer` (how the gator got a skateboard, Lake Alice), `one-shot-left` (jam night, Possum Creek) and `overdue` (a bad day for the library).
-- `docs/`: the pictures in this README that the game itself does not use.
+- `docs/`: the pictures in this README that the game itself does not use, and the moving previews of the trailers.
 - `tests/`: the skater, every playable character and part, the camera, and for every level: button mashing, whether each item and hard spot can be reached, whether anybody rolls into water without jumping, and whether the crowd stays unharmed; and that everything the game reports has a sound. The world, skater, crowd and officer have no rendering in them, so all of it runs in Node.
 - `vendor/`: three.js 0.187.0 (MIT), minified.
