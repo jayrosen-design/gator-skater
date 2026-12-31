@@ -910,6 +910,8 @@ export function hideMaterial(eye, { iris = [[0.66, 0.42, 0.05], [0.24, 0.25, 0.0
           float big = max(dot(t1, t1), dot(b1, b1));
           normal = normalize(normal + (t1 * slope.x + b1 * slope.y) * (big == 0.0 ? 0.0 : inversesqrt(big)));
         }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        if (!eyeball) reflectedLight.directDiffuse += seep(normal, geometryViewDir, vec3(0.2, 0.22, 0.07), slight(normalize(vNormal), vViewPosition)) * diffuseColor.rgb * RECIPROCAL_PI;`)
       // Wet back: the sky catches every edge of it, so the gator always stands
       // out. And whatever the light, there is a spark in each eye.
       .replace('#include <opaque_fragment>', `

@@ -387,6 +387,8 @@ export const campus = {
     ...planting('azalea', [35.6, 45.7], [36.8, 45.7], 1.1),
   ],
   dress,
+  mirror: [0],
+  damp: [0.85, 0.355], // what is left of an afternoon shower
   landmarks: ['libraryWest', 'smathers', 'auditorium', 'tower', 'marston', 'turlington', 'peabody', 'leigh', 'porch', 'parapet', 'returns',
     'parasol', 'dock', 'crates', 'sundial', 'catalogue', 'buffet', 'picnic', 'easel', 'cellar', 'kiosk', 'pallets', 'hoarding', 'container',
     'cases', 'piano', 'bell', 'club'],

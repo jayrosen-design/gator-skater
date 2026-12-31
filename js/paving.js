@@ -1,10 +1,12 @@
 // The ground: which kind of paving lies where, how far it is to its edge, and
 // the shader that lays it unit by unit, with a border course along that edge.
 import {
-  CanvasTexture, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, SRGBColorSpace, Vector3,
+  CanvasTexture, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, Vector3,
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
 import { average, BONDS, ink } from './masonry.js';
+import { MIRROR } from './mirror.js';
+import { relief } from './relief.js';
 
 const FIELD = 150; // metres covered by the ground masks
 const FLUSH = new Set(['none', 'ground', 'bleachers']); // no contact shadow
@@ -14,34 +16,34 @@ const FLUSH = new Set(['none', 'ground', 'bleachers']); // no contact shadow
 // `tones`: two that share most of it, an odd one, and the joint.
 const GROUND = {
   CONC: {
-    size: [1.5, 1.5], joint: 0.014, border: [0, 0], tilt: 0.012, tones: [[188, 181, 166], [176, 170, 157], [201, 194, 178], [92, 86, 76]],
+    size: [1.5, 1.5], joint: 0.014, rough: 0.86, border: [0, 0], tilt: 0.012, tones: [[188, 181, 166], [176, 170, 157], [201, 194, 178], [92, 86, 76]],
   },
   BRICK: {
-    size: [0.2, 0.1], joint: 0.008, border: [0.1, 0.2], tilt: 0.05, tones: [[148, 98, 78], [132, 86, 71], [168, 122, 98], [96, 84, 68]],
+    size: [0.2, 0.1], joint: 0.008, rough: 0.88, border: [0.1, 0.2], tilt: 0.05, tones: [[148, 98, 78], [132, 86, 71], [168, 122, 98], [96, 84, 68]],
   },
   HERRING: {
-    size: [0.2, 0.1], joint: 0.007, border: [0.1, 0.2], tilt: 0.04, tones: [[158, 88, 60], [142, 76, 54], [178, 112, 78], [108, 94, 74]],
+    size: [0.2, 0.1], joint: 0.007, rough: 0.86, border: [0.1, 0.2], tilt: 0.04, tones: [[158, 88, 60], [142, 76, 54], [178, 112, 78], [108, 94, 74]],
   },
   BASKET: {
-    size: [0.2, 0.1], joint: 0.009, border: [0.1, 0.2], tilt: 0.05, tones: [[174, 130, 98], [160, 114, 86], [190, 152, 120], [112, 100, 80]],
+    size: [0.2, 0.1], joint: 0.009, rough: 0.88, border: [0.1, 0.2], tilt: 0.05, tones: [[174, 130, 98], [160, 114, 86], [190, 152, 120], [112, 100, 80]],
   },
   STREET: {
-    size: [0.23, 0.1], joint: 0.014, border: [0.23, 0.12], tilt: 0.13, tones: [[102, 68, 60], [86, 60, 56], [126, 84, 66], [66, 60, 50]],
+    size: [0.23, 0.1], joint: 0.014, rough: 0.82, border: [0.23, 0.12], tilt: 0.13, tones: [[102, 68, 60], [86, 60, 56], [126, 84, 66], [66, 60, 50]],
   },
   SLAB: {
-    size: [1.2, 0.9], joint: 0.012, border: [0.9, 0.35], tilt: 0.014, tones: [[192, 183, 164], [181, 172, 153], [168, 162, 148], [98, 91, 74]],
+    size: [1.2, 0.9], joint: 0.012, rough: 0.74, border: [0.9, 0.35], tilt: 0.014, tones: [[192, 183, 164], [181, 172, 153], [168, 162, 148], [98, 91, 74]],
   },
   SETTS: {
-    size: [0.12, 0.1], joint: 0.013, border: [0.24, 0.14], tilt: 0.07, tones: [[130, 126, 120], [118, 115, 111], [146, 136, 123], [90, 84, 72]],
+    size: [0.12, 0.1], joint: 0.013, rough: 0.7, border: [0.24, 0.14], tilt: 0.07, tones: [[130, 126, 120], [118, 115, 111], [146, 136, 123], [90, 84, 72]],
   },
   TAR: {
-    size: [1, 1], joint: 0, border: [1.8, 0.3], tilt: 0, tones: [[74, 72, 70], [66, 64, 63], [82, 79, 75], [40, 38, 37]],
+    size: [1, 1], joint: 0, rough: 0.84, border: [1.8, 0.3], tilt: 0, tones: [[74, 72, 70], [66, 64, 63], [82, 79, 75], [40, 38, 37]],
   },
   SHELL: {
-    size: [1, 1], joint: 0, border: [0, 0], tilt: 0, tones: [[182, 166, 134], [166, 148, 116], [208, 198, 174], [120, 100, 72]],
+    size: [1, 1], joint: 0, rough: 0.96, border: [0, 0], tilt: 0, tones: [[182, 166, 134], [166, 148, 116], [208, 198, 174], [120, 100, 72]],
   },
   TILE: {
-    size: [0.3, 0.3], joint: 0.005, border: [0.15, 0.15], tilt: 0.02, tones: [[196, 184, 158], [186, 174, 150], [200, 190, 168], [98, 88, 74]],
+    size: [0.3, 0.3], joint: 0.005, rough: 0.26, border: [0.15, 0.15], tilt: 0.02, tones: [[196, 184, 158], [186, 174, 150], [200, 190, 168], [98, 88, 74]],
   },
 };
 const KINDS = Object.keys(GROUND);
@@ -402,12 +404,13 @@ const LAY = `
     }
   }`;
 
-export function buildGround(map, world, tex, scene, high, sheen) {
+export function buildGround(map, world, tex, scene, high, sheen, mirror) {
   const mask = paintMask(map, world, high ? 2048 : 1024);
   if (!worked.has(map)) worked.set(map, paintKinds(map));
   const kinds = field(worked.get(map), EDGE_SIZE);
   const decals = map.paint ? paintDecals(map, high ? 4096 : 2048) : null;
-  const material = new MeshLambertMaterial();
+  const material = high ? new MeshStandardMaterial() : new MeshLambertMaterial(); // only the first has a shine
+  const fine = !!relief.value;
   const rows = Object.entries(GROUND);
   const list = (type, items) => `${type}[](${items.join(', ')})`;
   material.onBeforeCompile = (shader) => {
@@ -419,19 +422,23 @@ export function buildGround(map, world, tex, scene, high, sheen) {
       tWear: { value: tex.wear },
       tLitter: { value: tex.litter },
       shed: { value: map.litter ?? 1 },
-      damp: { value: map.damp ?? 0 },
+      damp: { value: map.damp ?? [0, 0] },
+      tRelief: relief,
       // A map may tint any kind: `tones: { BRICK: [1.1, 0.9, 0.8] }`.
       tint: { value: KINDS.map((k) => new Vector3(...(map.tones?.[k] || [1, 1, 1]))) },
       sheen: { value: new Vector3(...sheen) },
-    });
+    }, mirror && mirror.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vGround;
-        uniform sampler2D tMask, tKinds, tGrass, tDecals, tWear, tLitter;
-        uniform float shed, damp;
+        uniform sampler2D tMask, tKinds, tGrass, tDecals, tWear, tLitter, tRelief;
+        uniform float shed;
+        uniform vec2 damp; // how full the puddles are, and how many
+        ${mirror ? MIRROR : ''}
+        const float ROUGH[${KINDS.length}] = ${list('float', rows.map(([, k]) => k.rough.toFixed(2)))};
         uniform vec3 sheen, tint[${KINDS.length}];
         const vec4 UNIT[${KINDS.length}] = ${list('vec4', rows.map(([, k]) => `vec4(${[...k.size, k.joint, k.tilt].map((v) => v.toFixed(3))})`))};
         const vec2 BORDER[${KINDS.length}] = ${list('vec2', rows.map(([, k]) => `vec2(${k.border.map((v) => v.toFixed(3))})`))};
@@ -609,8 +616,12 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         fallen *= shed * open * smoothstep(0.42, 0.62, near.b * 0.45 + far.r * 0.35 + (1.0 - mask.b) * 0.7)${decals ? ' * (1.0 - 0.6 * laid)' : ''};
         ground = ground * (1.0 - fallen.a) + fallen.rgb;
         // Puddles after rain, or where a pipe drips.
-        float puddle = damp * (1.0 - lawn) * smoothstep(0.49, 0.4, far.r * 0.7 + near.r * 0.3);
-        ground *= 1.0 - 0.62 * puddle;
+        float dip = far.r * 0.7 + near.r * 0.3 + (grit.r - 0.5) * 0.02;
+        float puddle = damp.x * (1.0 - lawn) * smoothstep(damp.y + 0.008, damp.y - 0.014, dip);
+        float wet = max(puddle, damp.x * (1.0 - lawn) * smoothstep(damp.y + 0.05, damp.y, dip));
+        ground *= 1.0 - 0.36 * wet - 0.1 * puddle;
+        ${fine ? `vec4 fine = texture2D(tRelief, ${is('CONC')} ? comb * 3.6 : w / 0.7);
+        ground *= mix(${is('TILE')} ? 0.93 + 0.14 * fine.b : ${is('CONC')} ? 0.87 + 0.26 * fine.b : 0.72 + 0.56 * fine.b, 1.0, max(lawn, puddle));` : ''}
         diffuseColor.rgb = ground * mix(0.32, 1.0, mask.b);`)
       .replace('#include <normal_fragment_maps>', `
         // Every unit sits a little out of true, and drops away into its joints.
@@ -619,12 +630,32 @@ export function buildGround(map, world, tex, scene, high, sheen) {
         if (${is('SETTS')}) lip += (at / size - 0.5) * 0.4 * crisp;
         lip += (r.xy - 0.5) * 2.0 * unit.w * crisp;
         vec2 lean = (ax * lip.x + ay * lip.y) * (1.0 - smoothstep(0.35, 0.65, lawn))${decals ? ' * (1.0 - decal.a)' : ''} + (blades.gr - blades.rg) * lawn * 3.0;
+        ${fine ? `lean += (fine.rg - 0.502) * (1.0 - lawn) * (loose && !edged ? 1.3 : ${is('TILE')} ? 0.05 : ${is('CONC')} ? 0.45 : 0.8);
+        lean += (vec2(grit.r, texture2D(tWear, comb / 0.87 + 0.37).r) - 0.5) * 0.5 * (1.0 - lawn) * (${is('TILE')} ? 0.0 : 1.0) * (1.0 - smoothstep(0.004, 0.03, max(foot.x, foot.y)));` : ''}
         lean *= 1.0 - puddle;
         normal = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);`)
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = mix(ROUGH[kind], 1.0, lawn);
+        ${decals ? `if (!(${is('TILE')})) roughnessFactor = mix(roughnessFactor, 0.62 + 0.3 * chips, laid);` : ''}
+        // Wheels and shoes polish; dirt and moss in the joints do not shine at all.
+        ${fine ? `roughnessFactor *= 1.0 + (fine.a - 0.5) * 0.5;` : ''}
+        roughnessFactor = mix(1.0, roughnessFactor * (1.0 - 0.3 * near.g * mask.g), max(cover, laid));
+        roughnessFactor = mix(roughnessFactor, 0.32, wet * (1.0 - lawn));
+        roughnessFactor = clamp(mix(roughnessFactor, 0.05, puddle), 0.05, 1.0);`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= 1.0 - 0.75 * lawn; // blades hide each other's shine
+        material.specularColorBlended *= 1.0 - 0.75 * lawn;`)
       .replace('#include <opaque_fragment>', `
         float shine = puddle;
-        if (${is('TILE')}) shine = max(shine, 0.35 * cover * (1.0 - lawn)${decals ? ' * (1.0 - decal.a)' : ''});
-        outgoingLight = mix(outgoingLight, sheen, shine * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0));
+        bool glazed = ${is('TILE')};
+        if (glazed) shine = max(shine, 0.6 * max(cover, laid) * (1.0 - lawn));
+        // The world upside down where there is time for it; failing that, the sky,
+        // which a dark puddle only gives back in part.
+        vec3 seen = glazed ? sheen : sheen * 0.55;
+        ${mirror ? `if (mirror.z > 0.5) seen = mirrored(lean * (glazed ? 0.12 : 0.03), glazed ? 1.6 + 2.0 * near.b : 0.4);
+        else if (!glazed) shine = 0.0; // the shine of the sky all round will do
+        outgoingLight -= reflectedLight.indirectSpecular * shine;` : ''}
+        outgoingLight = mix(outgoingLight, seen, shine * (0.05 + 0.95 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0)));
         #include <opaque_fragment>`);
   };
   // One sheet for the whole world, or several at the heights a map asks for.
@@ -635,5 +666,6 @@ export function buildGround(map, world, tex, scene, high, sheen) {
   const mesh = new Mesh(sheets.geometry(), material);
   mesh.receiveShadow = true;
   scene.add(mesh);
+  if (mirror && !mirror.add(mesh, 0)) mirror.hidden.push(mesh);
   return [mask, kinds, decals].filter(Boolean);
 }

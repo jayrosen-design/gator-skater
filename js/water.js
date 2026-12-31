@@ -4,6 +4,7 @@ import {
 } from '../vendor/three.module.min.js';
 import { Batch } from './batch.js';
 import { place } from './buildings.js';
+import { MIRROR } from './mirror.js';
 import { mulberry, rippleTexture } from './textures.js';
 
 // Whether a point lies inside a shoreline, given as a ring of [x, z].
@@ -19,33 +20,42 @@ export const within = (shore) => (x, z) => {
 
 // A sheet of moving water: `down` is its colour seen from above, `across` that
 // of the sky in it. Left to the environment map alone it would mirror the haze.
-// Close to the horizon it mirrors `bank`, a dark and uneven line of trees.
+// Close to the horizon it mirrors `bank`, a dark and uneven line of trees. Where
+// the level has a real mirror at this height, that is what it shows instead.
 export function surface(kit, {
   x, z, w, d, y, down, across, bank = [0.045, 0.055, 0.035],
 }) {
+  const mirror = kit.mirror && kit.mirror.heights.includes(y) ? kit.mirror : null;
   const ripples = kit.own(rippleTexture());
   ripples.repeat.set(w / 7, d / 4.75);
   const material = new MeshStandardMaterial({
     color: 0x1f4d4a, roughness: 0.09, envMapIntensity: 1.15, normalMap: ripples, normalScale: new Vector2(0.3, 0.3),
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { down: { value: new Vector3(...down) }, across: { value: new Vector3(...across) }, bank: { value: new Vector3(...bank) } });
-    shader.fragmentShader = `uniform vec3 down, across, bank;\n${shader.fragmentShader.replace('#include <opaque_fragment>', `
+    Object.assign(shader.uniforms, { down: { value: new Vector3(...down) }, across: { value: new Vector3(...across) }, bank: { value: new Vector3(...bank) } }, mirror && mirror.uniforms);
+    shader.fragmentShader = `uniform vec3 down, across, bank;\n${mirror ? MIRROR : ''}\n${shader.fragmentShader.replace('#include <opaque_fragment>', `
       float slant = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.6);
-      vec3 mirror = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz;
-      float round = atan(mirror.z, mirror.x);
+      vec3 off = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz;
+      float round = atan(off.z, off.x);
       float trees = 0.3 + 0.07 * sin(round * 11.0) + 0.05 * sin(round * 27.0 + 1.0) + 0.03 * sin(round * 71.0);
-      vec3 mirrored = mix(across * (1.25 - 0.5 * mirror.y), bank, smoothstep(trees + 0.07, trees - 0.07, mirror.y));
-      outgoingLight = mix(down, mirrored, slant)
+      vec3 above = mix(across * (1.25 - 0.5 * off.y), bank, smoothstep(trees + 0.07, trees - 0.07, off.y));
+      ${mirror ? `if (mirror.z > 0.5) {
+        vec3 tip = (vec4(normal, 0.0) * viewMatrix).xyz;
+        float away = length(vViewPosition);
+        above = mirrored(vec2(tip.x, tip.z) * vec2(0.22, 0.4) / (1.0 + away * 0.03), clamp(away * 0.02, 0.0, 1.2));
+        slant = 0.04 + 0.96 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.4);
+      }` : ''}
+      outgoingLight = mix(down, above, slant)
         + reflectedLight.directSpecular * 0.8 + reflectedLight.indirectSpecular * 0.3 + reflectedLight.directDiffuse * 0.25;
       #include <opaque_fragment>`)}`;
   };
-  material.customProgramCacheKey = () => 'water';
+  material.customProgramCacheKey = () => `water-${!!mirror}`;
   const mesh = new Mesh(new PlaneGeometry(w, d), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
   kit.scene.add(mesh);
+  if (mirror) mirror.add(mesh, y);
   kit.tick((time) => ripples.offset.set(time * 0.012, time * 0.007));
 }
 

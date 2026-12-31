@@ -753,6 +753,9 @@ const weave = (shader) => {
         vec3 slope = vec3(tress(vPlace + e.xyy), tress(vPlace + e.yxy), tress(vPlace + e.yyx)) - strand;
         normal = normalize(normal - (viewMatrix * vec4(slope, 0.0)).xyz * (vBrow.a > 1.5 ? 1.0 : 0.5));
       }`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (skinned) reflectedLight.directDiffuse += seep(normal, geometryViewDir, vec3(0.42, 0.15, 0.08), slight(normalize(vNormal), vViewPosition)) * diffuseColor.rgb * RECIPROCAL_PI;
+      else if (haired) reflectedLight.directDiffuse += seep(normal, geometryViewDir, vec3(0.3, 0.2, 0.12), 0.6) * diffuseColor.rgb * RECIPROCAL_PI;`)
     .replace('#include <opaque_fragment>', `
       float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
       outgoingLight += (diffuseColor.rgb + 0.02) * rim * (0.35 + cloth * 0.4);

@@ -620,6 +620,7 @@ export const museum = {
     ...planting('azalea', [42, -28], [42, 12], 1.6, 0, 0.8),
   ],
   dress,
+  mirror: [0],
   tones: { SLAB: [1.05, 1, 0.92], HERRING: [1.02, 0.95, 0.88] },
   landmarks: ['container', 'containerRamp', 'desk', 'shop', 'case', 'plinth', 'crate', 'boat', 'bed', 'falls', 'kerb', 'mound', 'canoe', 'shell', 'dock', 'fig', 'skip', 'van', 'forklift'],
   loading: 'Wiring up the mammoth',

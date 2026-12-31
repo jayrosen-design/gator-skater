@@ -1,15 +1,15 @@
 // Turns the collision world into something to look at: ground, sky, light,
 // skate obstacles, landmarks and trees.
 import {
-  BackSide, BufferGeometry, BufferAttribute, Color, DirectionalLight, DoubleSide, Fog,
-  HalfFloatType, HemisphereLight, InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
+  BufferGeometry, BufferAttribute, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Scene, Vector3,
 } from '../vendor/three.module.min.js';
 import { Batch, onEnd, place } from './batch.js';
 import { drawCeilings, drawWalls } from './interiors.js';
+import { patchLight, spread } from './light.js';
 import { chainLink, LAID, masonry } from './masonry.js';
+import { Mirror } from './mirror.js';
 import { buildGround } from './paving.js';
+import { buildSky } from './sky.js';
 import { mulberry, signTexture, STRIP } from './textures.js';
 import {
   drawTags, fadeFilm, sunHaze, weather,
@@ -31,139 +31,9 @@ const DAY = {
   high: [0.07, 0.21, 0.46], // sky overhead
   glow: [1, 0.86, 0.66],
   clouds: [[0.5, 0.54, 0.62], [1.3, 1.22, 1.08]],
+  mist: 0.13, // how much there is in the air for the sun to catch
   exposure: 1.06,
 };
-
-// Two shadow maps share one sun. The first holds the whole campus and is drawn
-// once; the second is a small, sharp one that follows the gator every frame.
-let patched = false;
-function patchSunShadows() {
-  if (patched) return;
-  patched = true;
-  const chunk = ShaderChunk.lights_fragment_begin;
-  const start = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
-  const end = chunk.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
-  if (start < 0 || end < 0) throw new Error('Unexpected three.js light shader');
-  const block = chunk.slice(start, end).replace(
-    /RE_Direct\( directLight[^;]+;/,
-    `#if ( UNROLLED_LOOP_INDEX == 0 )
-      #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
-      directionalLightShadow = directionalLightShadows[ 1 ];
-      directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ 1 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) : 1.0;
-      #endif
-      $&
-    #endif`,
-  );
-  ShaderChunk.lights_fragment_begin = chunk.slice(0, start) + block + chunk.slice(end);
-}
-
-const SKY_FRAGMENT = `
-  varying vec2 vUv;
-  uniform vec3 sun, low, high, glow, cloudDark, cloudLit;
-  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }
-  float fbm(vec2 p) {
-    float s = 0.0, a = 0.5;
-    for (int i = 0; i < 6; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
-    return s;
-  }
-  float cloud(vec2 p) { return smoothstep(0.54, 0.8, fbm(p) + 0.12 * noise(p * 0.35)); }
-  float hash3(vec3 p) { p = fract(p * vec3(123.34, 456.21, 311.7)); p += dot(p, p.yzx + 45.32); return fract((p.x + p.y) * p.z); }
-  float noise3(vec3 p) {
-    vec3 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    vec2 o = vec2(0.0, 1.0);
-    vec4 a = mix(vec4(hash3(i), hash3(i + o.xyx), hash3(i + o.xxy), hash3(i + o.xyy)), vec4(hash3(i + o.yxx), hash3(i + o.yyx), hash3(i + o.yxy), hash3(i + o.yyy)), f.x);
-    vec2 b = mix(a.xz, a.yw, f.y);
-    return mix(b.x, b.y, f.z);
-  }
-  // Round heads piled on round heads, as a cauliflower is.
-  float heap(vec3 p) {
-    float s = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(noise3(p) * 2.0 - 1.0)); p = p * 2.13 + 5.1; a *= 0.5; }
-    return s;
-  }
-  // How far inside an afternoon thunderhead a direction points.
-  float tower(vec3 d) {
-    vec3 way = vec3(normalize(d.xz) * 1.7, 3.0);
-    float top = 0.07 + 0.3 * smoothstep(0.42, 0.78, noise3(way)) + 0.05 * noise3(way * 3.0);
-    return top + (0.62 - heap(d * 7.0)) * 0.26 - d.y;
-  }
-  void main() {
-    float phi = vUv.x * 6.2831853, theta = (1.0 - vUv.y) * 3.14159265;
-    vec3 d = vec3(-cos(phi) * sin(theta), cos(theta), sin(phi) * sin(theta));
-    float up = max(d.y, 0.0);
-    float toSun = max(dot(d, sun), 0.0);
-    vec3 col = mix(low, high, pow(up, 0.52));
-    col = mix(col, glow, pow(toSun, 5.0) * 0.4 * (1.0 - up * 0.5));
-    col += glow * (pow(toSun, 60.0) * 0.5 + pow(toSun, 900.0) * 7.0);
-    if (d.y > 0.015) {
-      vec2 p = d.xz / (d.y + 0.16) * 1.55 + vec2(4.3, 1.7);
-      float c = cloud(p);
-      float lit = clamp(c - cloud(p + sun.xz * 0.16) + 0.62, 0.0, 1.0);
-      vec3 body = mix(cloudDark, cloudLit, lit);
-      col = mix(col, body, c * smoothstep(0.015, 0.16, d.y) * 0.85);
-      float t = tower(d);
-      float inside = smoothstep(0.0, 0.018, t);
-      if (inside > 0.0) {
-        float shade = clamp(0.5 + (tower(d) - tower(normalize(d + sun * 0.05)) + 0.02) * 7.0 + d.y * 1.1, 0.0, 1.0);
-        vec3 pile = mix(cloudDark, cloudLit, shade);
-        col = mix(col, mix(low, pile, smoothstep(0.0, 0.13, d.y) * 0.9), inside * smoothstep(0.02, 0.09, d.y));
-      }
-    }
-    col = mix(col, low * vec3(0.45, 0.45, 0.31), smoothstep(0.0, -0.08, d.y));
-    gl_FragColor = vec4(col, 1.0);
-  }`;
-
-function buildSky(renderer, scene, mood) {
-  const target = new WebGLRenderTarget(2048, 1024, {
-    type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false,
-  });
-  const paint = new ShaderMaterial({
-    uniforms: {
-      sun: { value: mood.sun },
-      low: { value: new Vector3(...mood.low) },
-      high: { value: new Vector3(...mood.high) },
-      glow: { value: new Vector3(...mood.glow) },
-      cloudDark: { value: new Vector3(...mood.clouds[0]) },
-      cloudLit: { value: new Vector3(...mood.clouds[1]) },
-    },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: SKY_FRAGMENT,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const quad = new Mesh(new PlaneGeometry(2, 2), paint);
-  quad.frustumCulled = false;
-  const canvasScene = new Scene();
-  canvasScene.add(quad);
-  renderer.setRenderTarget(target);
-  renderer.render(canvasScene, new OrthographicCamera(-1, 1, 1, -1, 0, 1));
-  renderer.setRenderTarget(null);
-  quad.geometry.dispose();
-  paint.dispose();
-
-  const dome = new Mesh(
-    new SphereGeometry(600, 32, 20),
-    new MeshBasicMaterial({
-      map: target.texture, side: BackSide, fog: false, depthWrite: false,
-    }),
-  );
-  dome.renderOrder = -1;
-  const envScene = new Scene();
-  envScene.add(dome.clone());
-  const pmrem = new PMREMGenerator(renderer);
-  const env = pmrem.fromScene(envScene, 0, 1, 1000);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.5;
-  pmrem.dispose();
-  scene.add(dome);
-  return { dome, targets: [target, env] };
-}
 
 // Cards are lit by their stored normals on both sides, or half would go black.
 // `sway` is how far, in metres, a breeze moves the tips.
@@ -183,7 +53,8 @@ const twoSided = (material, sway = 0) => {
           }`);
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += glowing(normal, geometryViewDir, diffuseColor.rgb) * RECIPROCAL_PI;');
   };
   material.customProgramCacheKey = () => `leafy-${sway}`;
   return material;
@@ -828,10 +699,12 @@ function plantGrass(world, scene, high) {
   while (n < open + fringe) grow(lawn.x0 + rand() * (lawn.x1 - lawn.x0), lawn.z0 + rand() * (lawn.z1 - lawn.z0), 0.7 + rand() * 0.8);
   mesh.receiveShadow = true;
   scene.add(mesh);
+  return mesh;
 }
 
 function buildLights(scene, high, mood) {
-  scene.add(new HemisphereLight(mood.above, mood.below, mood.ambient));
+  const around = new HemisphereLight(mood.above, mood.below, mood.ambient);
+  scene.add(around);
   const sun = new DirectionalLight(mood.light, mood.strength);
   sun.position.copy(mood.sun).multiplyScalar(140);
   sun.castShadow = true;
@@ -841,7 +714,7 @@ function buildLights(scene, high, mood) {
   });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = high ? 0.05 : 0.09;
-  sun.shadow.radius = high ? 2 : 1.4;
+  sun.shadow.radius = high ? spread(sun.shadow) : 1.4;
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
   scene.add(sun, sun.target);
@@ -854,9 +727,9 @@ function buildLights(scene, high, mood) {
   });
   spot.shadow.bias = -0.0015;
   spot.shadow.normalBias = 0.015;
-  spot.shadow.radius = 1.5;
+  spot.shadow.radius = high ? spread(spot.shadow) : 1.5;
   scene.add(spot, spot.target);
-  return { sun, spot };
+  return { sun, spot, around };
 }
 
 // Every material there is, and the metres one step of its texture coordinates covers.
@@ -919,18 +792,22 @@ const pause = () => new Promise((resolve) => {
 // Builds everything there is to see of a map. Hands back control now and then
 // so that a loading bar can move.
 export async function buildScene(map, world, tex, renderer, high, onProgress = () => {}) {
-  patchSunShadows();
+  patchLight(high);
   fadeFilm();
   sunHaze();
   const mood = { ...DAY, ...map.mood };
   mood.sun = new Vector3(...mood.sun).normalize();
   const scene = new Scene();
   scene.fog = new Fog(new Color(mood.haze), ...mood.fog);
-  const { dome, targets } = buildSky(renderer, scene, mood);
+  const { dome, targets } = await buildSky(renderer, scene, mood, high, pause);
   const lights = buildLights(scene, high, mood);
   onProgress(0.2);
   await pause();
-  const owned = [...targets, ...buildGround(map, world, tex, scene, high, mood.low)];
+  // `mirror` is how high whatever shines in a level lies: its water, its floor,
+  // or first the one and then the other.
+  const mirror = high && map.mirror ? new Mirror(map.mirror) : null;
+  const owned = [...targets, ...buildGround(map, world, tex, scene, high, mood.sheen || mood.low, mirror)];
+  if (mirror) owned.push(mirror);
   onProgress(0.5);
   await pause();
 
@@ -943,6 +820,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
     scene,
     tex,
     high,
+    mirror,
     world,
     skins, // the materials themselves, for a batch of a map's own
     // A textured rectangle on whatever `place` last faced.
@@ -1010,7 +888,10 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
   const tags = drawTags(world, tex.tags, skip);
   if (tags) kit.add(tags, { shadow: false }).receiveShadow = true;
   statics.push(...plantTrees(map, world, tex, scene, high));
-  if (world.lawn) plantGrass(world, scene, high);
+  if (world.lawn) {
+    const grass = plantGrass(world, scene, high);
+    if (mirror) mirror.hidden.push(grass); // too short to be missed
+  }
   statics.forEach((o) => {
     o.matrixAutoUpdate = false;
     o.updateMatrix();
@@ -1024,6 +905,7 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
     lights,
     dome,
     mood,
+    mirror,
     update(time, dt) {
       breeze.value = time;
       ticks.forEach((fn) => fn(time, dt));
@@ -1038,6 +920,12 @@ export async function buildScene(map, world, tex, renderer, high, onProgress = (
     followLight(p) {
       lights.spot.target.position.copy(p);
       lights.spot.position.copy(p).addScaledVector(mood.sun, 20);
+    },
+    // Shadows that blur with distance, or the cheap kind.
+    soften(on) {
+      [lights.sun, lights.spot].forEach(({ shadow }) => {
+        shadow.radius = on ? spread(shadow) : 0; // eslint-disable-line no-param-reassign
+      });
     },
     // Frees everything this map put on the graphics card.
     dispose() {

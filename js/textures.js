@@ -16,38 +16,54 @@ export const mulberry = (seed) => {
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const smooth = (t) => t * t * (3 - 2 * t);
+const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a, b, t) => a + (b - a) * t;
 
-// Tileable fractal value noise as a size × size float array in 0..1.
+// Tileable fractal gradient noise as a size × size float array in 0..1. Each layer
+// is a lattice of random slopes, which leaves neither squares nor flat spots, and
+// the sum is spread as widely as value noise would be, whatever the octaves.
 export function noiseField(size, cells, octaves, seed) {
   const out = new Float32Array(size * size);
   let amp = 1;
   let total = 0;
+  let squares = 0;
   for (let o = 0; o < octaves; o += 1) {
     const n = cells * 2 ** o;
     const rand = mulberry(seed + o * 101);
-    const grid = new Float32Array(n * n).map(rand);
+    const turn = new Float32Array(n * n).map(() => rand() * Math.PI * 2);
+    const gridX = turn.map(Math.cos);
+    const gridY = turn.map(Math.sin);
+    const along = new Float32Array(size).map((_, i) => (i * n) / size);
+    const cell = Uint16Array.from(along);
+    const past = along.map((v, i) => v - cell[i]);
+    const ease = past.map(smoother);
     for (let y = 0; y < size; y += 1) {
-      const gy = (y / size) * n;
-      const y0 = Math.floor(gy);
-      const fy = smooth(gy - y0);
-      const r0 = (y0 % n) * n;
-      const r1 = ((y0 + 1) % n) * n;
+      const v = past[y];
+      const fy = ease[y] * amp;
+      const gy = amp - fy;
+      const r0 = cell[y] * n;
+      const r1 = ((cell[y] + 1) % n) * n;
       for (let x = 0; x < size; x += 1) {
-        const gx = (x / size) * n;
-        const x0 = Math.floor(gx);
-        const fx = smooth(gx - x0);
-        const c0 = x0 % n;
-        const c1 = (x0 + 1) % n;
-        const top = mix(grid[r0 + c0], grid[r0 + c1], fx);
-        const bottom = mix(grid[r1 + c0], grid[r1 + c1], fx);
-        out[y * size + x] += mix(top, bottom, fy) * amp;
+        const u = past[x];
+        const fx = ease[x];
+        const c0 = cell[x];
+        const c1 = c0 + 1 === n ? 0 : c0 + 1;
+        const a = gridX[r0 + c0] * u + gridY[r0 + c0] * v;
+        const b = gridX[r0 + c1] * (u - 1) + gridY[r0 + c1] * v;
+        const c = gridX[r1 + c0] * u + gridY[r1 + c0] * (v - 1);
+        const d = gridX[r1 + c1] * (u - 1) + gridY[r1 + c1] * (v - 1);
+        out[y * size + x] += (a + (b - a) * fx) * gy + (c + (d - c) * fx) * fy;
       }
     }
     total += amp;
+    squares += amp * amp;
     amp *= 0.5;
   }
-  return out.map((v) => v / total);
+  let power = 0;
+  for (let i = 0; i < out.length; i += 1) power += out[i] * out[i];
+  const scale = (0.2145 * Math.sqrt(squares / (power / out.length))) / total;
+  for (let i = 0; i < out.length; i += 1) out[i] = clamp01(0.5 + out[i] * scale);
+  return out;
 }
 
 const finish = (tex, srgb) => {

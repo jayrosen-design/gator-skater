@@ -1,12 +1,12 @@
 import {
-  ACESFilmicToneMapping, Group, PCFShadowMap, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, BasicShadowMap, Group, PCFShadowMap, Vector3, WebGLRenderer,
 } from '../vendor/three.module.min.js';
 import { MAPS } from './maps/index.js';
 import { Skater } from './skater.js';
 import { makeTextures } from './textures.js';
 import { buildScene } from './scene.js';
 import { Items } from './items.js';
-import { Effects, Motes } from './effects.js';
+import { daylight, Effects, Motes } from './effects.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -25,6 +25,7 @@ import { People } from './people.js';
 import { buildPlayer, chosen } from './player.js';
 import { Riders } from './riders.js';
 import { Post } from './post.js';
+import { carve, relief } from './relief.js';
 import { Rides } from './rides.js';
 import { Studio } from './studio.js';
 import { Traffic } from './traffic.js';
@@ -37,9 +38,9 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = window.matchMedia('(pointer: coarse)').matches;
 const high = !phone && (navigator.hardwareConcurrency || 4) >= 4;
 
-const BEHIND = new Vector3(0, 0, 1); // a sun nobody will see
 const DUST = [0.62, 0.55, 0.44];
-const TURF = [0.3, 0.36, 0.14];
+const TURF = [[0.26, 0.36, 0.09], [0.42, 0.46, 0.18], [0.16, 0.25, 0.06]];
+const SOIL = [0.2, 0.15, 0.1];
 const SPARK = [[1, 0.85, 0.45], [1, 0.62, 0.2], [1, 0.95, 0.8]];
 const PAPER = [[1, 0.97, 0.88], [1, 0.72, 0.3]];
 const CONFETTI = [[0.77, 0.34, 0.43], [0.79, 0.61, 0.25], [0.54, 0.58, 0.35], [0.92, 0.86, 0.75]];
@@ -54,7 +55,7 @@ class Quality {
     this.ratio = this.max;
     this.sum = 0;
     this.count = 0;
-    this.fancy = high;
+    this.tier = high ? 3 : 0; // how much of the film look there is time for
     renderer.setPixelRatio(this.ratio);
   }
 
@@ -67,8 +68,8 @@ class Quality {
     this.sum = 0;
     this.count = 0;
     let next = this.ratio;
-    if (mean > 24 && this.fancy) {
-      this.fancy = false;
+    if (mean > 24 && this.tier) {
+      this.tier -= 1;
       return;
     }
     if (mean > 21) next = Math.max(0.6, this.ratio * 0.85);
@@ -87,7 +88,7 @@ class Game {
     this.save = new Save();
     this.items = new Items();
     this.errand = new Items(); // what a job asks you to fetch
-    this.effects = new Effects();
+    this.effects = new Effects(high);
     this.motes = new Motes(high ? 260 : 110);
     this.sk = new Skater(MAPS.campus.build());
     this.mount();
@@ -166,6 +167,7 @@ class Game {
     this.chase.world = world;
     this.stage.scene.add(this.gator.root, this.items.group, this.errand.group, this.effects.points, this.motes.points);
     this.motes.suit(this.stage.mood.air || 'dust');
+    if (this.stage.mirror) this.stage.mirror.hidden.push(this.motes.points);
     const { spots, count } = this.map.people;
     this.nav = new Nav(world);
     this.crowd = new Crowd(world, this.nav, { spots }, high ? count : Math.round(count * 0.7));
@@ -416,15 +418,25 @@ class Game {
   draw() {
     this.stage.dome.position.copy(this.chase.camera.position);
     this.renderer.toneMappingExposure = this.stage.mood.exposure * (1 + this.indoors * 0.45);
-    const { sun, glow, shafts = 0.5 } = this.stage.mood;
-    this.shoot(this.stage.scene, this.chase.camera, {
-      sun, beam: glow.map((v) => v * shafts), time: this.clock, rush: calm || this.mode === 'title' ? 0 : Math.max(0, Math.min(1, (this.sk.speed - 9) / 9)),
+    const { stage, gator } = this;
+    const { lights, mood, mirror } = stage;
+    const { tier } = this.quality;
+    const riding = this.mode !== 'title';
+    if (high) stage.soften(tier > 1);
+    daylight(lights.sun, lights.around, high);
+    if (mirror) {
+      if (tier > 2) mirror.render(this.renderer, stage.scene, this.chase.camera);
+      else mirror.off();
+    }
+    this.shoot(stage.scene, this.chase.camera, {
+      light: lights.sun, mist: mood.mist, grade: mood.grade, time: this.clock, rider: gator.root, blur: riding && !calm, rush: calm || !riding ? 0 : Math.max(0, Math.min(1, (this.sk.speed - 9) / 9)),
     });
   }
 
   // Straight to the screen, or by way of the film look.
   shoot(scene, camera, look) {
-    if (this.post && this.quality.fancy) this.post.render(scene, camera, look);
+    const { tier } = this.quality;
+    if (tier) this.post.render(scene, camera, { ...look, detail: tier });
     else this.renderer.render(scene, camera);
   }
 
@@ -438,8 +450,9 @@ class Game {
     this.clock += dt;
     this.studio.update(dt);
     this.renderer.toneMappingExposure = 1.05;
+    daylight(this.studio.key, this.studio.around, high);
     this.shoot(this.studio.scene, this.studio.camera, {
-      sun: BEHIND, beam: [0, 0, 0], time: this.clock, rush: 0,
+      light: this.studio.key, mist: 0.6, time: this.clock,
     });
   }
 
@@ -633,30 +646,39 @@ class Game {
       this.rouse(e.points * 1.5);
     }
     if (e.type === 'push') {
-      effects.emit(sk.onGrass ? 4 : 2, sk.pos, {
-        color: sk.onGrass ? TURF : DUST, spread: 1.6, up: 0.9, size: 0.09, life: 0.35, gravity: 4, alpha: 0.4,
+      if (sk.onGrass) this.turf(4, 2.4, 2.8);
+      effects.emit(2, sk.pos, {
+        color: DUST, spread: 1.2, up: 0.5, size: 0.08, life: 0.5, gravity: -0.3, alpha: 0.28,
       });
     } else if (e.type === 'land') {
       chase.shake = Math.min(1, e.impact * 0.06);
-      effects.emit(e.clean ? 16 : 6, sk.pos, {
-        color: sk.onGrass ? TURF : DUST, spread: 2.4, up: 1, size: 0.14, life: 0.4, gravity: 3, alpha: 0.5,
+      if (sk.onGrass) this.turf(e.clean ? 16 : 7, 5, 4.4);
+      effects.emit(e.clean ? 9 : 4, sk.pos, {
+        color: DUST, spread: 3.6, up: 0.5, size: 0.13, life: 0.8, gravity: -0.4, alpha: 0.45,
       });
     } else if (e.type === 'bail') {
       chase.shake = 1.4;
-      effects.emit(16, sk.pos, {
-        color: DUST, spread: 4, up: 2.4, size: 0.2, life: 0.7, gravity: 4, alpha: 0.6,
+      if (sk.onGrass) this.turf(22, 5.6, 5);
+      effects.emit(14, sk.pos, {
+        color: DUST, spread: 4.4, up: 1.4, size: 0.2, life: 1.1, gravity: -0.5, alpha: 0.42,
       });
     } else if (e.type === 'splash') {
-      effects.emit(40, sk.pos, {
-        color: WATER, spread: 4, up: 5.5, size: 0.16, life: 0.9, gravity: 11, alpha: 0.8,
+      effects.emit(70, sk.pos, {
+        kind: 'drop', color: WATER, spread: 4.4, up: 6, size: 0.028, life: 1, gravity: 10, alpha: 0.85, wide: 0.9,
+      });
+      effects.emit(8, sk.pos, {
+        color: WATER, spread: 2.4, up: 2.4, size: 0.28, life: 0.8, gravity: 3, alpha: 0.4, wide: 0.8,
+      });
+      effects.emit(3, sk.pos, {
+        kind: 'ring', color: WATER, spread: 0, up: 0, size: 1.3, life: 1.8, gravity: 0, alpha: 0.3,
       });
     } else if (e.type === 'collect') {
       effects.emit(18, e.item, {
-        color: e.item.kind === 'letter' ? CONFETTI : PAPER, spread: 4, up: 3.4, size: 0.12, life: 0.8, gravity: 5,
+        kind: 'paper', color: e.item.kind === 'letter' ? CONFETTI : PAPER, spread: 5, up: 4, size: 0.07, life: 1.6, gravity: 5, floor: sk.pos.y,
       });
     } else if (['goal', 'helped', 'free'].includes(e.type)) {
       effects.emit(60, sk.pos, {
-        color: CONFETTI, spread: 7, up: 8, size: 0.12, life: 1.4, gravity: 8,
+        kind: 'paper', color: CONFETTI, spread: 9, up: 11, size: 0.06, life: 3, gravity: 6,
       });
     }
   }
@@ -667,15 +689,28 @@ class Game {
     if (sk.mode === 'grind' && Math.random() < dt * 70) {
       const metal = ['rail', 'coping', 'beam'].includes(sk.grind.rail.kind);
       effects.emit(metal ? 3 : 1, sk.pos, metal ? {
-        color: SPARK, spread: 2.2, up: 2, size: 0.05, life: 0.35, gravity: 9, along: sk.fwd.clone().multiplyScalar(-2),
+        kind: 'spark', color: SPARK, spread: 2.6, up: 2.4, size: 0.02, life: 0.55, gravity: 11, along: sk.fwd.clone().multiplyScalar(-2.4), wide: 0.08, floor: this.sk.world.sample(sk.pos.x, sk.pos.z, {}).h,
       } : {
-        color: DUST, spread: 1, up: 0.8, size: 0.09, life: 0.35, gravity: 3, alpha: 0.6,
+        color: DUST, spread: 1, up: 0.5, size: 0.08, life: 0.5, gravity: 0.5, alpha: 0.4,
       });
     } else if (sk.mode === 'ground' && (sk.onGrass || sk.braking) && sk.speed > 4 && Math.random() < dt * 24) {
-      effects.emit(1, sk.pos, {
-        color: sk.onGrass ? TURF : DUST, spread: 1.2, up: 1.6, size: 0.08, life: 0.4, gravity: 6, alpha: 0.7,
-      });
+      if (sk.onGrass) this.turf(1, 2, 3.4);
+      else {
+        effects.emit(1, sk.pos, {
+          color: DUST, spread: 0.8, up: 0.5, size: 0.09, life: 0.7, gravity: -0.3, alpha: 0.35,
+        });
+      }
     }
+  }
+
+  // Blades of grass, and a little of what they grew in.
+  turf(count, spread, up) {
+    this.effects.emit(count, this.sk.pos, {
+      kind: 'blade', color: TURF, spread, up, size: 0.09, life: 1.1, gravity: 9, wide: 0.7,
+    });
+    this.effects.emit(Math.ceil(count / 3), this.sk.pos, {
+      color: SOIL, spread, up: up * 0.6, size: 0.05, life: 0.45, gravity: 5, alpha: 0.5,
+    });
   }
 }
 
@@ -690,11 +725,12 @@ async function boot() {
   }
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.type = high ? BasicShadowMap : PCFShadowMap; // light.js softens the first by itself
   const tex = await makeTextures((k) => {
     bar.value = k * 0.6;
   });
   tex.wear = wearMap(high ? 1024 : 512);
+  if (high) relief.value = carve(1024);
   tex.tags = await tagSheet(high ? 2048 : 1024);
   const game = new Game(renderer, tex);
   await game.load('campus');

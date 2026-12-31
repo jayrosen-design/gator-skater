@@ -291,7 +291,8 @@ export class Studio {
     this.scene.environmentIntensity = 0.55;
     this.scene.fog = new Fog(0x120e0d, 9, 34);
     this.scene.background = new Color(0x120e0d);
-    this.scene.add(new HemisphereLight(0xcfc3b6, 0x4a3a30, 0.75));
+    this.around = new HemisphereLight(0xcfc3b6, 0x4a3a30, 0.75);
+    this.scene.add(this.around);
     Object.assign(this, buildSet(game.tex));
     this.effects = new Effects();
     this.scene.add(this.set, this.effects.points);
@@ -332,6 +333,7 @@ export class Studio {
       });
       Object.assign(light.shadow, { bias: -0.0008, normalBias: 0.02, radius: 3 });
       scene.add(light, light.target);
+      if (!i) this.key = light;
     });
   }
 

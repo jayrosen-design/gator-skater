@@ -165,6 +165,7 @@ export const possum = {
   paint,
   plants: thicket,
   dress,
+  mirror: [G - 1.1], // the creek
   landmarks: ['roller', 'kicker', 'gate', 'box', 'terrace', 'snake', 'van'],
   loading: 'Playing dead',
   title: [0, G + 1.2, 9.4, 0],
@@ -183,6 +184,10 @@ export const possum = {
     high: [0.008, 0.016, 0.036],
     glow: [0.11, 0.115, 0.15],
     clouds: [[0.012, 0.017, 0.03], [0.085, 0.08, 0.095]],
+    mist: 0.09,
+    grade: {
+      shades: [-0.01, -0.002, 0.024], lights: [0.006, 0.002, -0.004], punch: 0.26, color: 1.15,
+    },
     exposure: 1.02,
   },
 };

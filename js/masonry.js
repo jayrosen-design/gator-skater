@@ -4,6 +4,7 @@
 import {
   Color, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, SRGBColorSpace,
 } from '../vendor/three.module.min.js';
+import { LEAN, relief } from './relief.js';
 
 const f = (v) => v.toFixed(4);
 // A colour as painted, for use in a shader.
@@ -157,7 +158,7 @@ export function masonry(kind, wear, metres) {
   const glazed = kind === 'tile';
   const painted = kind === 'block';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tWear: { value: wear } });
+    Object.assign(shader.uniforms, { tWear: { value: wear }, tRelief: relief });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLay;\nvarying float vUpright;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLay = vec3(uv * ${f(metres)}, position.y);\nvUpright = 1.0 - step(0.6, abs(normal.y));`);
@@ -165,8 +166,9 @@ export function masonry(kind, wear, metres) {
       .replace('#include <common>', `#include <common>
         varying vec3 vLay;
         varying float vUpright;
-        uniform sampler2D tWear;
-        ${BONDS}`)
+        uniform sampler2D tWear, tRelief;
+        ${BONDS}
+        ${LEAN}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 foot = max(abs(dFdx(vLay.xy)), abs(dFdy(vLay.xy)));
         vec4 grit = texture2D(tWear, vLay.xy / 0.83);
@@ -219,24 +221,19 @@ export function masonry(kind, wear, metres) {
         // Whole stretches come from another firing, or got more weather.
         laid *= mix(vec3(0.84, 0.86, 0.9), vec3(1.1, 1.07, 1.03), smoothstep(0.25, 0.75, far.b * 0.75 + near.b * 0.25));
         ${WEAR[kind]}
+        ${relief.value ? `vec4 fine = texture2D(tRelief, vLay.xy / 0.62 + r.xy * cover);
+        laid *= ${painted || glazed ? '0.94 + 0.12' : '0.72 + 0.56'} * fine.b;` : ''}
         diffuseColor.rgb *= laid;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(0.95, roughnessFactor${glazed ? ' + 0.25 * near.b * r.x + (1.0 - crisp) * 0.15' : ''}, cover);`)
+        roughnessFactor = mix(0.95, roughnessFactor${glazed ? ' + 0.25 * near.b * r.x + (1.0 - crisp) * 0.15' : ''}, cover)${relief.value ? ` * (1.0 + (fine.a - 0.5) * ${glazed ? '1.1' : '0.35'})` : ''};`)
       .replace('#include <normal_fragment_maps>', `
         {
-          // Lie of the surface: up the wall and along it.
-          vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
-          vec2 sx = dFdx(vLay.xy), sy = dFdy(vLay.xy);
-          vec3 up = cross(py, normal), side = cross(normal, px);
-          vec3 T = up * sx.x + side * sy.x;
-          vec3 B = up * sx.y + side * sy.y;
-          float most = max(dot(T, T), dot(B, B));
-          float k = most > 0.0 ? inversesqrt(most) : 0.0;
           vec2 lip = smoothstep(${f(w.joint * 1.5)}, ${f(w.joint * 0.3)}, e) * (1.0 - smoothstep(0.3, 1.4, foot / ${f(w.joint)}));
           vec2 lean = lip * (step(size * 0.5, at) * 2.0 - 1.0) * ${f(painted ? 0.4 : 0.7)};
           lean += (r.xy - 0.5) * ${f(w.tilt * 2)} * crisp;
           ${glazed || painted ? '' : 'lean += (grit.rb - 0.5) * 0.35 * (1.0 - smoothstep(0.004, 0.02, foot.y));'}
-          normal = normalize(normal + (T * lean.x + B * lean.y) * k);
+          ${relief.value ? `lean += (fine.rg - 0.502) * ${{ block: '0.5', tile: '0.08' }[kind] || '1.1'};` : ''}
+          normal = leaned(normal, vLay.xy, lean);
         }`);
   };
   material.customProgramCacheKey = () => `laid-${kind}`;

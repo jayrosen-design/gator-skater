@@ -8,6 +8,7 @@ import { Batch } from './batch.js';
 import {
   BONDS, ink, LAID, masonry,
 } from './masonry.js';
+import { LEAN, relief } from './relief.js';
 import { mulberry, noiseField } from './textures.js';
 
 const canvasOf = (w, h) => {
@@ -111,20 +112,32 @@ const YEARS = {
     c = mix(c, vec3(0.2, 0.095, 0.05) * (0.6 + near.b), bare);`,
 };
 const FLAT = new Set(['stone', 'concrete', 'wood']); // their texture coordinates are laid out in metres
+// How the relief lies on each: the metres one repeat of it covers, along and
+// across, how far it tilts the light, and how much duller or shinier it makes it.
+const FEEL = {
+  stone: [[0.9, 0.9], 0.55, 0.3],
+  concrete: [[0.75, 0.75], 0.5, 0.4],
+  wood: [[0.42, 3.2], 0.3, 0.35], // drawn out along the grain
+  paint: [[0.8, 0.8], 0.24, 0.6],
+  plaster: [[1.3, 1.3], 0.2, 0.2],
+  steel: [[0.5, 0.5], 0.14, 0.8],
+};
 
 // Wears a material down. `metres` is what one step of its texture coordinates covers.
 export function weather(material, kind, wear, metres) {
   if (LAID.includes(kind)) return masonry(kind, wear, metres); // bricks and tiles age in there
+  const [[along, across], tilt, streaks] = FEEL[kind];
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tWear: { value: wear } });
+    Object.assign(shader.uniforms, { tWear: { value: wear }, tRelief: relief });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nvarying vec2 vLay;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSpot = position;\nvUpright = 1.0 - step(0.6, abs(normal.y));\nvLay = uv * ${metres.toFixed(2)};`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nvarying vec2 vLay;\nuniform sampler2D tWear;\n${BONDS}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\nvarying float vUpright;\nvarying vec2 vLay;\nuniform sampler2D tWear, tRelief;\n${BONDS}\n${LEAN}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float bare = 0.0;
         float dull = 1.0;
+        ${relief.value ? 'vec2 lean;' : ''}
         {
           float upright = step(0.5, vUpright);
           vec2 lay = ${FLAT.has(kind) ? 'vLay' : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), upright)'};
@@ -136,10 +149,16 @@ export function weather(material, kind, wear, metres) {
           vec3 c = diffuseColor.rgb;
           dull = 0.8 + 0.4 * near.b - 0.2 * near.g * skated;
           ${YEARS[kind]}
+          ${relief.value ? `vec4 fine = texture2D(tRelief, lay / vec2(${along.toFixed(2)}, ${across.toFixed(2)}));
+          lean = (fine.rg - 0.502) * ${(tilt * 2).toFixed(2)} * (1.0 + bare);
+          c *= 0.82 + 0.36 * fine.b;
+          dull *= 1.0 + (fine.a - 0.5) * ${streaks.toFixed(2)} - 0.25 * near.g * skated;` : ''}
           diffuseColor.rgb = c;
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, bare) * dull;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bare * 0.9;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bare * 0.9;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${relief.value ? `normal = leaned(normal, ${FLAT.has(kind) ? 'vLay' : 'mix(vSpot.xz, vec2(vSpot.x + vSpot.z, vSpot.y), step(0.5, vUpright))'}, lean);` : ''}`);
   };
   // Materials with the same patch text would otherwise share one program.
   material.customProgramCacheKey = () => `worn-${kind}`;

@@ -235,8 +235,9 @@ export const sewers = {
   mask,
   paint,
   dress,
+  mirror: [0],
   landmarks: ['pumps', 'kerb', 'railing', 'tiled', 'mud', 'moss', 'pallets', 'fridge', 'sofa', 'main', 'spare', 'berm', 'bench', 'desk', 'shelves', 'armchair', 'swan'],
-  damp: 0, // the dress lays its own puddles, under its own drips
+  damp: [1, 0.385],
   loading: 'Holding your nose',
   title: [0, 0, 14, Math.PI],
   treeline: null,
@@ -250,7 +251,12 @@ export const sewers = {
     haze: 0x1f2a30,
     fog: [14, 110],
     air: 'firefly',
+    mist: 0.4,
+    grade: {
+      shades: [-0.014, 0.008, 0.004], lights: [0.014, 0.004, -0.012], punch: 0.28, color: 1.2,
+    },
     low: [0.14, 0.12, 0.09],
+    sheen: [0.035, 0.034, 0.03], // what a puddle shows when there is no time to mirror anything
     high: [0.055, 0.056, 0.06],
     glow: [0.33, 0.29, 0.19],
     clouds: [[0.09, 0.09, 0.08], [0.22, 0.21, 0.17]],

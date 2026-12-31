@@ -494,9 +494,17 @@ export const norman = {
     }),
   ],
   dress,
+  mirror: [0],
   tones: { SLAB: [1.07, 1, 0.9] },
   landmarks: ['shelf', 'lowShelf', 'openBook', 'chute', 'plank', 'stage', 'counter', 'bar', 'cafeTable', 'readingTable', 'desk', 'trophies', 'oakBench', 'collegeSign', 'bikes', 'hoop', 'sedan', 'skip', 'bus'],
-  mood: { sun: [-0.62, 0.62, -0.4], below: 0x8a7763, air: 'leaf' },
+  mood: {
+    sun: [-0.62, 0.62, -0.4],
+    below: 0x8a7763,
+    air: 'leaf',
+    grade: {
+      shades: [0.004, -0.002, 0.008], lights: [0.016, 0.004, -0.016], punch: 0.24, color: 1.12,
+    },
+  },
   loading: 'Regrowing the oak',
   title: [2, 0, -40, Math.PI],
   treeline: [90, 92],

@@ -330,6 +330,7 @@ export const lake = {
   paint,
   plants: thicket,
   dress,
+  mirror: [-0.32], // the lake
   landmarks: [...EDGES, 'boards', 'chapel', 'log', 'median', 'table', 'counting'],
   loading: 'Waiting for sunset',
   title: [-2, 0, -41, 2.7],
@@ -349,5 +350,9 @@ export const lake = {
     clouds: [[0.36, 0.31, 0.42], [1.34, 0.78, 0.5]],
     exposure: 1.16,
     air: 'firefly',
+    mist: 0.5,
+    grade: {
+      shades: [0.006, -0.004, 0.022], lights: [0.02, 0.004, -0.018], punch: 0.08, color: 1.15,
+    },
   },
 };

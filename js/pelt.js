@@ -216,6 +216,8 @@ function dress(material, kind, repeat, shell, face) {
           vec3 slope = vec3(gy.r * coat.y + gz.r * coat.z, gx.g * coat.x + gz.g * coat.z, gx.r * coat.x + gy.g * coat.y) - 0.502 * vec3(coat.y + coat.z, coat.x + coat.z, coat.x + coat.y);
           normal = normalize(normal + (viewMatrix * vec4(slope * vec3(1.0, -1.0, -1.0), 0.0)).xyz * ${{ scale: '1.5', fur: '1.1', feather: '0.7' }[kind]} * worn1);
         }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        ${shell ? '' : 'if (!eyeball) '}reflectedLight.directDiffuse += seep(normal, geometryViewDir, ${{ scale: 'vec3(0.16, 0.18, 0.07)', fur: 'vec3(0.4, 0.27, 0.16)', feather: 'vec3(0.3, 0.25, 0.2)' }[kind]}, ${shell ? '0.8 * vUp' : 'slight(normalize(vNormal), vViewPosition)'}) * diffuseColor.rgb * RECIPROCAL_PI;`)
       // Light creeping round the edge of anything soft.
       .replace('#include <opaque_fragment>', `
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
