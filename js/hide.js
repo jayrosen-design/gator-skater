@@ -236,7 +236,13 @@ const trunk = (skin, body, weightAt) => {
   const TILES = 3.8; // of scales a metre
   const { table, bands, rough } = body;
   const end = table[table.length - 1][0];
-  skin.sheet(66, 24, (u, v) => bodySurface(body, lerp(0.68, end, u), v * TAU - Math.PI / 2), (u, v, p) => {
+  // It stops at the hinge of the jaw, further on only under the chin: any longer
+  // and it would show in an open mouth.
+  const start = (a) => lerp(0.53, 0.61, step(0.35, 0.9, -Math.sin(a)));
+  skin.sheet(66, 24, (u, v) => {
+    const a = v * TAU - Math.PI / 2;
+    return bodySurface(body, lerp(start(a), end, u), a);
+  }, (u, v, p) => {
     const a = v * TAU - Math.PI / 2;
     const s = Math.sin(a);
     const tail = step(-0.45, -0.95, p.z);
@@ -319,22 +325,28 @@ const skull = (skin, shape, {
       uv: [(v - 0.5) * 1.2, p.z * TILES], color: mixColor(mixColor(SIDE, PALE, 0.62 - spot), PALE, s * 1.8), bones: [jaw, 0, 0, throat, bump(p.z - 0.47, 0.08) * s * 0.8], region: [0, s, 1 - s, 0],
     };
   }, true);
-  // Skin that stretches at the corner of the mouth.
+  // Skin that stretches at the corner of the mouth, slack in the middle.
   [0, Math.PI].forEach((side) => {
-    skin.sheet(6, 4, (u, v) => {
-      const z = lerp(0.52, 0.7, u);
+    skin.sheet(6, 10, (u, v) => {
+      const z = lerp(0.52, 0.7 - 0.12 * Math.sin(v * Math.PI), u);
       return headAt(z, side).lerp(jawAt(z, side), v).multiply(new Vector3(0.96 - u * 0.05, 1, 1));
     }, (u, v) => ({ color: mixColor([0.4, 0.13, 0.11], PINK, u * 1.4), bones: [head, jaw, v] }));
   });
   // Palate, floor of the mouth and tongue.
-  const inside = (k, y, far) => (u, v) => {
+  const inside = (k, y, far, dip = 0) => (u, v) => {
     const z = lerp(0.52, far, u);
     const x = v * 2 - 1;
-    return new Vector3(x * lookup(table, z, 1) * k, mouth(shape, z) + y + lip(z) * Math.abs(x) + 0.003 * Math.sin(z * 150) * (1 - Math.abs(x)), drawn(shape, z));
+    return new Vector3(x * lookup(table, z, 1) * k, mouth(shape, z) + y - dip * step(1.03, 1.1, z) + lip(z) * Math.abs(x) + 0.003 * Math.sin(z * 150) * (1 - Math.abs(x)), drawn(shape, z));
   };
   const flesh = (bones) => (u) => ({ color: mixColor([0.16, 0.04, 0.04], PINK, Math.min(u * 2.4, (1.05 - u) * 5)), bones });
-  skin.sheet(18, 6, inside(0.9, 0.006, 1.06), flesh([head]), true);
+  skin.sheet(20, 8, inside(0.97, 0.005, 1.106, 0.014), flesh([head]), true);
   skin.sheet(14, 6, inside(0.88, -0.012, 1.045), flesh([jaw]));
+  // The gullet, from the one to the other: dark, and it goes back a way.
+  skin.sheet(10, 10, (u, v) => {
+    const x = v * 2 - 1;
+    const z = 0.575 - 0.05 * Math.sin(u * Math.PI) * (1 - x * x);
+    return new Vector3(x * lookup(table, z, 1) * 0.93, mouth(shape, z) + lerp(0.008, -0.014, u) + lip(z) * Math.abs(x), z);
+  }, (u) => ({ color: mixColor([0.16, 0.04, 0.04], [0.05, 0.012, 0.014], Math.sin(u * Math.PI) * 1.6), bones: [head, jaw, u] }));
   skin.sheet(12, 10, (u, v) => {
     const z = lerp(0.58, 1.0, u);
     const x = v * 2 - 1;
